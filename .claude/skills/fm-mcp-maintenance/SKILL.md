@@ -27,6 +27,7 @@ Use this when the task touches `tools/fm-mcp/`.
 - A `"*"` entry holds shared admin credentials for all tenants; with it, any unlisted alias is used as the tenant name, and per-alias values override `"*"`.
 - Token caching is per alias.
 - Diffing matches arrays by natural keys instead of raw index.
+- `fm_batch` reads a plan file (JSON array of `{method, path, body}`), dry-runs by default, and on a real run writes `<plan>.result-<timestamp>.json` with one `{i, path, ok, error}` per op. No retry; rerun failed indexes as a new plan.
 - The test should stay runnable without live credentials (`tenants.example.json` only).
 
 ## Change checklist

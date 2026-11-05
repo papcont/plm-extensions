@@ -101,6 +101,7 @@ export function diff(a, b, at = '') {
 // ---- tools ------------------------------------------------------------------
 const S = (props, required) => ({ type: 'object', properties: props, required });
 const str = (description) => ({ type: 'string', description });
+const WRITE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
 const TOOLS = {
     fm_tenants: {
@@ -118,8 +119,39 @@ const TOOLS = {
         schema: S({ alias: str('tenant alias'), path: str('API path'), body: { type: 'object', description: 'JSON payload (omit for DELETE)' }, method: { type: 'string', enum: ['POST', 'PUT', 'PATCH', 'DELETE'], description: 'default POST' } }, ['alias', 'path']),
         run: ({ alias, path: p, body, method = 'POST' }) => {
             if (!ALLOW_WRITE) throw new Error('writes disabled: start the server with FM_ALLOW_WRITE=1');
-            if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) throw new Error(`unsupported method ${method}`);
+            if (!WRITE_METHODS.includes(method)) throw new Error(`unsupported method ${method}`);
             return call(alias, method, p, body);
+        }
+    },
+    fm_batch: {
+        description: 'Bulk writes from a plan file: JSON array of {method, path, body}, e.g. one PATCH per item. Dry run by default (validates and summarizes, writes nothing). With dryRun:false it runs the ops with limited concurrency and writes a per-op result log next to the plan. Writes need FM_ALLOW_WRITE=1.',
+        schema: S({ alias: str('tenant alias'), plan: str('absolute path to the plan JSON file'), dryRun: { type: 'boolean', description: 'default true' }, concurrency: { type: 'number', description: 'parallel requests, default 4' } }, ['alias', 'plan']),
+        run: async ({ alias, plan, dryRun = true, concurrency = 4 }) => {
+            const ops = JSON.parse(fs.readFileSync(plan, 'utf8'));
+            if (!Array.isArray(ops)) throw new Error('plan must be a JSON array of {method, path, body}');
+            const bad = ops.flatMap((o, i) => (WRITE_METHODS.includes(o?.method) && typeof o.path === 'string' ? [] : [i]));
+            if (bad.length) throw new Error(`invalid ops (need method ${WRITE_METHODS.join('/')} and path) at index ${bad.slice(0, 20).join(', ')}`);
+            const tenant = cfg(alias).tenant;
+            const byMethod = {};
+            for (const o of ops) byMethod[o.method] = (byMethod[o.method] ?? 0) + 1;
+            if (dryRun) return { dryRun: true, tenant, ops: ops.length, byMethod, sample: ops.slice(0, 3) };
+            if (!ALLOW_WRITE) throw new Error('writes disabled: start the server with FM_ALLOW_WRITE=1');
+
+            // ponytail: no retry/backoff; a 429 just lands in the log - rerun with the failed indexes as a new plan
+            const results = [];
+            let next = 0;
+            const worker = async () => {
+                while (next < ops.length) {
+                    const i = next++;
+                    try { await call(alias, ops[i].method, ops[i].path, ops[i].body); results[i] = { i, path: ops[i].path, ok: true }; }
+                    catch (e) { results[i] = { i, path: ops[i].path, ok: false, error: e.message }; }
+                }
+            };
+            await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, ops.length)) }, worker));
+            const log = plan.replace(/\.json$/i, '') + `.result-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+            fs.writeFileSync(log, JSON.stringify(results, null, 2));
+            const failed = results.filter((r) => !r.ok);
+            return { dryRun: false, tenant, ops: ops.length, ok: ops.length - failed.length, failed: failed.length, log, errors: failed.slice(0, 20) };
         }
     },
     fm_workspaces: {
