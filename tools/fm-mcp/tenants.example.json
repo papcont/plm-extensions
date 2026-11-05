@@ -1,16 +1,18 @@
 {
-  "example-tenant": {
-    "tenant": "your-tenant-name",
+  "*": {
     "clientId": "APS_2LEGGED_CLIENT_ID",
     "clientSecret": "APS_2LEGGED_CLIENT_SECRET",
     "userId": "",
-    "note": "copy to tenants.json (gitignored) and fill in real values per alias"
+    "note": "shared admin credentials used for every tenant; any tenant name then works as alias"
+  },
+  "example-tenant": {
+    "tenant": "your-tenant-name",
+    "note": "copy to tenants.json (gitignored); list tenants here only to name or document them"
   },
   "example-tenant-sandbox": {
     "tenant": "your-tenant-name-sandbox",
-    "clientId": "APS_2LEGGED_CLIENT_ID",
-    "clientSecret": "APS_2LEGGED_CLIENT_SECRET",
-    "userId": "",
-    "note": "second alias, e.g. for fm_diff against a sandbox/other tenant"
+    "clientId": "OTHER_CLIENT_ID",
+    "clientSecret": "OTHER_CLIENT_SECRET",
+    "note": "per-tenant values override \"*\", e.g. a tenant with its own APS app"
   }
 }

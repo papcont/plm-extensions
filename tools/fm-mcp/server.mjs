@@ -16,10 +16,11 @@ const ALLOW_WRITE = process.env.FM_ALLOW_WRITE === '1';
 const tenants = JSON.parse(fs.readFileSync(CONFIG, 'utf8'));
 const tokens = new Map(); // alias -> { value, expires }
 
-function cfg(alias) {
-    const c = tenants[alias];
-    if (!c) throw new Error(`unknown tenant alias '${alias}'. known: ${Object.keys(tenants).join(', ')}`);
-    return c;
+// "*" holds credentials shared by all tenants (one admin APS app enabled everywhere).
+// With "*" present, any alias not listed is used directly as the tenant name.
+export function cfg(alias) {
+    if (!tenants[alias] && !tenants['*']) throw new Error(`unknown tenant alias '${alias}'. known: ${Object.keys(tenants).join(', ')}`);
+    return { ...tenants['*'], tenant: alias, ...tenants[alias] };
 }
 
 async function token(alias) {
@@ -103,9 +104,9 @@ const str = (description) => ({ type: 'string', description });
 
 const TOOLS = {
     fm_tenants: {
-        description: 'List configured tenant aliases usable as the "alias" argument of the other tools.',
+        description: 'List configured tenant aliases usable as the "alias" argument of the other tools. If shared credentials ("*") are configured, any tenant name works as alias too.',
         schema: S({}, []),
-        run: () => Object.fromEntries(Object.entries(tenants).map(([k, v]) => [k, { tenant: v.tenant, note: v.note ?? '' }]))
+        run: () => Object.fromEntries(Object.keys(tenants).filter((k) => k !== '*').map((k) => [k, { tenant: cfg(k).tenant, note: tenants[k].note ?? '' }]))
     },
     fm_get: {
         description: 'Raw authenticated GET against a tenant, e.g. path "/api/v3/workspaces/57/sections". Covers every read endpoint of the Fusion Manage REST API.',

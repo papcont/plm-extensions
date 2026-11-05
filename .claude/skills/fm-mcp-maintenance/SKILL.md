@@ -24,6 +24,7 @@ Use this when the task touches `tools/fm-mcp/`.
 ## Existing behavior worth keeping
 
 - Tenant alias config is external (`tenants.json`, gitignored, never committed).
+- A `"*"` entry holds shared admin credentials for all tenants; with it, any unlisted alias is used as the tenant name, and per-alias values override `"*"`.
 - Token caching is per alias.
 - Diffing matches arrays by natural keys instead of raw index.
 - The test should stay runnable without live credentials (`tenants.example.json` only).

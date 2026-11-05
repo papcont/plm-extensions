@@ -8,7 +8,14 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const config = path.join(here, 'tenants.example.json');
 process.env.FM_TENANTS = config;
 
-const { diff } = await import('./server.mjs');
+const { diff, cfg } = await import('./server.mjs');
+
+// "*" supplies shared credentials; unlisted aliases become the tenant name; per-alias values win
+assert.strictEqual(cfg('anytenant').tenant, 'anytenant');
+assert.strictEqual(cfg('anytenant').clientId, 'APS_2LEGGED_CLIENT_ID');
+assert.strictEqual(cfg('example-tenant').tenant, 'your-tenant-name');
+assert.strictEqual(cfg('example-tenant-sandbox').clientId, 'OTHER_CLIENT_ID');
+console.log('ok  cfg');
 
 // order-independent matching by natural key, value changes, adds and removes
 assert.deepStrictEqual(diff([{ name: 'A', v: 1 }, { name: 'B', v: 2 }], [{ name: 'B', v: 2 }, { name: 'A', v: 1 }]), []);
