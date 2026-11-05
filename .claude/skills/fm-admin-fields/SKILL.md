@@ -10,6 +10,14 @@ Field creation is **not possible via the v3 REST API** — confirmed by probing
 It must go through the classic admin UI. This doc is what to do instead of re-discovering
 the flow by trial and error.
 
+## Which browser
+
+Any browser MCP that can run JS in the page works; every "eval" below means one call of:
+Playwright MCP `browser_evaluate` (default for this, real Chromium with persistent profile),
+integrated-browser-mcp `browser_eval`, or Claude Browser `javascript_tool`.
+The user signs in to the tenant once in that browser (Autodesk SSO) - never type credentials.
+Reads and diffs go through fm-mcp (`fm_fields`), only the field creation itself needs the browser.
+
 ## Diff what's actually missing (read-only, safe, do this first)
 
 Never trust a field list written down in an earlier chat/spec — re-derive it live:

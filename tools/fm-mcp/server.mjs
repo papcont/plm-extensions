@@ -114,11 +114,12 @@ const TOOLS = {
         run: ({ alias, path: p }) => call(alias, 'GET', p)
     },
     fm_post: {
-        description: 'Raw authenticated POST against a tenant. Disabled unless the server runs with FM_ALLOW_WRITE=1.',
-        schema: S({ alias: str('tenant alias'), path: str('API path'), body: { type: 'object', description: 'JSON payload' } }, ['alias', 'path', 'body']),
-        run: ({ alias, path: p, body }) => {
+        description: 'Raw authenticated write (POST default, or PUT/PATCH/DELETE via "method") against a tenant. Disabled unless the server runs with FM_ALLOW_WRITE=1.',
+        schema: S({ alias: str('tenant alias'), path: str('API path'), body: { type: 'object', description: 'JSON payload (omit for DELETE)' }, method: { type: 'string', enum: ['POST', 'PUT', 'PATCH', 'DELETE'], description: 'default POST' } }, ['alias', 'path']),
+        run: ({ alias, path: p, body, method = 'POST' }) => {
             if (!ALLOW_WRITE) throw new Error('writes disabled: start the server with FM_ALLOW_WRITE=1');
-            return call(alias, 'POST', p, body);
+            if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) throw new Error(`unsupported method ${method}`);
+            return call(alias, method, p, body);
         }
     },
     fm_workspaces: {
