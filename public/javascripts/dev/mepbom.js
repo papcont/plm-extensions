@@ -415,6 +415,14 @@ function afterMEBOMCompletion(id, data) {
     if(config.ecadBOM.source === 'bom') {
         insertMappingTableEntries();
         insertECADBOMLocations(elemTBody, function() {
+            if($('#mebom-suggest-markers').length === 0) {
+                $('<div></div>').prependTo($('#mebom-controls'))
+                    .attr('id', 'mebom-suggest-markers')
+                    .addClass('button')
+                    .attr('title', 'Suggest Motor / Sensor / Control Element / Serial Number markers for items of the M/E BOM')
+                    .html('Suggest Markers')
+                    .click(function() { suggestMarkers(); });
+            }
             setLeafItemsDragable();
             treeInsertIconColumn('mebom');
             if(settings['mebom'].collapseContents) collapseAllNodes('mebom');
@@ -610,6 +618,125 @@ function insertECADBOMLocations(elemTBody, callback) {
 
         });
 
+    });
+
+}
+// Marker suggestions (Items checkboxes as in the Asset model: MOTOR, SENSOR, CONTROL_ELEMENT, SERIAL_NUMBER, SPARE_WEAR)
+// Rules match item titles (EPLAN titles carry the device type); anchors and every detected device also get SERIAL_NUMBER.
+// The user confirms per item, markers are master data on the item and only need to be set once.
+// ponytail: title keyword rules; replace by EPLAN product group / FM classification once that data is transferred
+const markerFields       = ['MOTOR', 'SENSOR', 'CONTROL_ELEMENT', 'SERIAL_NUMBER', 'SPARE_WEAR'];
+const markerRulesDefault = {
+    MOTOR           : 'servomotor|\\bmotor\\b|getriebemotor',
+    SENSOR          : '\\bsensor\\b|näherungsschalter|lichtschranke|endschalter|drehgeber|encoder|kamera|lasermodul|thermostat',
+    CONTROL_ELEMENT : 'simatic|et 200|\\bcpu\\b|sinamics|i\\/o-insel|feldbus|io-link|sicherheitsschaltger|bedienpanel'
+};
+const markerExcludeDefault = 'kabel|leitung|unitronic|stecker|verteiler|adapter|halter|blech|schraube|mutter|card|cover|base-?unit|bu-typ';
+
+function suggestMarkers() {
+
+    let rules      = config.markerRules   || markerRulesDefault;
+    let exclude    = new RegExp(config.markerExclude || markerExcludeDefault, 'i');
+    let candidates = {};
+    let anchors    = [];
+
+    for(let location of ecadLocations) for(let device of location.devices) {
+        if(device.isAnchor) anchors.push(device.partNumber);
+        candidates[device.link] = { link : device.link, title : device.title, partNumber : device.partNumber, source : 'E ' + location.title };
+    }
+    for(let part of mebomParts) {
+        if(isBlank(candidates[part.link])) candidates[part.link] = { link : part.link, title : part.title, partNumber : part.partNumber, source : 'M' };
+        else candidates[part.link].source = 'M + ' + candidates[part.link].source;
+    }
+
+    let list = [];
+
+    for(let candidate of Object.values(candidates)) {
+        let title       = candidate.title.split(' [REV')[0];
+        let partNumber  = candidate.partNumber;
+        let suggestions = [];
+        if(!exclude.test(title)) for(let fieldId of Object.keys(rules)) if(new RegExp(rules[fieldId], 'i').test(title)) suggestions.push(fieldId);
+        if((suggestions.length > 0) || anchors.includes(partNumber)) suggestions.push('SERIAL_NUMBER');
+        if(suggestions.length > 0) list.push({ link : candidate.link, title : title, source : candidate.source, anchor : anchors.includes(partNumber), suggestions : suggestions });
+    }
+
+    $('#overlay').show();
+
+    let requests = [ $.get('/plm/sections', { wsId : links.mcad.split('/')[4] }) ];
+    for(let entry of list) requests.push($.get('/plm/details', { link : entry.link }));
+
+    Promise.all(requests).then(function(responses) {
+        $('#overlay').hide();
+        let sections = responses[0].data;
+        for(let index = 0; index < list.length; index++) {
+            let details = responses[index + 1].data;
+            list[index].current = {};
+            for(let fieldId of markerFields) list[index].current[fieldId] = (String(getSectionFieldValue(details.sections, fieldId, 'false')) === 'true');
+        }
+        list = list.filter(entry => entry.suggestions.some(fieldId => !entry.current[fieldId]));
+        showMarkerDialog(list, sections);
+    });
+
+}
+function showMarkerDialog(list, sections) {
+
+    $('#marker-dialog').remove();
+
+    let elemDialog = $('<div></div>').appendTo('body').attr('id', 'marker-dialog').addClass('surface-level-2')
+        .css({ position : 'fixed', top : '70px', left : '8%', right : '8%', bottom : '40px', 'z-index' : 1000, display : 'flex', 'flex-direction' : 'column', padding : '12px', 'box-shadow' : '0 4px 24px rgba(0,0,0,0.4)' });
+
+    let elemHeader = $('<div></div>').appendTo(elemDialog).css({ display : 'flex', gap : '8px', 'align-items' : 'center', 'margin-bottom' : '8px' });
+
+    $('<div></div>').appendTo(elemHeader).css({ flex : 1, 'font-weight' : 600 }).html('Marker suggestions (' + list.length + ' items) – checked markers will be set on the item');
+    $('<div></div>').appendTo(elemHeader).addClass('button').addClass('default').html('Apply').click(function() { applyMarkers(sections); });
+    $('<div></div>').appendTo(elemHeader).addClass('button').html('Close').click(function() { elemDialog.remove(); });
+
+    let elemTable = $('<table></table>').appendTo($('<div></div>').appendTo(elemDialog).css({ overflow : 'auto', flex : 1 })).css({ width : '100%', 'border-collapse' : 'collapse' });
+    let elemHead  = $('<tr></tr>').appendTo($('<thead></thead>').appendTo(elemTable));
+
+    for(let label of ['Item', 'Source'].concat(markerFields)) $('<th></th>').appendTo(elemHead).html(label).css({ 'text-align' : 'left', padding : '4px' });
+
+    if(list.length === 0) $('<tr><td colspan="7" style="padding:8px">No new marker suggestions.</td></tr>').appendTo(elemTable);
+
+    for(let entry of list) {
+        let elemRow = $('<tr></tr>').appendTo(elemTable).addClass('marker-row').attr('data-link', entry.link);
+        $('<td></td>').appendTo(elemRow).html(entry.title).css('padding', '4px');
+        $('<td></td>').appendTo(elemRow).html(entry.source + (entry.anchor ? ' (anchor)' : '')).css('padding', '4px');
+        for(let fieldId of markerFields) {
+            let elemInput = $('<input type="checkbox">').appendTo($('<td></td>').appendTo(elemRow)).attr('data-field-id', fieldId);
+            if(entry.current[fieldId]) elemInput.prop('checked', true).prop('disabled', true).attr('title', 'already set');
+            else if(entry.suggestions.includes(fieldId)) elemInput.prop('checked', true);
+        }
+    }
+
+}
+function applyMarkers(sections) {
+
+    let actions = [];
+
+    $('#marker-dialog .marker-row').each(function() {
+        let fields = [];
+        $(this).find('input:checked:not(:disabled)').each(function() {
+            let fieldId = $(this).attr('data-field-id');
+            fields.push({ fieldId : fieldId, value : true, type : 'checkbox', sectionId : getFieldSectionId(sections, fieldId) });
+        });
+        if(fields.length > 0) actions.push({ link : $(this).attr('data-link'), fields : fields });
+    });
+
+    if(actions.length === 0) { $('#marker-dialog').remove(); return; }
+
+    $('#overlay').show();
+
+    let chain  = Promise.resolve();
+    let errors = 0;
+
+    for(let action of actions) chain = chain.then(() => $.post('/plm/edit', action).then(response => { if(response.error) errors++; }));
+
+    chain.then(function() {
+        $('#overlay').hide();
+        $('#marker-dialog').remove();
+        showSuccessMessage('Markers', (actions.length - errors) + ' of ' + actions.length + ' items updated');
+        if(errors > 0) showErrorMessage('Markers', errors + ' items could not be updated');
     });
 
 }
