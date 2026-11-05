@@ -283,7 +283,8 @@ function openItem(link) {
 
             insertAlignmentTabs();
             insertAlignmentGrids();
-            insertGrid(links.ecad, paramsECAD);
+            if(config.ecadBOM.source === 'bom') insertECADBOM(links.ecad, paramsECAD);
+            else insertGrid(links.ecad, paramsECAD);
             insertDetails(links.context, paramsDetails);
 
         }
@@ -910,6 +911,73 @@ function updateAlignmentsSyncColumn() {
 
 
 // ECAD BOM List
+// config.ecadBOM.source = 'bom': the ECAD side is an EPLAN BOM in Items (location nodes -> devices) instead of a grid.
+// Device rows get hidden .field-id-* cells so getRowData() and the grid-based sync below work unchanged.
+function insertECADBOM(link, paramsECAD) {
+
+    insertBOM(link, {
+        id              : 'ecad',
+        headerLabel     : paramsECAD.headerLabel,
+        bomViewName     : config.ecadBOM.bomViewName,
+        fieldsIn        : config.ecadBOM.bomFieldsIn,
+        contentSize     : paramsECAD.contentSize,
+        search          : true,
+        openInPLM       : true,
+        path            : true,
+        toggles         : true,
+        afterCompletion : function(id, data) { addECADFieldCells(id, data.bomPartsList); afterECADCompletion(id, data); }
+    });
+
+}
+function addECADFieldCells(id, bomPartsList) {
+
+    let fieldIds  = config.ecadBOM.fieldIds;
+    let source    = config.ecadBOM.bomFields;
+    let locations = {};
+
+    for(let part of bomPartsList) if(part.hasChildren) locations[part.partNumber] = part.details[source.title] || part.title;
+
+    $('#' + id + '-tbody').children('.content-item').each(function() {
+
+        let elemRow = $(this);
+        let part    = bomPartsList.find(p => String(p.edgeId) === String(elemRow.attr('data-edgeId')));
+
+        if(isBlank(part)) return;
+        if(part.hasChildren) { elemRow.addClass('ecad-location'); return; }
+
+        let location = locations[part.parent] || '';
+        let tag      = part.details[source.tag] || '';
+
+        let addCell = function(fieldId, value, display) {
+            let elemCell = $('<td></td>').appendTo(elemRow).addClass('hidden').addClass('field-id-' + fieldId).attr('data-id', fieldId);
+            if(typeof display === 'undefined') elemCell.attr('data-type', 'string').html(value || '');
+            else elemCell.attr('data-type', 'single-select').addClass('field-readonly').attr('data-value', value || '').attr('data-display', display || '');
+        }
+
+        addCell(fieldIds.location    , location);
+        addCell(fieldIds.tag         , tag);
+        addCell(fieldIds.item        , part.link, part.title);
+        addCell(fieldIds.number      , part.partNumber);
+        addCell(fieldIds.title       , part.details[source.title]);
+        addCell(fieldIds.manufacturer, '', part.details[source.manufacturer]);
+        addCell(fieldIds.mpn         , part.details[source.mpn]);
+        addCell(fieldIds.class       , '', part.details[source.class]);
+        addCell(fieldIds.partNumber  , part.partNumber);
+        addCell(fieldIds.linkMapping , '');
+
+        elemRow.attr('data-tag', tag).attr('data-location', location).attr('data-ecad-quantity', part.totalQuantity);
+
+    });
+
+}
+// Tag (BMK) is the instance key; without a tag (EPLAN BOM export) fall back to part number + ECAD location
+function isECADMatch(ecadItem, gridItem) {
+
+    if(!isBlank(ecadItem.tag.value)) return ecadItem.tag.value === gridItem.tag.value;
+
+    return (ecadItem.partNumber.value === gridItem.partNumber.value) && (ecadItem.location.value === gridItem.locECAD.value);
+
+}
 function afterECADCompletion(id, data) {
 
     let elemControls = $('#ecad-controls');
@@ -1034,8 +1102,8 @@ function updateECADSyncColumn() {
 
     let elemTBody = $('#ecad-tbody');
 
-    elemTBody.children('.content-item').each(function() {
-    
+    elemTBody.children('.content-item').not('.ecad-location').each(function() {
+
         let elemRow   = $(this);
         let elemCell  = $(this).children('.ecad-sync-status-column').first();
         let ecadItem  = getRowData(elemRow, config.ecadBOM.fieldIds);
@@ -1052,7 +1120,7 @@ function updateECADSyncColumn() {
                 let elemRow  = $(this);
                 let gridItem = getRowData(elemRow, config.mappingTables.fieldIds);
 
-                if(ecadItem.tag.value === gridItem.tag.value) {
+                if(isECADMatch(ecadItem, gridItem)) {
 
                     status = 'matching-tag';
 
@@ -1157,11 +1225,12 @@ function syncECADItemsListWithAligment() {
     let elemTBody      = $('#ecad-tbody');
     let fieldIdMapping = config.ecadBOM.fieldIds.linkMapping;
 
-    elemTBody.children('.content-item').each(function() {
-     
+    elemTBody.children('.content-item').not('.ecad-location').each(function() {
+
         let ecadRow   = $(this);
         let ecadItem  = getRowData(ecadRow, config.ecadBOM.fieldIds);
         let workspace = getMatchingWorkspace(ecadItem.class.display);
+        let capacity  = Number(ecadRow.attr('data-ecad-quantity')) || 1;   // without tag: one ECAD BOM row serves <quantity> instances
 
         console.log(ecadItem);
 
@@ -1172,12 +1241,22 @@ function syncECADItemsListWithAligment() {
                 let gridRow     = $(this);
                 let gridItem    = getRowData(gridRow, config.mappingTables.fieldIds);
                 let linkMapping = gridRow.attr('data-link');
+                let isMatch     = false;
 
                 console.log(gridItem);
 
-                if(ecadItem.tag.value === gridItem.tag.value) {
+                if(!isBlank(ecadItem.tag.value)) {
+                    isMatch = (ecadItem.tag.value === gridItem.tag.value);
+                } else if((capacity > 0) && (ecadItem.partNumber.value === gridItem.partNumber.value)) {
+                    isMatch = isBlank(gridItem.locECAD.value) || (gridItem.locECAD.value === ecadItem.location.value);
+                    if(isMatch) capacity--;
+                }
+
+                if(isMatch) {
 
                     updateMappingRowFromECADItem(gridRow, ecadItem);
+
+                    if(config.ecadBOM.source === 'bom') return;   // no grid row to write LINK_MAPPING back to
 
                     let elemFieldMapping = ecadRow.find('.field-id-' + fieldIdMapping);
                         elemFieldMapping.attr('data-value', linkMapping);
