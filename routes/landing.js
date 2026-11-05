@@ -212,7 +212,9 @@ router.get('/control'      , function(req, res, next) { launch('dev/control'    
 router.get('/customer'     , function(req, res, next) { launch('dev/customer'     , '', 'Customer Services'                , req, res, next); });
 router.get('/matrix'       , function(req, res, next) { launch('dev/matrix'       , 'matrix', 'Matrix'                     , req, res, next); });
 router.get('/mbom-upgrade' , function(req, res, next) { launch('dev/mbom-upgrade' , '', 'MBOM Upgrade Editor'              , req, res, next); });
+router.get('/mealign'      , function(req, res, next) { launch('dev/mealign'      , 'mep', 'M/E Alignment'                 , req, res, next); });
 router.get('/mebom'        , function(req, res, next) { launch('dev/mebom'        , 'mebom', 'Mechatronic BOM Editor'      , req, res, next); });
+router.get('/mepbom'       , function(req, res, next) { launch('dev/mepbom'       , 'mep', 'M/E & Process BOM Editor'      , req, res, next); });
 router.get('/pbom'         , function(req, res, next) { launch('dev/pbom'         , '', 'Manufacturing Process Editor'     , req, res, next); });
 router.get('/pdm'          , function(req, res, next) { launch('dev/pdm'          , '', 'Vault Browser'                    , req, res, next); });
 router.get('/pdm-explorer' , function(req, res, next) { launch('dev/pdm-explorer' , '', 'PDM Explorer'                     , req, res, next); });

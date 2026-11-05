@@ -3167,7 +3167,9 @@ exports.server = {
         instances      : true,  // BOM Instances Editor
         'launch-readiness' : true,  // NPI Launch Readiness Board
         mbom           : true,  // Manufacturing BOM Editor
+        mealign        : true,  // M/E Alignment (dev)
         mebom          : true,  // Mechatronic BOM Editor (dev)
+        mepbom         : true,  // M/E & Process BOM Editor (dev)
         navigator      : true,  // Workspace Navigator
         pbom           : true,  // Process BOM Editor
         portal         : true,  // PLM POrtal
