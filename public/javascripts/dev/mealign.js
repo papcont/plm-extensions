@@ -1161,8 +1161,18 @@ function insertECADBOM(link, paramsECAD) {
         openInPLM       : true,
         path            : true,
         toggles         : true,
-        afterCompletion : function(id, data) { ecadParts = data.bomPartsList || []; addECADFieldCells(id, data.bomPartsList); afterECADCompletion(id, data); setPBOMDragSource(id); }
+        afterCompletion : function(id, data) { ecadParts = data.bomPartsList || []; addECADFieldCells(id, data.bomPartsList); moveECADUnitColumn(id); afterECADCompletion(id, data); setPBOMDragSource(id); }
     });
+
+}
+// the BOM view lists Unit of Measure last; show it right next to the quantity
+function moveECADUnitColumn(id) {
+
+    $('#' + id + '-table tr').each(function() {
+        $(this).children('.tree-column-unit_of_measure').insertAfter($(this).children('.tree-column-quantity'));
+    });
+
+    $('#' + id + '-thead .tree-column-unit_of_measure').text('Unit');
 
 }
 function addECADFieldCells(id, bomPartsList) {

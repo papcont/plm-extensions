@@ -164,6 +164,18 @@
     min-width : 40px;
     width     : 40px;
 } 
+/* framework renders td.tree-first-col as flex, which takes it out of the table layout: rows end at different widths */
+#mcad td.tree-first-col {
+    display       : table-cell;
+    white-space   : nowrap;
+    overflow      : hidden;
+    text-overflow : ellipsis;
+}
+#mcad td.tree-first-col > * {
+    display        : inline-block;
+    vertical-align : middle;
+    margin-right   : 6px;
+}
 .tree-column-icon {
     text-align : center;
     max-width  : 16px;
@@ -387,6 +399,8 @@ th.sync-column {
 
 /*  ECAD PANEL */
 /* ----------------------------------------------------------------------------- */
+#ecad .ecad-sync-status-column  { width : 24px; text-align : center; }
+#ecad .tree-column-unit_of_measure { width : 40px; }
 #ecad .content-item.status-e-only  > td.ecad-sync-status-column { background : var(--color-surface-level-3) !important; }
 #ecad .content-item.status-missing > td.ecad-sync-status-column { background : var(--color-status-red     ) !important; }
 #ecad .content-item.status-mapped  > td.ecad-sync-status-column { background : var(--color-status-yellow  ) !important; }
