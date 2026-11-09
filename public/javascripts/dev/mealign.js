@@ -490,6 +490,12 @@ function addMCADTreeIconColumn(id) {
             index++;
         }
 
+        // electrical parts by number range (config.ecadBOM.partNumberPattern), in addition to the ME class
+        if(!isBlank(config.ecadBOM.partNumberPattern) && new RegExp(config.ecadBOM.partNumberPattern).test(elemRow.attr('data-part-number'))) {
+            elemRow.addClass('e-part');
+            if(!elemIcon.hasClass('icon')) elemIcon.addClass('icon').addClass('icon-cable').attr('title', 'Electrical part (number range)');
+        }
+
     });
 
 }
