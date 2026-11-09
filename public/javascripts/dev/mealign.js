@@ -1553,6 +1553,7 @@ function syncECADItemsListWithAligment() {
     Promise.all(requests).then(function(responses) {
         $('#overlay').hide();
         updateECADSyncColumn();
+        updateAlignmentsSyncColumn();
     })
 
 }
@@ -2054,9 +2055,19 @@ function setAlignmentRowMCADSyncStatus(workspace, gridRow, status) {
 function setAlignmentRowECADSyncStatus(elemRow, elemCellSync) {
 
     elemCellSync.html('');
+    elemRow.removeClass('ecad-sync-result-missing ecad-sync-result-different ecad-sync-result-match');
 
+    // missing = no ECAD item assigned; match = E-BOM still has this part at the assigned E location; different = assigned, but not (anymore) in the E-BOM there
+    let gridItem = getRowData(elemRow, config.mappingTables.fieldIds);
     let status   = 'missing';
     let elemIcon = $('<div></div>').appendTo(elemCellSync).addClass('icon');
+
+    if(!isBlank(gridItem.linkECAD.value)) {
+        let inECAD = $('#ecad-tbody').children('.content-item').filter(function() {
+            return ($(this).attr('data-part-number') === gridItem.partNumber.value) && ($(this).attr('data-location') === gridItem.locECAD.value);
+        }).length > 0;
+        status = inECAD ? 'match' : 'different';
+    }
 
     switch(status) {
 
@@ -2078,7 +2089,7 @@ function setAlignmentRowECADSyncStatus(elemRow, elemCellSync) {
             elemRow.addClass('ecad-sync-result-match');
             elemIcon.addClass('icon-check')
                 .addClass('filled')
-                .attr('title', config.appAlignment.labels.tooltipAlignCheck);
+                .attr('title', config.appAlignment.labels.tooltipAlignMAtch);   // label key spelled this way in settings.js
             break;
 
 
