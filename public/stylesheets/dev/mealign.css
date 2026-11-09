@@ -397,13 +397,6 @@ th.sync-column {
 
 
 
-/*  PROCESS BOM */
-/* ----------------------------------------------------------------------------- */
-#pbom tr.pbom-grouped > td.tree-first-col { padding-left : 32px; }
-#pbom tr.pbom-grouped > td.pbom-source    { color : var(--color-font-light, #888); }
-
-
-
 /*  ECAD PANEL */
 /* ----------------------------------------------------------------------------- */
 #ecad .ecad-sync-status-column  { width : 24px; text-align : center; }

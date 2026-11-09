@@ -429,7 +429,6 @@ function afterMCADCompletion(id, data) {
         });
 
     mcadParts = data.bomPartsList || [];
-    groupPBOMRows();
 
     getMCADItemsForAlignment(data.bomPartsList);
     addMCADTreeIconColumn(id);
@@ -984,45 +983,6 @@ function afterPBOMCompletion(id, data) {
         addPBOMRowControls($(this), $(this).attr('data-quantity'), 'saved');
     });
 
-    groupPBOMRows();
-
-}
-// Display only: the stored Process BOM stays flat, E extras are shown indented below their anchor (recomputed from the E-BOM on every load)
-// ponytail: an extra used next to several anchors is shown below the first one only
-function groupPBOMRows() {
-
-    let elemTBody = $('#pbom-tbody');
-
-    if((ecadParts.length === 0) || (mcadParts.length === 0) || (elemTBody.length === 0)) return;
-
-    let extras = {};
-
-    for(let location of getECADLocations()) {
-        let anchors = location.devices.filter(device => device.isAnchor);
-        if(anchors.length === 0) continue;
-        for(let device of location.devices.filter(device => !device.isAnchor)) {
-            if(isBlank(extras[device.partNumber])) extras[device.partNumber] = { anchor : anchors[0].partNumber, label : '↳ ' + anchors.map(anchor => anchor.title.split(' [REV')[0]).join(', ') + ' · E ' + location.title };
-        }
-    }
-
-    elemTBody.children('.level-1').each(function() {
-
-        let elemRow = $(this);
-        let extra   = extras[elemRow.attr('data-part-number')];
-
-        if(isBlank(extra)) return;
-
-        let elemAnchor = elemTBody.children('.level-1').not('.pbom-grouped').filter(function() { return $(this).attr('data-part-number') === extra.anchor; }).first();
-
-        if(elemAnchor.length === 0) return;
-
-        let elemLast = elemAnchor.nextUntil('.level-1:not(.pbom-grouped)').addBack().not(elemRow).last();
-
-        elemRow.insertAfter(elemLast).addClass('pbom-grouped');
-        elemRow.children('.pbom-source').html(extra.label);
-
-    });
-
 }
 function setPBOMDragSource(id) {
 
@@ -1046,71 +1006,44 @@ function setPBOMDragSource(id) {
     });
 
 }
-// EPLAN BOM (root -> location -> devices); devices whose part number also exists in the mechanical BOM are anchors
+// EPLAN BOM: root -> location items (+M1, +E1 ...) -> devices
 function getECADLocations() {
 
-    let partNumbers = mcadParts.map(part => part.partNumber);
-
-    return ecadParts.filter(part => part.level === 1).map(function(part) {
-        return {
-            title   : part.title.split(' - ').slice(1).join(' - ').split(' [REV')[0],
-            link    : part.link,
-            devices : ecadParts.filter(device => (device.level === 2) && (device.parent === part.partNumber)).map(device => ({
-                title      : device.title,
-                link       : device.link,
-                partNumber : device.partNumber,
-                quantity   : Number(device.quantity) || 1,
-                isAnchor   : partNumbers.includes(device.partNumber)
-            }))
-        };
-    });
+    return ecadParts.filter(part => part.level === 1).map(part => ({
+        title : part.title.split(' - ').slice(1).join(' - ').split(' [REV')[0],
+        link  : part.link
+    }));
 
 }
-// Match M/E: Process BOM = mechanical top level positions + additional EPLAN devices next to their anchor
-// (part contained in both BOMs) + the EPLAN location item for locations without anchor. Only missing positions are proposed.
-// ponytail: extras of anchors below top level are placed on the Process BOM top level as well (no new sub assemblies are created)
+// Match M/E, EPLAN leading for E parts (decision 09.11.2026): E parts are only referenced in the Vault model (position),
+// quantity and grouping come from EPLAN. Process BOM = mechanical top level positions without E parts + every EPLAN location
+// item with its EPLAN BOM. Saved loose E parts on top level are proposed for removal, E parts missing in EPLAN are reported.
+// ponytail: E parts inside mechanical sub assemblies stay in those assemblies (Vault BOM), only the top level is rebuilt
 function matchMEP() {
 
+    let pattern       = config.ecadBOM.partNumberPattern;
+    let isEPart       = partNumber => !isBlank(pattern) && new RegExp(pattern).test(partNumber);
     let ecadLocations = getECADLocations();
+    let locationLinks = ecadLocations.map(location => location.link);
+    let ecadNumbers   = ecadParts.map(part => part.partNumber);
 
-    let getTotalE = function(partNumber) {
-        let total = 0;
-        for(let location of ecadLocations) for(let device of location.devices) if(device.partNumber === partNumber) total += device.quantity;
-        return total;
-    }
-
-    for(let part of mcadParts.filter(part => part.level === 1)) {
+    for(let part of mcadParts.filter(part => (part.level === 1) && !isEPart(part.partNumber))) {
         addPBOMItem({ link : part.link, title : part.title, partNumber : part.partNumber, quantity : part.quantity, source : 'M' }, true);
     }
 
     for(let location of ecadLocations) {
-
-        let anchors = location.devices.filter(device => device.isAnchor);
-
-        if(anchors.length === 0) {
-            addPBOMItem({ link : location.link, title : location.title, partNumber : '', quantity : 1, source : 'E ' + location.title + ' (no anchor)' }, true);
-            continue;
-        }
-
-        let anchorLabel = anchors.map(anchor => anchor.partNumber).join(', ');
-
-        for(let anchor of anchors) {
-            let totalM = mcadParts.filter(part => part.partNumber === anchor.partNumber).reduce((sum, part) => sum + Number(part.totalQuantity), 0);
-            let totalE = getTotalE(anchor.partNumber);
-            if(totalM !== totalE) {
-                $('#pbom-tbody').children('.level-1').filter(function() { return $(this).attr('data-part-number') === anchor.partNumber; })
-                    .addClass('pbom-warning')
-                    .find('.pbom-source').html('M ⚠ quantity M ' + totalM + ' / E ' + totalE);
-            }
-        }
-
-        for(let device of location.devices.filter(device => !device.isAnchor)) {
-            addPBOMItem({ link : device.link, title : device.title, partNumber : device.partNumber, quantity : device.quantity, source : 'E ' + location.title + ' → ' + anchorLabel }, true);
-        }
-
+        addPBOMItem({ link : location.link, title : location.title, partNumber : '', quantity : 1, source : 'E ' + location.title }, true);
     }
 
-    groupPBOMRows();
+    $('#pbom-tbody').children('.level-1').not('.pbom-new').not('.pbom-removed').each(function() {
+        let elemRow = $(this);
+        if(!isEPart(elemRow.attr('data-part-number')) || locationLinks.includes(elemRow.attr('data-link'))) return;
+        elemRow.addClass('pbom-removed').css('opacity', 0.4).children('.pbom-source').html('E part, delivered within its EPLAN location');
+    });
+
+    let missing = [...new Set(mcadParts.filter(part => isEPart(part.partNumber) && !ecadNumbers.includes(part.partNumber)).map(part => part.partNumber))];
+
+    if(missing.length > 0) showErrorMessage('Match M/E', 'E parts in the mechanical BOM, but not in EPLAN: ' + missing.join(', '));
 
 }
 // Process BOM editing: positions are added to / changed in / removed from the first level of the Process BOM root
@@ -1217,7 +1150,7 @@ function insertECADBOM(link, paramsECAD) {
         openInPLM       : true,
         path            : true,
         toggles         : true,
-        afterCompletion : function(id, data) { ecadParts = data.bomPartsList || []; addECADFieldCells(id, data.bomPartsList); moveECADUnitColumn(id); afterECADCompletion(id, data); setPBOMDragSource(id); groupPBOMRows(); }
+        afterCompletion : function(id, data) { ecadParts = data.bomPartsList || []; addECADFieldCells(id, data.bomPartsList); moveECADUnitColumn(id); afterECADCompletion(id, data); setPBOMDragSource(id); }
     });
 
 }
