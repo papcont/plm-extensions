@@ -601,17 +601,17 @@ function matchMCADViewerInstances() {
 
     for(let workspace of workspaces) {
         for(let item of workspace.items) {
-            
+
             let viewerInstances = viewerGetComponentsInstances([item.partNumber])[0];
 
-            item.instances = [];
-            
-            for(let item of workspace.items) {
-                for(let viewerInstance of viewerInstances.instances) {
-                    if(viewerInstance.pathNumbers === item.path) {
-                        item.instances.push(viewerInstance);
-                    }
-                } 
+            item.instances = viewerInstances.instances.filter(viewerInstance => viewerInstance.pathNumbers === item.path);
+
+            // ponytail: part without geometry in the model (e.g. EPLAN device only added to the BOM): one instance per BOM quantity,
+            // keyed by BOM path + counter; replace by EPLAN location / BMK once the E side delivers instances
+            if(item.instances.length === 0) {
+                for(let index = 1; index <= (Number(item.totalQuantity) || 1); index++) {
+                    item.instances.push({ instanceId : index, path : item.path, instancePath : item.path + '#' + index, boundingBox : '' });
+                }
             }
 
         }
@@ -1729,7 +1729,7 @@ function syncMCADItemsListWithAligment() {
 
                             gridRow.elem.attr('data-mapped', true);
 
-                        } else if(gridRow.boundingBox === JSON.stringify(instance.boundingBox)) {
+                        } else if(!isBlank(instance.boundingBox) && (gridRow.boundingBox === JSON.stringify(instance.boundingBox))) {   // instances without geometry have no box to match by
                             
                             instance.status = 'update';
                             instance.action = 'update';
