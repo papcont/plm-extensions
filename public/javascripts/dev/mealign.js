@@ -429,6 +429,7 @@ function afterMCADCompletion(id, data) {
         });
 
     mcadParts = data.bomPartsList || [];
+    groupPBOMRows();
 
     getMCADItemsForAlignment(data.bomPartsList);
     addMCADTreeIconColumn(id);
@@ -975,6 +976,45 @@ function afterPBOMCompletion(id, data) {
         addPBOMRowControls($(this), $(this).attr('data-quantity'), 'saved');
     });
 
+    groupPBOMRows();
+
+}
+// Display only: the stored Process BOM stays flat, E extras are shown indented below their anchor (recomputed from the E-BOM on every load)
+// ponytail: an extra used next to several anchors is shown below the first one only
+function groupPBOMRows() {
+
+    let elemTBody = $('#pbom-tbody');
+
+    if((ecadParts.length === 0) || (mcadParts.length === 0) || (elemTBody.length === 0)) return;
+
+    let extras = {};
+
+    for(let location of getECADLocations()) {
+        let anchors = location.devices.filter(device => device.isAnchor);
+        if(anchors.length === 0) continue;
+        for(let device of location.devices.filter(device => !device.isAnchor)) {
+            if(isBlank(extras[device.partNumber])) extras[device.partNumber] = { anchor : anchors[0].partNumber, label : '↳ ' + anchors.map(anchor => anchor.title.split(' [REV')[0]).join(', ') + ' · E ' + location.title };
+        }
+    }
+
+    elemTBody.children('.level-1').each(function() {
+
+        let elemRow = $(this);
+        let extra   = extras[elemRow.attr('data-part-number')];
+
+        if(isBlank(extra)) return;
+
+        let elemAnchor = elemTBody.children('.level-1').not('.pbom-grouped').filter(function() { return $(this).attr('data-part-number') === extra.anchor; }).first();
+
+        if(elemAnchor.length === 0) return;
+
+        let elemLast = elemAnchor.nextUntil('.level-1:not(.pbom-grouped)').addBack().not(elemRow).last();
+
+        elemRow.insertAfter(elemLast).addClass('pbom-grouped');
+        elemRow.children('.pbom-source').html(extra.label);
+
+    });
+
 }
 function setPBOMDragSource(id) {
 
@@ -1061,6 +1101,8 @@ function matchMEP() {
         }
 
     }
+
+    groupPBOMRows();
 
 }
 // Process BOM editing: positions are added to / changed in / removed from the first level of the Process BOM root
@@ -1167,7 +1209,7 @@ function insertECADBOM(link, paramsECAD) {
         openInPLM       : true,
         path            : true,
         toggles         : true,
-        afterCompletion : function(id, data) { ecadParts = data.bomPartsList || []; addECADFieldCells(id, data.bomPartsList); moveECADUnitColumn(id); afterECADCompletion(id, data); setPBOMDragSource(id); }
+        afterCompletion : function(id, data) { ecadParts = data.bomPartsList || []; addECADFieldCells(id, data.bomPartsList); moveECADUnitColumn(id); afterECADCompletion(id, data); setPBOMDragSource(id); groupPBOMRows(); }
     });
 
 }
