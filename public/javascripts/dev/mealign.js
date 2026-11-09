@@ -1360,7 +1360,7 @@ function updateECADSyncColumn() {
         let elemCell  = $(this).children('.ecad-sync-status-column').first();
         let ecadItem  = getRowData(elemRow, config.ecadBOM.fieldIds);
         let status    = 'missing';
-        let workspace = getMatchingWorkspace(ecadItem.class.display);
+        let workspace = getECADWorkspace(ecadItem);
 
         if(workspace === null) status = 'e-only';
         else {
@@ -1458,6 +1458,13 @@ function getRowData(elemRow, fieldIds) {
     return result;
 
 }
+// grids are filled via the marker checkboxes: the grid already holding the part number wins, ME_CLASS only as fallback
+function getECADWorkspace(ecadItem) {
+
+    return workspaces.find(workspace => $('#' + workspace.id + '-tbody .content-item[data-part-number="' + ecadItem.partNumber.value + '"]').length > 0)
+        || getMatchingWorkspace(ecadItem.class.display);
+
+}
 function getMatchingWorkspace(className) {
 
     if(typeof className === 'undefined') return null;
@@ -1481,7 +1488,7 @@ function syncECADItemsListWithAligment() {
 
         let ecadRow   = $(this);
         let ecadItem  = getRowData(ecadRow, config.ecadBOM.fieldIds);
-        let workspace = getMatchingWorkspace(ecadItem.class.display);
+        let workspace = getECADWorkspace(ecadItem);
         let capacity  = Number(ecadRow.attr('data-ecad-quantity')) || 1;   // without tag: one ECAD BOM row serves <quantity> instances
 
         console.log(ecadItem);
