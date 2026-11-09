@@ -956,6 +956,14 @@ function afterPBOMCompletion(id, data) {
             .html('Save')
             .click(function() { savePBOM(); });
 
+        $('<div></div>').insertAfter($('#pbom-save'))
+            .attr('id', 'pbom-open')
+            .addClass('button')
+            .addClass('icon')
+            .addClass('icon-open')
+            .attr('title', 'Opens a new tab with the Process BOM in standard PLM user interface')
+            .click(function() { openItemByLink(links.pbom); });
+
         $('<div></div>').prependTo(elemControls)
             .attr('id', 'pbom-match')
             .addClass('button')
