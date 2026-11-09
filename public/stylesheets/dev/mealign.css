@@ -34,6 +34,7 @@
 }
 #mcad,
 #alignment,
+#pbom,
 #ecad,
 #details { border-width : var(--border-v) var(--border-h); }
 #mcad    { width : var(--width-mcad); }
@@ -41,14 +42,20 @@
 .viewer {
     top    : 0px;
     right  : calc(var(--width-ecad) + var(--width-details) + (3 * var(--border-h)));
-    bottom : 60%;
+    bottom : 66%;
     left   : calc(var(--width-mcad) + (2 * var(--border-h)));
 }
+/* center column: viewer / instance lists / Process BOM */
 #alignment {
-    top : 40%;
+    top    : 34%;
+    bottom : 33%;
+}
+#pbom {
+    top : 67%;
 }
 .viewer,
-#alignment {
+#alignment,
+#pbom {
     right  : calc(var(--width-ecad) + var(--width-details) + (3 * var(--border-h)));
     left   : calc(var(--width-mcad) + (2 * var(--border-h)));
 }
@@ -92,21 +99,25 @@
 
 .no-mcad #mcad   { left : calc(-1px - var(--width-mcad) - (2 * var(--border-h))); }
 .no-mcad .viewer,
-.no-mcad #alignment { left : 0px; }
+.no-mcad #alignment,
+.no-mcad #pbom { left : 0px; }
 
 .no-ecad .viewer,
-.no-ecad #alignment { right : calc(var(--width-details) + (2 * var(--border-h))); }
+.no-ecad #alignment,
+.no-ecad #pbom { right : calc(var(--width-details) + (2 * var(--border-h))); }
 .no-ecad #ecad      { right : calc(-1px - var(--width-ecad) - (2 * var(--border-h))); }
 /* .no-ecad #mcad-sync { height : 542px; top : calc(50% - 300px);} */
 
 
 .no-details .viewer,
-.no-details #alignment { right : calc(var(--width-ecad) + (2 * var(--border-h))); }
+.no-details #alignment,
+.no-details #pbom      { right : calc(var(--width-ecad) + (2 * var(--border-h))); }
 .no-details #ecad      { right : 0px; }
 .no-details #details   { right : calc(-1px - var(--width-details) - (2 * var(--border-h))); }
 
 .no-ecad.no-details .viewer,
-.no-ecad.no-details #alignment { right : 0px; }
+.no-ecad.no-details #alignment,
+.no-ecad.no-details #pbom      { right : 0px; }
 .no-ecad.no-details #ecad      { right : calc(-1px - var(--width-ecad) - (2 * var(--border-h))); }
 
 /* .no-bom .viewer,

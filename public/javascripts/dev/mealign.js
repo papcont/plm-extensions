@@ -3,6 +3,8 @@ let workspaces               = [];
 let completionEvents         = { landing : false, viewer : false, mcad : false, ecad : false, grids : 0 };
 let paramsDetails            = {};
 let pendingGridSaveProcesses = 0;
+let mcadParts                = [];
+let ecadParts                = [];
 
 
 // TODO : Cross Highlight
@@ -259,6 +261,7 @@ function openItem(link) {
 
         links.mcad = getSectionFieldValue(responses[0].data.sections, config.wsContext.fieldIds.mcad , '', 'link');
         links.ecad = getSectionFieldValue(responses[0].data.sections, config.wsContext.fieldIds.ecad , '', 'link');
+        links.pbom = getSectionFieldValue(responses[0].data.sections, config.wsContext.fieldIds.pbom , '', 'link');
 
         for(let workspace of workspaces) workspace.link = getSectionFieldValue(responses[0].data.sections, workspace.fieldId, '', 'link');
 
@@ -286,6 +289,7 @@ function openItem(link) {
             if(config.ecadBOM.source === 'bom') insertECADBOM(links.ecad, paramsECAD);
             else insertGrid(links.ecad, paramsECAD);
             insertDetails(links.context, paramsDetails);
+            insertProcessBOM();
 
         }
 
@@ -424,8 +428,11 @@ function afterMCADCompletion(id, data) {
             applyViewerColors();
         });
 
+    mcadParts = data.bomPartsList || [];
+
     getMCADItemsForAlignment(data.bomPartsList);
     addMCADTreeIconColumn(id);
+    setPBOMDragSource(id);
 
     completionEvents.mcad = true;
 
@@ -910,6 +917,235 @@ function updateAlignmentsSyncColumn() {
 
 
 
+// Process BOM (center column below viewer and instance lists), taken over from dev/mepbom
+// The Process BOM is a plain Items BOM referenced by config.wsContext.fieldIds.pbom; M and E rows can be dragged into it.
+function insertProcessBOM() {
+
+    if(isBlank(links.pbom)) {
+        $('#pbom').html('<div style="padding:12px">No Process BOM referenced in field <strong>' + config.wsContext.fieldIds.pbom + '</strong></div>');
+        return;
+    }
+
+    let paramsPBOM = config.appEditor.panels.insertPBOM;
+        paramsPBOM.id              = 'pbom';
+        paramsPBOM.dragable        = false;
+        paramsPBOM.dropable        = false;
+        paramsPBOM.editable        = false;   // additions, quantities and removals are handled by savePBOM()
+        paramsPBOM.afterCompletion = function(id, data) { afterPBOMCompletion(id, data); };
+
+    insertBOM(links.pbom, paramsPBOM);
+
+}
+function afterPBOMCompletion(id, data) {
+
+    let elemControls = $('#pbom-controls');
+
+    if($('#pbom-save').length === 0) {
+
+        $('<div></div>').prependTo(elemControls)
+            .attr('id', 'pbom-save')
+            .addClass('button')
+            .addClass('default')
+            .html('Save')
+            .click(function() { savePBOM(); });
+
+        $('<div></div>').prependTo(elemControls)
+            .attr('id', 'pbom-match')
+            .addClass('button')
+            .attr('title', 'Find parts contained in both mechanical and electrical BOM (anchors) and propose the Process BOM')
+            .html('Match M/E')
+            .click(function() { matchMEP(); });
+
+    }
+
+    $('#pbom').off('dragover drop')
+        .on('dragover', function(e) { e.preventDefault(); })
+        .on('drop', function(e) {
+            e.preventDefault();
+            try { addPBOMItem(JSON.parse(e.originalEvent.dataTransfer.getData('text/plain'))); } catch(error) { }
+        });
+
+    $('#pbom-tbody').children('.level-1').each(function() {
+        addPBOMRowControls($(this), $(this).attr('data-quantity'), 'saved');
+    });
+
+}
+function setPBOMDragSource(id) {
+
+    $('#' + id + '-tbody').children('.content-item').not('.ecad-location').each(function() {
+
+        if(isBlank($(this).attr('data-link'))) return;
+        if($(this).attr('draggable') === 'true') return;
+
+        this.setAttribute('draggable', 'true');
+        this.addEventListener('dragstart', function(e) {
+            let elemRow = $(this);
+            e.dataTransfer.setData('text/plain', JSON.stringify({
+                link       : elemRow.attr('data-link'),
+                title      : elemRow.attr('data-title'),
+                partNumber : elemRow.attr('data-part-number'),
+                quantity   : Number(elemRow.attr('data-quantity')) || 1,
+                source     : (id === 'mcad') ? 'M' : 'E ' + (elemRow.attr('data-location') || '')
+            }));
+        });
+
+    });
+
+}
+// EPLAN BOM (root -> location -> devices); devices whose part number also exists in the mechanical BOM are anchors
+function getECADLocations() {
+
+    let partNumbers = mcadParts.map(part => part.partNumber);
+
+    return ecadParts.filter(part => part.level === 1).map(function(part) {
+        return {
+            title   : part.title.split(' - ').slice(1).join(' - ').split(' [REV')[0],
+            link    : part.link,
+            devices : ecadParts.filter(device => (device.level === 2) && (device.parent === part.partNumber)).map(device => ({
+                title      : device.title,
+                link       : device.link,
+                partNumber : device.partNumber,
+                quantity   : Number(device.quantity) || 1,
+                isAnchor   : partNumbers.includes(device.partNumber)
+            }))
+        };
+    });
+
+}
+// Match M/E: Process BOM = mechanical top level positions + additional EPLAN devices next to their anchor
+// (part contained in both BOMs) + the EPLAN location item for locations without anchor. Only missing positions are proposed.
+// ponytail: extras of anchors below top level are placed on the Process BOM top level as well (no new sub assemblies are created)
+function matchMEP() {
+
+    let ecadLocations = getECADLocations();
+
+    let getTotalE = function(partNumber) {
+        let total = 0;
+        for(let location of ecadLocations) for(let device of location.devices) if(device.partNumber === partNumber) total += device.quantity;
+        return total;
+    }
+
+    for(let part of mcadParts.filter(part => part.level === 1)) {
+        addPBOMItem({ link : part.link, title : part.title, partNumber : part.partNumber, quantity : part.quantity, source : 'M' }, true);
+    }
+
+    for(let location of ecadLocations) {
+
+        let anchors = location.devices.filter(device => device.isAnchor);
+
+        if(anchors.length === 0) {
+            addPBOMItem({ link : location.link, title : location.title, partNumber : '', quantity : 1, source : 'E ' + location.title + ' (no anchor)' }, true);
+            continue;
+        }
+
+        let anchorLabel = anchors.map(anchor => anchor.partNumber).join(', ');
+
+        for(let anchor of anchors) {
+            let totalM = mcadParts.filter(part => part.partNumber === anchor.partNumber).reduce((sum, part) => sum + Number(part.totalQuantity), 0);
+            let totalE = getTotalE(anchor.partNumber);
+            if(totalM !== totalE) {
+                $('#pbom-tbody').children('.level-1').filter(function() { return $(this).attr('data-part-number') === anchor.partNumber; })
+                    .addClass('pbom-warning')
+                    .find('.pbom-source').html('M ⚠ quantity M ' + totalM + ' / E ' + totalE);
+            }
+        }
+
+        for(let device of location.devices.filter(device => !device.isAnchor)) {
+            addPBOMItem({ link : device.link, title : device.title, partNumber : device.partNumber, quantity : device.quantity, source : 'E ' + location.title + ' → ' + anchorLabel }, true);
+        }
+
+    }
+
+}
+// Process BOM editing: positions are added to / changed in / removed from the first level of the Process BOM root
+function addPBOMItem(data, skipSaved) {
+
+    if(isBlank(data.link)) return;
+
+    let elemExisting = $('#pbom-tbody').children('.level-1').not('.pbom-removed').filter(function() {
+        return $(this).attr('data-link') === data.link;
+    }).first();
+
+    if(elemExisting.length > 0) {
+        if(skipSaved && !elemExisting.hasClass('pbom-new')) return;
+        let elemInput = elemExisting.find('input.pbom-qty');
+        elemInput.val(Number(elemInput.val()) + Number(data.quantity));
+        elemExisting.addClass('pbom-changed');
+        return;
+    }
+
+    let elemRow = genTreeRow('pbom', { title : data.title, link : data.link, partNumber : data.partNumber, level : 1 })
+        .appendTo($('#pbom-tbody'))
+        .addClass('pbom-new');
+
+    addPBOMRowControls(elemRow, data.quantity, data.source || 'manual');
+
+    $('#pbom-no-data').addClass('hidden');
+    $('#pbom-content').show();
+
+}
+function addPBOMRowControls(elemRow, quantity, source) {
+
+    $('<td></td>').appendTo(elemRow).addClass('pbom-source').html(source);
+
+    $('<input></input>').appendTo($('<td></td>').appendTo(elemRow))
+        .attr('type', 'number')
+        .addClass('pbom-qty')
+        .css('width', '60px')
+        .val(Number(quantity) || 1)
+        .click(function(e) { e.stopPropagation(); })
+        .change(function() { elemRow.addClass('pbom-changed'); });
+
+    $('<div></div>').appendTo($('<td></td>').appendTo(elemRow))
+        .addClass('icon')
+        .addClass('icon-delete')
+        .attr('title', 'Remove from Process BOM')
+        .click(function(e) {
+            e.stopPropagation();
+            if(elemRow.hasClass('pbom-new')) elemRow.remove();
+            else elemRow.toggleClass('pbom-removed').css('opacity', elemRow.hasClass('pbom-removed') ? 0.4 : 1);
+        });
+
+}
+function savePBOM() {
+
+    let actions = [];
+
+    $('#pbom-tbody').children('.level-1').each(function() {
+
+        let elemRow  = $(this);
+        let quantity = Number(elemRow.find('input.pbom-qty').val()) || 1;
+
+        if(elemRow.hasClass('pbom-new')) {
+            actions.push(['/plm/bom-add', { linkParent : links.pbom, linkChild : elemRow.attr('data-link'), quantity : quantity }]);
+        } else if(elemRow.hasClass('pbom-removed')) {
+            actions.push(['/plm/bom-remove', { link : links.pbom, edgeId : elemRow.attr('data-edgeId') }]);
+        } else if(elemRow.hasClass('pbom-changed')) {
+            actions.push(['/plm/bom-update', { linkParent : links.pbom, linkChild : elemRow.attr('data-link'), edgeId : elemRow.attr('data-edgeId'), quantity : quantity }]);
+        }
+
+    });
+
+    if(actions.length === 0) return;
+
+    $('#overlay').show();
+
+    // sequential: parallel writes to the same BOM may collide on item numbers
+    let chain  = Promise.resolve();
+    let errors = 0;
+
+    for(let action of actions) chain = chain.then(() => $.post(action[0], action[1]).then(response => { if(response.error) errors++; }));
+
+    chain.then(function() {
+        $('#overlay').hide();
+        if(errors > 0) showErrorMessage('Process BOM', errors + ' of ' + actions.length + ' changes could not be saved');
+        insertBOM(links.pbom, config.appEditor.panels.insertPBOM);
+    });
+
+}
+
+
+
 // ECAD BOM List
 // config.ecadBOM.source = 'bom': the ECAD side is an EPLAN BOM in Items (location nodes -> devices) instead of a grid.
 // Device rows get hidden .field-id-* cells so getRowData() and the grid-based sync below work unchanged.
@@ -925,7 +1161,7 @@ function insertECADBOM(link, paramsECAD) {
         openInPLM       : true,
         path            : true,
         toggles         : true,
-        afterCompletion : function(id, data) { addECADFieldCells(id, data.bomPartsList); afterECADCompletion(id, data); }
+        afterCompletion : function(id, data) { ecadParts = data.bomPartsList || []; addECADFieldCells(id, data.bomPartsList); afterECADCompletion(id, data); setPBOMDragSource(id); }
     });
 
 }
