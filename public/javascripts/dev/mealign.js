@@ -652,13 +652,35 @@ function highlightInViewer(partNumber, locViewer, boundingBox) {
     if(!isBlank(selected)) viewerHighlightInstances(selected.partNumber, [selected.dbId], [], { isolate : false, resetColors : false });
 
 }
+// M part -> E part numbers: the same number (VisiConsult puts 85... into Vault), else by order number, i.e. the Items field
+// ecadBOM.bomFields.mpn (EPLAN_ARTIKELNUMMER) or the 3D property ecadBOM.viewerOrderNumber = EPLAN article number of the E part
+// (e.g. Vault 00007776 with Bestellnummer 32264 = EPLAN 85008140 ICO.32264)
+function getECADPartNumbers(mcadPartNumber) {
+
+    if(ecadParts.some(part => part.partNumber === mcadPartNumber)) return [mcadPartNumber];
+
+    let fieldId   = config.ecadBOM.bomFields.mpn;
+    let normalize = value => String(value || '').toUpperCase().replace(/^[A-Z]+\./, '').replace(/[^A-Z0-9]/g, '');
+    let mcadPart  = mcadParts.find(part => part.partNumber === mcadPartNumber);
+    let instance  = (viewers.length > 0) ? viewers[0].dataInstances.find(instance => instance.partNumber === mcadPartNumber) : null;
+    let property  = isBlank(instance) ? null : instance.properties.find(prop => prop.displayName === config.ecadBOM.viewerOrderNumber);
+    let keys      = [];
+
+    if(!isBlank(mcadPart)) keys.push(normalize(mcadPart.details[fieldId]));
+    if(!isBlank(property)) keys.push(normalize(String(property.displayValue).split(' ')[0]));
+
+    keys = keys.filter(key => key !== '');
+
+    return [...new Set(ecadParts.filter(part => keys.includes(normalize(part.details[fieldId]))).map(part => part.partNumber))];
+
+}
 function selectECADRows(partNumber) {
 
-    gridSelectRows('ecad', [{ attribute : 'data-part-number', value : partNumber }]);
+    let numbers  = getECADPartNumbers(partNumber);
+    let elemRows = $('#ecad-tbody').children('.content-item').removeClass('selected').removeClass('highlighted');
+    let elemSelected = elemRows.filter(function() { return numbers.includes($(this).attr('data-part-number')); }).addClass('selected');
 
-    let elemFirst = $('#ecad-tbody').children('.selected').first();
-
-    if(elemFirst.length > 0) elemFirst[0].scrollIntoView({ block : 'nearest' });
+    if(elemSelected.length > 0) elemSelected[0].scrollIntoView({ block : 'nearest' });
 
 }
 // Click in 3D on a part found by order number (e.g. motor 00061302 for EPLAN 85004422): select its rows in M-BOM, E-BOM
@@ -1455,6 +1477,12 @@ function selectECADInstance(elemClicked) {
     console.log(locViewer);
 
     if(locViewer === '') bomDisplayItemByPartNumber(number, true, true); else bomDisplayItemByPath(locViewer);
+
+    // E part with another number in the M-BOM (order number, see getECADPartNumbers)
+    if($('#mcad-tbody').children('.selected').length === 0) {
+        let mcadPart = mcadParts.find(part => getECADPartNumbers(part.partNumber).includes(number));
+        if(!isBlank(mcadPart)) treeDisplayItemByPropertyValue('mcad', 'data-part-number', mcadPart.partNumber);
+    }
 
     highlightInViewer(number, locViewer);
 

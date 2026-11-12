@@ -407,3 +407,4 @@ th.sync-column {
 #ecad .content-item.status-match   > td.ecad-sync-status-column { background : var(--color-status-green   ) !important; }
 #ecad .table-group  > td { background : var(--color-surface-level-3) !important; }
 #ecad .content-item > td { background : var(--color-surface-level-1) !important; }
+#ecad .content-item.selected > td:not(.ecad-sync-status-column) { background : var(--color-selected-background) !important; }
