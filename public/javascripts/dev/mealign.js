@@ -513,7 +513,10 @@ function applyViewerColors() {
 
             let partNumbers = [];
 
-            for(let item of workspace.items) partNumbers.push(item.partNumber);
+            for(let item of workspace.items) {
+                partNumbers.push(item.partNumber);
+                for(let instance of getViewerInstancesByOrderNumber(item.partNumber)) partNumbers.push(instance.partNumber);
+            }
 
         viewerSetColors(partNumbers, { unhide : true, color : colors.vectors.list[workspace.colorIndex], resetColors : false } );
 
@@ -595,6 +598,41 @@ function afterViewerCompletion(id) {
     completionEvents.viewer = true;
 
     enableControlsUponCompletion();
+
+}
+// E parts (e.g. VisiConsult 85...) have no geometry under their own number: find the 3D part by its order number,
+// i.e. viewer property config.ecadBOM.viewerOrderNumber = EPLAN article number without manufacturer prefix (SIE.1FK2204-6AF10-0MA0)
+// ponytail: finds the part type only, so all of its 3D instances get highlighted; per instance needs the BMK in the model
+function getViewerInstancesByOrderNumber(partNumber) {
+
+    let property = config.ecadBOM.viewerOrderNumber;
+
+    if(isBlank(property) || (viewers.length === 0)) return [];
+
+    let dataInstances = viewers[0].dataInstances;
+
+    if(dataInstances.some(instance => instance.partNumber === partNumber)) return [];
+
+    let part = ecadParts.find(part => part.partNumber === partNumber);
+
+    if(isBlank(part)) return [];
+
+    let normalize   = value => String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    let orderNumber = normalize(String(part.details[config.ecadBOM.bomFields.mpn] || '').replace(/^[A-Za-z]+\./, ''));
+
+    if(orderNumber === '') return [];
+
+    return dataInstances.filter(instance => instance.properties.some(prop =>
+        (prop.displayName === property) && ((normalize(prop.displayValue) === orderNumber) || (normalize(String(prop.displayValue).split(' ')[0]) === orderNumber))
+    ));
+
+}
+function highlightInViewer(partNumber, locViewer) {
+
+    let byOrderNumber = getViewerInstancesByOrderNumber(partNumber);
+
+    if(byOrderNumber.length > 0) viewerHighlightInstances(byOrderNumber[0].partNumber, byOrderNumber.map(instance => instance.dbId), [], {});
+    else viewerHighlightInstances(partNumber, [], [locViewer], {});
 
 }
 function matchMCADViewerInstances() {
@@ -864,7 +902,7 @@ function selectGridItem(elemClicked) {
 
         treeDisplayItemByPath('mcad', rowData.locMCAD);
 
-        viewerHighlightInstances(rowData.partNumber, [], [rowData.locViewer], {});
+        highlightInViewer(rowData.partNumber, rowData.locViewer);
 
         gridSelectRows('ecad', [
             { attribute : 'data-part-number', value  : elemClicked.attr('data-part-number') }
@@ -1327,9 +1365,9 @@ function selectECADInstance(elemClicked) {
 
     console.log(locViewer);
 
-    if(locViewer === '') bomDisplayItemByPartNumber(number, true, true); else bomDisplayItemByPath(rowData.locViewer);
+    if(locViewer === '') bomDisplayItemByPartNumber(number, true, true); else bomDisplayItemByPath(locViewer);
 
-    viewerHighlightInstances(number, [], [locViewer], {});
+    highlightInViewer(number, locViewer);
 
 
 }
