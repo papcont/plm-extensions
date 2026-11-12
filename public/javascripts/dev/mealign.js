@@ -637,8 +637,15 @@ function highlightInViewer(partNumber, locViewer) {
 
     let byOrderNumber = getViewerInstancesByOrderNumber(partNumber);
 
-    if(byOrderNumber.length > 0) viewerSetColors([...new Set(byOrderNumber.map(instance => instance.partNumber))], { isolate : true, fitToView : true });
-    else viewerHighlightInstances(partNumber, [], [locViewer], {});
+    if(byOrderNumber.length === 0) { viewerHighlightInstances(partNumber, [], [locViewer], {}); return; }
+
+    // as in the instances app: all instances of the part in selected color, the clicked one highlighted
+    // ponytail: no BMK in the model, so grid instance n (placeholder path ...#n) is the n-th 3D instance found; replace by BMK
+    let selected = byOrderNumber[Number(String(locViewer).split('#')[1]) - 1];
+
+    viewerSetColors([...new Set(byOrderNumber.map(instance => instance.partNumber))], { isolate : true, fitToView : isBlank(selected) });
+
+    if(!isBlank(selected)) viewerHighlightInstances(selected.partNumber, [selected.dbId], [], { isolate : false, resetColors : false });
 
 }
 function matchMCADViewerInstances() {
