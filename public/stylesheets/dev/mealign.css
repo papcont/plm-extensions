@@ -164,17 +164,23 @@
     min-width : 40px;
     width     : 40px;
 } 
-/* framework renders td.tree-first-col as flex, which takes it out of the table layout: rows end at different widths */
-#mcad td.tree-first-col {
-    display       : table-cell;
-    white-space   : nowrap;
-    overflow      : hidden;
-    text-overflow : ellipsis;
+/* framework renders td.tree-first-col as flex, which takes it out of the table layout: rows end at different widths.
+   Entries are shown in full in all tables (no '...'): auto layout, the panel scrolls horizontally if the space is too small */
+table { table-layout : auto !important; }
+td.tree-first-col {
+    display     : table-cell !important;
+    white-space : nowrap;
+    overflow    : visible !important;
+    max-width   : none !important;
 }
-#mcad td.tree-first-col > * {
-    display        : inline-block;
+td.tree-first-col > * {
+    display        : inline-block !important;
     vertical-align : middle;
     margin-right   : 6px;
+}
+.tree-descriptor {
+    overflow      : visible !important;
+    text-overflow : clip !important;
 }
 .tree-column-icon {
     text-align : center;
