@@ -601,7 +601,9 @@ function afterViewerCompletion(id) {
 
 }
 // E parts (e.g. VisiConsult 85...) have no geometry under their own number: find the 3D part by its order number,
-// i.e. viewer property config.ecadBOM.viewerOrderNumber = EPLAN article number without manufacturer prefix (SIE.1FK2204-6AF10-0MA0)
+// i.e. viewer property config.ecadBOM.viewerOrderNumber = EPLAN article number without manufacturer prefix (SIE.1FK2204-6AF10-0MA0).
+// Numbers with '-' compare the type without the last option block (1FK2204-6AF10), as the model may use other options of the same
+// motor (VisiConsult: 4x 1FK2204-6AF10-0SA0 in 3D for 0MA0 in EPLAN)
 // ponytail: finds the part type only, so all of its 3D instances get highlighted; per instance needs the BMK in the model
 function getViewerInstancesByOrderNumber(partNumber) {
 
@@ -618,20 +620,24 @@ function getViewerInstancesByOrderNumber(partNumber) {
     if(isBlank(part)) return [];
 
     let normalize   = value => String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    let orderNumber = normalize(String(part.details[config.ecadBOM.bomFields.mpn] || '').replace(/^[A-Za-z]+\./, ''));
+    let orderNumber = String(part.details[config.ecadBOM.bomFields.mpn] || '').replace(/^[A-Za-z]+\./, '');
+    let type        = normalize(orderNumber.substring(0, orderNumber.lastIndexOf('-')));
+    let exact       = normalize(orderNumber);
 
-    if(orderNumber === '') return [];
+    if(exact === '') return [];
 
-    return dataInstances.filter(instance => instance.properties.some(prop =>
-        (prop.displayName === property) && ((normalize(prop.displayValue) === orderNumber) || (normalize(String(prop.displayValue).split(' ')[0]) === orderNumber))
-    ));
+    let matches = (type.length >= 6)
+        ? value => normalize(value).startsWith(type)
+        : value => (normalize(value) === exact) || (normalize(String(value).split(' ')[0]) === exact);
+
+    return dataInstances.filter(instance => instance.properties.some(prop => (prop.displayName === property) && matches(prop.displayValue)));
 
 }
 function highlightInViewer(partNumber, locViewer) {
 
     let byOrderNumber = getViewerInstancesByOrderNumber(partNumber);
 
-    if(byOrderNumber.length > 0) viewerHighlightInstances(byOrderNumber[0].partNumber, byOrderNumber.map(instance => instance.dbId), [], {});
+    if(byOrderNumber.length > 0) viewerSetColors([...new Set(byOrderNumber.map(instance => instance.partNumber))], { isolate : true, fitToView : true });
     else viewerHighlightInstances(partNumber, [], [locViewer], {});
 
 }
