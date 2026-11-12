@@ -5,6 +5,7 @@ let paramsDetails            = {};
 let pendingGridSaveProcesses = 0;
 let mcadParts                = [];
 let ecadParts                = [];
+let assignRow                = null;   // grid row waiting for a click in the viewer (assignViewerInstance)
 
 
 // TODO : Cross Highlight
@@ -633,15 +634,18 @@ function getViewerInstancesByOrderNumber(partNumber) {
     return dataInstances.filter(instance => instance.properties.some(prop => (prop.displayName === property) && matches(prop.displayValue)));
 
 }
-function highlightInViewer(partNumber, locViewer) {
+function highlightInViewer(partNumber, locViewer, boundingBox) {
 
     let byOrderNumber = getViewerInstancesByOrderNumber(partNumber);
 
     if(byOrderNumber.length === 0) { viewerHighlightInstances(partNumber, [], [locViewer], {}); return; }
 
-    // as in the instances app: all instances of the part in selected color, the clicked one highlighted
-    // ponytail: no BMK in the model, so grid instance n (placeholder path ...#n) is the n-th 3D instance found; replace by BMK
-    let selected = byOrderNumber[Number(String(locViewer).split('#')[1]) - 1];
+    // as in the instances app: all instances of the part in selected color, the clicked one highlighted.
+    // The 3D instance is the one assigned manually (bounding box, see assignViewerInstance), else grid instance n (placeholder
+    // path ...#n) is the n-th 3D instance found
+    // ponytail: the n-th fallback can point to an instance assigned to another row; replace both by the BMK once in the model
+    let selected = byOrderNumber.find(instance => JSON.stringify(instance.boundingBox) === boundingBox)
+                || byOrderNumber[Number(String(locViewer).split('#')[1]) - 1];
 
     viewerSetColors([...new Set(byOrderNumber.map(instance => instance.partNumber))], { isolate : true, fitToView : isBlank(selected) });
 
@@ -658,8 +662,10 @@ function selectECADRows(partNumber) {
 
 }
 // Click in 3D on a part found by order number (e.g. motor 00061302 for EPLAN 85004422): select its rows in M-BOM, E-BOM
-// and grids as the instances app does, the n-th 3D instance is grid instance n (see highlightInViewer)
+// and grids as the instances app does; grid instance = row with its bounding box, else grid instance n (see highlightInViewer)
 function onViewerSelectionChangedDone(viewerInstance, partNumbers, event) {
+
+    if(!isBlank(assignRow)) { assignViewerInstance(event.dbIdArray[0]); return; }
 
     if(partNumbers.length !== 1) return;
 
@@ -669,19 +675,43 @@ function onViewerSelectionChangedDone(viewerInstance, partNumbers, event) {
     if(isBlank(ecadPart)) return;
 
     let partNumber = ecadPart.partNumber;
-    let index      = getViewerInstancesByOrderNumber(partNumber).findIndex(instance => instance.dbId === dbId) + 1;
+    let instances  = getViewerInstancesByOrderNumber(partNumber);
+    let index      = instances.findIndex(instance => instance.dbId === dbId);
+    let box        = JSON.stringify(instances[index].boundingBox);
+    let elemRows   = $('#grids').find('tr.content-item[data-part-number="' + partNumber + '"]');
+    let elemMatch  = elemRows.filter(function() { return getGridRowDetails($(this), config.mappingTables.fieldIds).boundingBox === box; });
+
+    if(elemMatch.length === 0) elemMatch = elemRows.filter(function() { return Number(getGridRowDetails($(this), config.mappingTables.fieldIds).locViewer.split('#')[1]) === index + 1; });
 
     treeDisplayItemByPropertyValue('mcad', 'data-part-number', partNumber);
     selectECADRows(partNumber);
 
     $('#grids').find('tr.content-item').removeClass('selected').removeClass('highlighted');
-    $('#grids').find('tr.content-item[data-part-number="' + partNumber + '"]').each(function() {
-        let elemRow = $(this);
-        if(Number(getGridRowDetails(elemRow, config.mappingTables.fieldIds).locViewer.split('#')[1]) === index) {
-            elemRow.addClass('highlighted');
-            $('#tabs').children('[data-index="' + elemRow.closest('.types').attr('data-index') + '"]').click();
-        } else elemRow.addClass('selected');
-    });
+    elemRows.addClass('selected');
+    elemMatch.removeClass('selected').addClass('highlighted');
+    $('#tabs').children('[data-index="' + elemMatch.first().closest('.types').attr('data-index') + '"]').click();
+
+}
+// Manual assignment of a grid instance to a 3D instance while the BMK is missing: button in the grid toolbar, then click
+// the part in the viewer. Stored as bounding box of the 3D instance (field boundingBox, used to identify instances anyway)
+function assignViewerInstance(dbId) {
+
+    let elemRow  = assignRow;
+    let instance = viewers[0].dataInstances.find(instance => instance.dbId === dbId);
+
+    assignRow = null;
+    $('.assign-3d').removeClass('main');
+
+    if(isBlank(instance)) return;
+
+    let box      = JSON.stringify(instance.boundingBox);
+    let elemCell = elemRow.find('.field-id-' + config.mappingTables.fieldIds.boundingBox);
+
+    elemCell.children().first().val(box);
+    elemCell.addClass('changed');
+    elemRow.addClass('changed');
+
+    highlightInViewer(elemRow.attr('data-part-number'), '', box);
 
 }
 function matchMCADViewerInstances() {
@@ -815,7 +845,17 @@ function afterGridCompletion(id) {
 
     //     insertBOMMatchesIcons(elemRow);
 
-
+    $('<div></div>').prependTo(elemActions)
+        .addClass('button')
+        .addClass('assign-3d')
+        .attr('title', 'Assign the highlighted instance to the part you click next in the viewer')
+        .html('Assign 3D')
+        .click(function() {
+            let elemRow = elemTBody.children('.highlighted').first();
+            if(elemRow.length === 0) return;
+            assignRow = elemRow;
+            $(this).addClass('main');
+        });
 
     completionEvents.grids++;
 
@@ -951,7 +991,7 @@ function selectGridItem(elemClicked) {
 
         treeDisplayItemByPath('mcad', rowData.locMCAD);
 
-        highlightInViewer(rowData.partNumber, rowData.locViewer);
+        highlightInViewer(rowData.partNumber, rowData.locViewer, rowData.boundingBox);
 
         gridSelectRows('ecad', [
             { attribute : 'data-part-number', value  : elemClicked.attr('data-part-number') }
