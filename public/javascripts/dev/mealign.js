@@ -547,6 +547,7 @@ function onClickMCADItem(elemClicked) {
         applyViewerColors();
         insertDetails(links.ebom, paramsDetails);
         gridResetSelection('ecad');
+        gridResetSelection('pbom');
 
     } else {
 
@@ -585,6 +586,7 @@ function onClickMCADItem(elemClicked) {
 
         // M and E share the part number (e.g. motor 85004422 in Vault BOM and EPLAN), the 3D only knows the order number
         selectECADRows(partNumber);
+        selectPBOMRows([partNumber, ...getECADPartNumbers(partNumber)]);
         if(getViewerInstancesByOrderNumber(partNumber).length > 0) highlightInViewer(partNumber, '');
 
     }
@@ -683,6 +685,36 @@ function selectECADRows(partNumber) {
     if(elemSelected.length > 0) elemSelected[0].scrollIntoView({ block : 'nearest' });
 
 }
+// Selection in M-BOM, E-BOM or 3D marks the merged positions in the Process BOM (e.g. motor 85004422 below +M1), parents get expanded
+function selectPBOMRows(partNumbers) {
+
+    let elemRows     = $('#pbom-tbody').children('.content-item').removeClass('selected').removeClass('highlighted');
+    let elemSelected = elemRows.filter(function() { return partNumbers.includes($(this).attr('data-part-number')); }).addClass('selected');
+
+    if(elemSelected.length > 0) treeDisplayItem(elemSelected.first());
+
+}
+// Click in Process BOM: select the part in M-BOM, E-BOM and 3D
+// ponytail: an E number in the P-BOM finds its M row only by the same number (not 85008140 -> Vault 00007776)
+function onClickPBOMItem(elemClicked) {
+
+    if(!elemClicked.hasClass('selected')) { gridResetSelection('ecad'); $('#mcad').find('.content-item').removeClass('selected'); return; }
+
+    let partNumber = elemClicked.attr('data-part-number');
+
+    treeDisplayItemByPropertyValue('mcad', 'data-part-number', partNumber);
+    selectECADRows(partNumber);
+
+    if(getViewerInstancesByOrderNumber(partNumber).length > 0) highlightInViewer(partNumber, '');
+    else viewerSelectModel(partNumber);
+
+}
+// Process BOM -> Manufacturing BOM Editor (apps/mbom): the Process BOM item is its EBOM, the MBOM is created / found via field MBOM
+function openMBOMEditor() {
+
+    window.open('/mbom?wsId=' + links.pbom.split('/')[4] + '&dmsId=' + links.pbom.split('/')[6] + '&theme=' + theme);
+
+}
 // Click in 3D on a part found by order number (e.g. motor 00061302 for EPLAN 85004422): select its rows in M-BOM, E-BOM
 // and grids as the instances app does; grid instance = row with its bounding box, else grid instance n (see highlightInViewer)
 function onViewerSelectionChangedDone(viewerInstance, partNumbers, event) {
@@ -690,6 +722,8 @@ function onViewerSelectionChangedDone(viewerInstance, partNumbers, event) {
     if(!isBlank(assignRow)) { assignViewerInstance(event.dbIdArray[0]); return; }
 
     if(partNumbers.length !== 1) return;
+
+    selectPBOMRows(partNumbers);
 
     let dbId     = event.dbIdArray[0];
     let ecadPart = ecadParts.find(part => getViewerInstancesByOrderNumber(part.partNumber).some(instance => instance.dbId === dbId));
@@ -707,6 +741,7 @@ function onViewerSelectionChangedDone(viewerInstance, partNumbers, event) {
 
     treeDisplayItemByPropertyValue('mcad', 'data-part-number', partNumber);
     selectECADRows(partNumber);
+    selectPBOMRows([partNumber]);
 
     $('#grids').find('tr.content-item').removeClass('selected').removeClass('highlighted');
     elemRows.addClass('selected');
@@ -1086,6 +1121,7 @@ function insertProcessBOM() {
         paramsPBOM.dragable        = false;
         paramsPBOM.dropable        = false;
         paramsPBOM.editable        = false;   // additions, quantities and removals are handled by savePBOM()
+        paramsPBOM.onClickItem     = function(elemClicked) { onClickPBOMItem(elemClicked); };
         paramsPBOM.afterCompletion = function(id, data) { afterPBOMCompletion(id, data); };
 
     insertBOM(links.pbom, paramsPBOM);
@@ -1105,6 +1141,13 @@ function afterPBOMCompletion(id, data) {
             .click(function() { savePBOM(); });
 
         $('<div></div>').insertAfter($('#pbom-save'))
+            .attr('id', 'pbom-mbom')
+            .addClass('button')
+            .attr('title', 'Opens the Manufacturing BOM Editor to create the manufacturing BOM from this Process BOM')
+            .html('MBOM Editor')
+            .click(function() { openMBOMEditor(); });
+
+        $('<div></div>').insertAfter($('#pbom-mbom'))
             .attr('id', 'pbom-open')
             .addClass('button')
             .addClass('icon')
@@ -1299,6 +1342,7 @@ function insertECADBOM(link, paramsECAD) {
         openInPLM       : true,
         path            : true,
         toggles         : true,
+        onClickItem     : function(elemClicked) { selectPBOMRows(elemClicked.hasClass('selected') ? [elemClicked.attr('data-part-number')] : []); },
         afterCompletion : function(id, data) { ecadParts = data.bomPartsList || []; addECADFieldCells(id, data.bomPartsList); moveECADUnitColumn(id); afterECADCompletion(id, data); setPBOMDragSource(id); }
     });
 
