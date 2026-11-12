@@ -582,9 +582,9 @@ function onClickMCADItem(elemClicked) {
         // viewerSelectModel(partNumber);
         insertDetails(elemClicked.attr('data-link'), paramsDetails);
 
-        // gridSelectRows('ecad', [
-        //     { attribute : 'data-part-number', value : elemClicked.attr('data-part-number') }
-        // ]);
+        // M and E share the part number (e.g. motor 85004422 in Vault BOM and EPLAN), the 3D only knows the order number
+        selectECADRows(partNumber);
+        if(getViewerInstancesByOrderNumber(partNumber).length > 0) highlightInViewer(partNumber, '');
 
     }
 
@@ -646,6 +646,42 @@ function highlightInViewer(partNumber, locViewer) {
     viewerSetColors([...new Set(byOrderNumber.map(instance => instance.partNumber))], { isolate : true, fitToView : isBlank(selected) });
 
     if(!isBlank(selected)) viewerHighlightInstances(selected.partNumber, [selected.dbId], [], { isolate : false, resetColors : false });
+
+}
+function selectECADRows(partNumber) {
+
+    gridSelectRows('ecad', [{ attribute : 'data-part-number', value : partNumber }]);
+
+    let elemFirst = $('#ecad-tbody').children('.selected').first();
+
+    if(elemFirst.length > 0) elemFirst[0].scrollIntoView({ block : 'nearest' });
+
+}
+// Click in 3D on a part found by order number (e.g. motor 00061302 for EPLAN 85004422): select its rows in M-BOM, E-BOM
+// and grids as the instances app does, the n-th 3D instance is grid instance n (see highlightInViewer)
+function onViewerSelectionChangedDone(viewerInstance, partNumbers, event) {
+
+    if(partNumbers.length !== 1) return;
+
+    let dbId     = event.dbIdArray[0];
+    let ecadPart = ecadParts.find(part => getViewerInstancesByOrderNumber(part.partNumber).some(instance => instance.dbId === dbId));
+
+    if(isBlank(ecadPart)) return;
+
+    let partNumber = ecadPart.partNumber;
+    let index      = getViewerInstancesByOrderNumber(partNumber).findIndex(instance => instance.dbId === dbId) + 1;
+
+    treeDisplayItemByPropertyValue('mcad', 'data-part-number', partNumber);
+    selectECADRows(partNumber);
+
+    $('#grids').find('tr.content-item').removeClass('selected').removeClass('highlighted');
+    $('#grids').find('tr.content-item[data-part-number="' + partNumber + '"]').each(function() {
+        let elemRow = $(this);
+        if(Number(getGridRowDetails(elemRow, config.mappingTables.fieldIds).locViewer.split('#')[1]) === index) {
+            elemRow.addClass('highlighted');
+            $('#tabs').children('[data-index="' + elemRow.closest('.types').attr('data-index') + '"]').click();
+        } else elemRow.addClass('selected');
+    });
 
 }
 function matchMCADViewerInstances() {
