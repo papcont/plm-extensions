@@ -743,9 +743,9 @@ function onViewerSelectionChangedDone(viewerInstance, partNumbers, event) {
     selectECADRows(partNumber);
     selectPBOMRows([partNumber]);
 
+    // as a click in the list: only the clicked instance is marked, the other instances of the part stay white
     $('#grids').find('tr.content-item').removeClass('selected').removeClass('highlighted');
-    elemRows.addClass('selected');
-    elemMatch.removeClass('selected').addClass('highlighted');
+    elemMatch.addClass('selected').addClass('highlighted');
     $('#tabs').children('[data-index="' + elemMatch.first().closest('.types').attr('data-index') + '"]').click();
 
 }
