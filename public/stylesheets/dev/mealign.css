@@ -336,10 +336,10 @@ th.field-id-SOURCE span::before {
     min-width : 28px;
     width     : 20px;
 }
-.field-id-TAG {
-    max-width : 40px;
-    min-width : 40px;
-    width     : 40px;
+.field-id-TAG {   /* full BMK, e.g. =WQ1+M1-MA1 */
+    max-width : 120px;
+    min-width : 120px;
+    width     : 120px;
 }
 .field-id-PART_NUMBER {
     max-width : 90px;
