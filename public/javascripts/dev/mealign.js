@@ -636,18 +636,36 @@ function getViewerInstancesByOrderNumber(partNumber) {
     return dataInstances.filter(instance => instance.properties.some(prop => (prop.displayName === property) && matches(prop.displayValue)));
 
 }
-function highlightInViewer(partNumber, locViewer, boundingBox) {
+// 3D instance of each grid row of a part found by order number: the instance assigned manually (bounding box, see
+// assignViewerInstance), rows without assignment get the remaining free instances in the order of their placeholder path ...#n,
+// so two rows never point to the same 3D instance
+// ponytail: replace by the BMK once it is in the model
+function getRowViewerInstances(partNumber) {
+
+    let instances = getViewerInstancesByOrderNumber(partNumber);
+    let taken     = new Set();
+    let rows      = $('#grids').find('tr.content-item[data-part-number="' + partNumber + '"]').toArray().map(function(row) {
+        let details  = getGridRowDetails($(row), config.mappingTables.fieldIds);
+        let instance = instances.find(instance => !taken.has(instance) && (JSON.stringify(instance.boundingBox) === details.boundingBox));
+        if(!isBlank(instance)) taken.add(instance);
+        return { elemRow : $(row), instance : instance, assigned : !isBlank(instance), index : Number(String(details.locViewer).split('#')[1]) || 0 };
+    });
+    let free = instances.filter(instance => !taken.has(instance));
+
+    rows.filter(row => !row.assigned).sort((a, b) => a.index - b.index).forEach(row => row.instance = free.shift());
+
+    return rows;
+
+}
+function highlightInViewer(partNumber, locViewer, elemRow) {
 
     let byOrderNumber = getViewerInstancesByOrderNumber(partNumber);
 
     if(byOrderNumber.length === 0) { viewerHighlightInstances(partNumber, [], [locViewer], {}); return; }
 
-    // as in the instances app: all instances of the part in selected color, the clicked one highlighted.
-    // The 3D instance is the one assigned manually (bounding box, see assignViewerInstance), else grid instance n (placeholder
-    // path ...#n) is the n-th 3D instance found
-    // ponytail: the n-th fallback can point to an instance assigned to another row; replace both by the BMK once in the model
-    let selected = byOrderNumber.find(instance => JSON.stringify(instance.boundingBox) === boundingBox)
-                || byOrderNumber[Number(String(locViewer).split('#')[1]) - 1];
+    // as in the instances app: all instances of the part in selected color, the one of the clicked row highlighted
+    let row      = isBlank(elemRow) ? null : getRowViewerInstances(partNumber).find(row => row.elemRow.is(elemRow));
+    let selected = isBlank(row) ? null : row.instance;
 
     viewerSetColors([...new Set(byOrderNumber.map(instance => instance.partNumber))], { isolate : true, fitToView : isBlank(selected) });
 
@@ -731,13 +749,8 @@ function onViewerSelectionChangedDone(viewerInstance, partNumbers, event) {
     if(isBlank(ecadPart)) return;
 
     let partNumber = ecadPart.partNumber;
-    let instances  = getViewerInstancesByOrderNumber(partNumber);
-    let index      = instances.findIndex(instance => instance.dbId === dbId);
-    let box        = JSON.stringify(instances[index].boundingBox);
-    let elemRows   = $('#grids').find('tr.content-item[data-part-number="' + partNumber + '"]');
-    let elemMatch  = elemRows.filter(function() { return getGridRowDetails($(this), config.mappingTables.fieldIds).boundingBox === box; });
-
-    if(elemMatch.length === 0) elemMatch = elemRows.filter(function() { return Number(getGridRowDetails($(this), config.mappingTables.fieldIds).locViewer.split('#')[1]) === index + 1; });
+    let row        = getRowViewerInstances(partNumber).find(row => !isBlank(row.instance) && (row.instance.dbId === dbId));
+    let elemMatch  = isBlank(row) ? $() : row.elemRow;
 
     treeDisplayItemByPropertyValue('mcad', 'data-part-number', partNumber);
     selectECADRows(partNumber);
@@ -753,22 +766,62 @@ function onViewerSelectionChangedDone(viewerInstance, partNumbers, event) {
 // the part in the viewer. Stored as bounding box of the 3D instance (field boundingBox, used to identify instances anyway)
 function assignViewerInstance(dbId) {
 
-    let elemRow  = assignRow;
-    let instance = viewers[0].dataInstances.find(instance => instance.dbId === dbId);
+    if(isBlank(dbId)) return;   // click into empty space
+
+    let elemRow    = assignRow;
+    let partNumber = elemRow.attr('data-part-number');
+    let candidates = getViewerInstancesByOrderNumber(partNumber);
+    let instance   = ((candidates.length > 0) ? candidates : viewers[0].dataInstances).find(instance => instance.dbId === dbId);
+
+    if(isBlank(instance)) {
+        showErrorMessage('Assign 3D', 'This is no 3D instance of ' + partNumber + ', please click one of the colored parts or click Assign 3D again to cancel');
+        showAssignableInstances(elemRow);
+        return;
+    }
 
     assignRow = null;
     $('.assign-3d').removeClass('main');
 
-    if(isBlank(instance)) return;
-
+    let fieldId  = config.mappingTables.fieldIds.boundingBox;
     let box      = JSON.stringify(instance.boundingBox);
-    let elemCell = elemRow.find('.field-id-' + config.mappingTables.fieldIds.boundingBox);
+    let elemCell = elemRow.find('.field-id-' + fieldId);
+    let previous = elemCell.children().first().val();
+
+    // instance already assigned to another row: that row gets the previous instance of this row (swap)
+    $('#grids').find('tr.content-item[data-part-number="' + partNumber + '"]').not(elemRow).each(function() {
+        let elemOther = $(this).find('.field-id-' + fieldId);
+        if(elemOther.children().first().val() !== box) return;
+        elemOther.children().first().val(previous);
+        elemOther.addClass('changed');
+        $(this).addClass('changed');
+    });
 
     elemCell.children().first().val(box);
     elemCell.addClass('changed');
     elemRow.addClass('changed');
 
-    highlightInViewer(elemRow.attr('data-part-number'), '', box);
+    highlightInViewer(partNumber, '', elemRow);
+
+}
+// Assign mode: the 3D instances of the part, free ones green, assigned to another row grey, the one of this row red
+function showAssignableInstances(elemRow) {
+
+    let partNumber = elemRow.attr('data-part-number');
+    let instances  = getViewerInstancesByOrderNumber(partNumber);
+
+    if(instances.length === 0) return;
+
+    let rows = getRowViewerInstances(partNumber);
+
+    viewerSetColors([...new Set(instances.map(instance => instance.partNumber))], { isolate : true, fitToView : true });
+
+    for(let instance of instances) {
+        let row   = rows.find(row => row.instance === instance);
+        let color = new THREE.Vector4(0.1, 0.7, 0.2, 0.5);
+        if(!isBlank(row) && row.elemRow.is(elemRow)) color = colorModelHighlighted;
+        else if(!isBlank(row) && row.assigned) color = new THREE.Vector4(0.5, 0.5, 0.5, 0.5);
+        viewers[0].viewer.setThemingColor(instance.dbId, color, null, true);
+    }
 
 }
 function matchMCADViewerInstances() {
@@ -905,13 +958,21 @@ function afterGridCompletion(id) {
     $('<div></div>').prependTo(elemActions)
         .addClass('button')
         .addClass('assign-3d')
-        .attr('title', 'Assign the highlighted instance to the part you click next in the viewer')
+        .attr('title', 'Assign the highlighted row to the part you click next in the viewer (green = free, grey = assigned to another row, red = this row). Click again to cancel')
         .html('Assign 3D')
         .click(function() {
+            if(!isBlank(assignRow)) {
+                let elemRow = assignRow;
+                assignRow = null;
+                $('.assign-3d').removeClass('main');
+                highlightInViewer(elemRow.attr('data-part-number'), getGridRowDetails(elemRow, config.mappingTables.fieldIds).locViewer, elemRow);
+                return;
+            }
             let elemRow = elemTBody.children('.highlighted').first();
-            if(elemRow.length === 0) return;
+            if(elemRow.length === 0) { showErrorMessage('Assign 3D', 'Please select a row in the list first'); return; }
             assignRow = elemRow;
             $(this).addClass('main');
+            showAssignableInstances(elemRow);
         });
 
     completionEvents.grids++;
@@ -1024,7 +1085,10 @@ function selectGridItem(elemClicked) {
 
     // togglePanelToolbarActions(id);
 
-    if(isHighlighted) return;
+    // assign mode: the clicked row becomes the row to assign
+    let keepAssigning = function() { if(!isBlank(assignRow)) { assignRow = elemClicked; showAssignableInstances(elemClicked); } };
+
+    if(isHighlighted) { keepAssigning(); return; }
 
     $('.highlighted').removeClass('highlighted');
 
@@ -1048,7 +1112,7 @@ function selectGridItem(elemClicked) {
 
         treeDisplayItemByPath('mcad', rowData.locMCAD);
 
-        highlightInViewer(rowData.partNumber, rowData.locViewer, rowData.boundingBox);
+        highlightInViewer(rowData.partNumber, rowData.locViewer, elemClicked);
 
         gridSelectRows('ecad', [
             { attribute : 'data-part-number', value  : elemClicked.attr('data-part-number') }
@@ -1058,6 +1122,8 @@ function selectGridItem(elemClicked) {
 
         elemClicked.prevUntil('.table-group').each(function() { $(this).addClass('related'); })
         elemClicked.nextUntil('.table-group').each(function() { $(this).addClass('related'); })
+
+        keepAssigning();
 
     // }
 
