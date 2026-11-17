@@ -7,6 +7,7 @@ let mcadParts                = [];
 let ecadParts                = [];
 let assignRow                = null;   // grid row waiting for a click in the viewer (assignViewerInstance)
 let contextSections          = [];     // details of the equipment (project fields for the usage list on the items)
+let pbomParts                = [];     // Process BOM rows as loaded (current value of the BMK field Ref Des)
 
 
 // TODO : Cross Highlight
@@ -1143,6 +1144,9 @@ function afterGridSave(id) {
     // last and guarded: an error in the usage list must not keep the overlay of the grid save open
     try { writeItemUsages(id); } catch(error) { console.error(error); showErrorMessage('Usage list', 'The usage list on the items could not be updated: ' + error.message); }
 
+    // the BMK column of the Process BOM follows the saved instance list (cable values may have changed by hand)
+    try { insertPBOMInstanceRows(); writePBOMRefDes(); } catch(error) { console.error(error); }
+
 }
 // Usage list on the item (Items grid, like the variant grid of the Feige variants editor): one row per instance with BMK of
 // this equipment, key equipment + BMK. Rows of other equipments stay untouched, rows of this equipment without instance get removed
@@ -1163,7 +1167,9 @@ function writeItemUsages(id) {
         let item = row.linkECAD.value || row.linkMCAD.value;
         if(isBlank(item)) return;
         byItem[item] = byItem[item] || [];
-        if(!isBlank(row.tag.value)) byItem[item].push({ tag : row.tag.value, location : row.locECAD.value, serial : $(this).find('.field-id-SERIAL_NUMBER').children().first().val() });
+        let cell = fieldId => isBlank(fieldId) ? '' : $(this).find('.field-id-' + fieldId).children().first().val();
+        if(!isBlank(row.tag.value)) byItem[item].push({ tag : row.tag.value, location : row.locECAD.value, serial : cell('SERIAL_NUMBER'),
+            cableTag : cell((usage.instanceFields || {}).cableTag), cableLength : cell((usage.instanceFields || {}).cableLength) });
     });
 
     let errors = 0;
@@ -1192,6 +1198,8 @@ function writeItemUsages(id) {
                     { fieldId : f.projectNumber, value : projectNumber  }
                 ];
                 if(!isBlank(project)) data.push({ fieldId : f.project, value : project });
+                if(!isBlank(f.cableTag   )) data.push({ fieldId : f.cableTag   , value : entry.cableTag    });
+                if(!isBlank(f.cableLength)) data.push({ fieldId : f.cableLength, value : entry.cableLength });
                 let match = mine.find(row => row.values[f.tag] === entry.tag);
                 if(isBlank(match)) actions.push(['/plm/add-grid-row', { link : item, data : data }]);
                 else if(data.some(field => String(match.values[field.fieldId] ?? '') !== String(field.value ?? ''))) actions.push(['/plm/update-grid-row', { link : item, rowId : match.rowId, data : data }]);
@@ -1273,6 +1281,8 @@ function insertProcessBOM() {
 }
 function afterPBOMCompletion(id, data) {
 
+    pbomParts = data.bomPartsList || [];
+
     let elemControls = $('#pbom-controls');
 
     if($('#pbom-save').length === 0) {
@@ -1333,12 +1343,15 @@ function insertPBOMInstanceRows() {
     let elemTBody = $('#pbom-tbody');
     let numeric   = (a, b) => a.localeCompare(b, undefined, { numeric : true });
     let getBMK    = partNumber => getTags((ecadParts.find(part => part.partNumber === partNumber) || { details : {} }).details[config.ecadBOM.bomFields.tag]).sort(numeric);
+    let cable     = (config.itemUsages || {}).instanceFields || {};
+    let cellValue = (row, fieldId) => isBlank(fieldId) ? '' : $(row).find('.field-id-' + fieldId).children().first().val();
     let newRow    = (title, partNumber, level, quantity, hasChildren) => genTreeRow('pbom', { title : title, partNumber : partNumber, level : level, hasChildren : hasChildren, details : { QUANTITY : quantity } })
         .addClass('pbom-instance')
         .attr('title', 'From the instance list, display only: not part of the Fusion BOM')
         .off('click');
 
     elemTBody.children('.pbom-instance').remove();
+    elemTBody.children('.content-item').removeAttr('data-bmk');
 
     elemTBody.children('.content-item').each(function() {
 
@@ -1350,13 +1363,17 @@ function insertPBOMInstanceRows() {
         let location   = parent.split(' - ').slice(1).join(' - ').split(' [REV')[0];
         let instances  = $('#grids tr.content-item[data-part-number="' + partNumber + '"]').toArray().map(row => ({
                 tag      : getGridRowDetails($(row), config.mappingTables.fieldIds).tag,
-                location : getRowData($(row), config.mappingTables.fieldIds).locECAD.value,
-                serial   : $(row).find('.field-id-SERIAL_NUMBER').children().first().val()
+                location    : getRowData($(row), config.mappingTables.fieldIds).locECAD.value,
+                serial      : $(row).find('.field-id-SERIAL_NUMBER').children().first().val(),
+                cableTag    : cellValue(row, cable.cableTag),
+                cableLength : cellValue(row, cable.cableLength)
             }))
             .filter(instance => !isBlank(instance.tag) && (isBlank(instance.location) || (instance.location === location)))
             .sort((a, b) => numeric(a.tag, b.tag));
 
         if(instances.length === 0) return;
+
+        elemRow.attr('data-bmk', instances.map(instance => instance.tag).join(', '));   // written to the BOM row field, see writePBOMRefDes
 
         let parentPath = String(elemRow.attr('data-number-path')).split('|').slice(0, -1).join('|');
         let siblings   = elemTBody.children('.content-item').not(elemRow).filter(function() {
@@ -1390,15 +1407,64 @@ function insertPBOMInstanceRows() {
                 .toggleClass('collapsed', hidden && (siblings.length > 0))
                 .click(function(e) { e.stopPropagation(); selectPBOMInstance($(this), partNumber, instance.tag); });
 
+            // cable BMK and length as stored in the instance list (filled by the E-BOM Sync, may be corrected by hand), else paired by order
             siblings.each(function() {
-                let tags = getBMK($(this).attr('data-part-number'));
-                elemLast = newRow(tags[index] + ' · ' + $(this).attr('data-title'), $(this).attr('data-part-number'), level + 2, (Number($(this).attr('data-quantity')) || 0) / instances.length, false)
+                let tags   = getBMK($(this).attr('data-part-number'));
+                let stored = tags.includes(instance.cableTag);
+                let tag    = stored ? instance.cableTag : tags[index];
+                let length = (stored && !isBlank(instance.cableLength)) ? instance.cableLength : (Number($(this).attr('data-quantity')) || 0) / instances.length;
+                $(this).attr('data-bmk', [String($(this).attr('data-bmk') || ''), tag].filter(value => value !== '').join(', '));
+                elemLast = newRow(tag + ' · ' + $(this).attr('data-title'), $(this).attr('data-part-number'), level + 2, length, false)
                     .insertAfter(elemLast)
                     .toggleClass('hidden', hidden);
             });
 
         });
 
+    });
+
+}
+// BMK of the Process BOM positions into the BOM row field config.ecadBOM.pbomTagField (Ref Des, shown as column BMK in Fusion).
+// Only the field changes, quantity and pin stay; TimeLine reads position, quantity and unit only (view TimeLine Export)
+// ponytail: the E location items (86...) are shared by all equipments of this E-BOM, the last saved equipment wins
+function writePBOMRefDes() {
+
+    let fieldId = config.ecadBOM.pbomTagField;
+
+    if(isBlank(fieldId)) return Promise.resolve();
+
+    let actions = [];
+
+    $('#pbom-tbody').children('.content-item[data-bmk]').not('.pbom-instance').each(function() {
+
+        let bmk   = $(this).attr('data-bmk');
+        let part  = pbomParts.find(part => String(part.edgeId) === String($(this).attr('data-edgeid')));
+        let field = isBlank(part) ? null : part.fields.find(field => field.fieldId === fieldId);
+
+        if(isBlank(field) || (String(part.details[fieldId] || '') === bmk)) return;
+
+        let urn = field.urn.split(':').pop().split('.');   // TENANT.wsId.viewId.viewDefId.fieldId
+
+        actions.push({ part : part, bmk : bmk, params : {
+            linkParent : part.linkParent,
+            linkChild  : part.link,
+            edgeId     : part.edgeId,
+            quantity   : part.quantity,
+            pinned     : String(String(part.details.PIN) === 'true'),
+            fields     : [{ link : '/api/v3/workspaces/' + urn[1] + '/views/' + urn[2] + '/viewdef/' + urn[3] + '/fields/' + urn[4], value : bmk }]
+        }});
+
+    });
+
+    let errors = 0;
+
+    return actions.reduce((previous, action) => previous.then(() => $.post('/plm/bom-update', action.params).then(function(response) {
+        if(response.error) errors++; else action.part.details[fieldId] = action.bmk;
+    })), Promise.resolve()).then(function() {
+        if(errors > 0) showErrorMessage('Process BOM', 'BMK could not be saved for ' + errors + ' positions');
+    }).catch(function(error) {
+        console.error(error);
+        showErrorMessage('Process BOM', 'BMK could not be saved');
     });
 
 }
@@ -1530,6 +1596,11 @@ function addPBOMRowControls(elemRow, quantity, source) {
 
 }
 function savePBOM() {
+
+    writePBOMRefDes().then(savePBOMPositions);
+
+}
+function savePBOMPositions() {
 
     let actions = [];
 
@@ -1897,6 +1968,39 @@ function getMatchingWorkspace(className) {
     return null;
 
 }
+// Cable of an instance: the sibling in the same E-BOM location with a BMK list of the same length (-WD1..5 next to -MA1..5),
+// paired in BMK order, length = its quantity / count. Fills empty cells only, so manual corrections stay
+// ponytail: pairing by order and even split until EPLAN delivers target BMK and length per cable
+function fillCableFields(gridRow, ecadRow, tags, tag) {
+
+    let f = (config.itemUsages || {}).instanceFields;
+
+    if(isBlank(f) || isBlank(tag) || !tags.includes(tag)) return;
+
+    let numeric = (a, b) => a.localeCompare(b, undefined, { numeric : true });
+    let bmk     = part => getTags(part.details[config.ecadBOM.bomFields.tag]).sort(numeric);
+    let part    = ecadParts.find(part => String(part.edgeId) === String(ecadRow.attr('data-edgeId')));
+
+    if(isBlank(part)) return;
+
+    let index = [...tags].sort(numeric).indexOf(tag);
+    let cable = ecadParts.find(other => (other !== part) && (other.parent === part.parent) && (other.level === part.level) && (bmk(other).length === tags.length));
+
+    if(isBlank(cable)) return;
+
+    let set = function(fieldId, value) {
+        let elemCell  = gridRow.find('.field-id-' + fieldId);
+        let elemInput = elemCell.children().first();
+        if(!isBlank(elemInput.val())) return;
+        elemInput.val(value);
+        elemCell.addClass('changed');
+        gridRow.addClass('changed');
+    };
+
+    set(f.cableTag   , bmk(cable)[index]);
+    set(f.cableLength, String(Math.round(Number(cable.quantity) / tags.length * 100) / 100));
+
+}
 function syncECADItemsListWithAligment() {
 
     $('#overlay').show();
@@ -1948,6 +2052,8 @@ function syncECADItemsListWithAligment() {
                         used.push(free);
                     }
                 }
+
+                if(isMatch) fillCableFields(gridRow, ecadRow, tags, gridRow.find('.field-id-' + config.mappingTables.fieldIds.tag).children().first().val());
 
                 if(isMatch) {
 
