@@ -1040,7 +1040,7 @@ function getECADMatchIcon(elemRow) {
 
     let className     = 'no-ecad-match';
     let partNumber    = elemRow.attr('data-part-number');
-    let tag           = elemRow.attr('data-tag');
+    let tag           = getGridRowDetails(elemRow, config.mappingTables.fieldIds).tag;
     let matchesNumber = false;
     let matchesTag    = false;
 
@@ -1052,7 +1052,7 @@ function getECADMatchIcon(elemRow) {
             let ecadNumber = elemECAD.attr('data-part-number');
             let ecadTag    = elemECAD.attr('data-tag');
 
-            if(tag == ecadTag) {
+            if(!isBlank(tag) && getTags(ecadTag).includes(tag)) {
                 matchesTag    = true;
                 matchesNumber = (partNumber === ecadNumber);
             } else if(!matchesNumber) {
@@ -1464,10 +1464,16 @@ function addECADFieldCells(id, bomPartsList) {
     });
 
 }
+// BMK of an E part: one value or a comma separated list, one per instance (VisiConsult: item field BMK = '=WQ1+M1-MA1,=WQ1+M1-MA2')
+function getTags(value) {
+
+    return String(value || '').split(',').map(tag => tag.trim()).filter(tag => tag !== '');
+
+}
 // Tag (BMK) is the instance key; without a tag (EPLAN BOM export) fall back to part number + ECAD location
 function isECADMatch(ecadItem, gridItem) {
 
-    if(!isBlank(ecadItem.tag.value)) return ecadItem.tag.value === gridItem.tag.value;
+    if(!isBlank(ecadItem.tag.value)) return getTags(ecadItem.tag.value).includes(gridItem.tag.value);
 
     return (ecadItem.partNumber.value === gridItem.partNumber.value) && (ecadItem.location.value === gridItem.locECAD.value);
 
@@ -1475,14 +1481,15 @@ function isECADMatch(ecadItem, gridItem) {
 function afterECADCompletion(id, data) {
 
     let elemControls = $('#ecad-controls');
-    
-    if(elemControls.length === 0) {
 
-        elemControls = $('<div></div>').appendTo($('#ecad-header'))
+    // E-BOM as BOM panel (VisiConsult) brings its own #ecad-controls, so check for the button itself
+    if($('#ecad-sync').length === 0) {
+
+        if(elemControls.length === 0) elemControls = $('<div></div>').appendTo($('#ecad-header'))
             .addClass('panel-controls')
             .attr('id', 'ecad-controls');
 
-        $('<div></div>').appendTo(elemControls)
+        $('<div></div>').prependTo(elemControls)
             .attr('id', 'ecad-sync')
             .addClass('button')
             .addClass('with-icon')
@@ -1493,15 +1500,6 @@ function afterECADCompletion(id, data) {
                 syncECADItemsListWithAligment();
             });   
 
-        $('<div></div>').appendTo(elemControls)
-            .attr('id', 'ecad-import')
-            .addClass('button')
-            .addClass('with-icon')
-            .addClass('icon-upload')
-            .html('Import from ECAD')
-            .click(function() {
-
-            });    
 
     }
 
@@ -1576,7 +1574,7 @@ function selectECADInstance(elemClicked) {
         // select tab if grid rows.length > 0
 
         for(let row of rows) {
-            if(row.attr('data-tag') == tag) {
+            if(getTags(tag).includes(getGridRowDetails(row, config.mappingTables.fieldIds).tag)) {
                 locViewer = row.attr('data-instance-path');
                 row.addClass('highlighted');
             }
@@ -1738,12 +1736,24 @@ function syncECADItemsListWithAligment() {
         let ecadItem  = getRowData(ecadRow, config.ecadBOM.fieldIds);
         let workspace = getECADWorkspace(ecadItem);
         let capacity  = Number(ecadRow.attr('data-ecad-quantity')) || 1;   // without tag: one ECAD BOM row serves <quantity> instances
+        let tags      = getTags(ecadItem.tag.value);
 
         console.log(ecadItem);
 
         if(workspace !== null) {
 
-            $('#' + workspace.id + '-tbody .content-item').each(function() {
+            let byId     = row => Number(getRowData($(row), config.mappingTables.fieldIds).id.value) || 0;
+            let elemRows = $($('#' + workspace.id + '-tbody .content-item').toArray().sort((a, b) => byId(a) - byId(b)));   // BMK in ID order: ID 1 = first BMK
+            let used     = elemRows.toArray().map(row => getRowData($(row), config.mappingTables.fieldIds).tag.value).filter(tag => tags.includes(tag));
+
+            capacity -= used.length;
+
+            // BMK list on the item: rows without BMK of this part get the free BMK in list order
+            if((tags.length > 0) && (tags.length !== Number(ecadRow.attr('data-ecad-quantity')))) {
+                showErrorMessage('BMK', ecadItem.partNumber.value + ': ' + tags.length + ' BMK for quantity ' + ecadRow.attr('data-ecad-quantity') + ' in the E-BOM');
+            }
+
+            elemRows.each(function() {
 
                 let gridRow     = $(this);
                 let gridItem    = getRowData(gridRow, config.mappingTables.fieldIds);
@@ -1752,11 +1762,16 @@ function syncECADItemsListWithAligment() {
 
                 console.log(gridItem);
 
-                if(!isBlank(ecadItem.tag.value)) {
-                    isMatch = (ecadItem.tag.value === gridItem.tag.value);
-                } else if((capacity > 0) && (ecadItem.partNumber.value === gridItem.partNumber.value)) {
+                if(tags.includes(gridItem.tag.value)) {
+                    isMatch = true;
+                } else if((capacity > 0) && (ecadItem.partNumber.value === gridItem.partNumber.value) && ((tags.length === 0) || isBlank(gridItem.tag.value))) {
                     isMatch = isBlank(gridItem.locECAD.value) || (gridItem.locECAD.value === ecadItem.location.value);
                     if(isMatch) capacity--;
+                    let free = tags.find(tag => !used.includes(tag));
+                    if(isMatch && !isBlank(free)) {
+                        gridRow.find('.field-id-' + config.mappingTables.fieldIds.tag).children().first().val(free);
+                        used.push(free);
+                    }
                 }
 
                 if(isMatch) {
