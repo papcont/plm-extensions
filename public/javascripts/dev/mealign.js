@@ -6,6 +6,7 @@ let pendingGridSaveProcesses = 0;
 let mcadParts                = [];
 let ecadParts                = [];
 let assignRow                = null;   // grid row waiting for a click in the viewer (assignViewerInstance)
+let contextSections          = [];     // details of the equipment (project fields for the usage list on the items)
 
 
 // TODO : Cross Highlight
@@ -260,6 +261,8 @@ function openItem(link) {
         $('body').addClass('screen-main').removeClass('screen-landing');
         $('#header-subtitle').html(urlParameters.title).removeClass('hidden');
         $('#overlay').hide();
+
+        contextSections = responses[0].data.sections;
 
         links.mcad = getSectionFieldValue(responses[0].data.sections, config.wsContext.fieldIds.mcad , '', 'link');
         links.ecad = getSectionFieldValue(responses[0].data.sections, config.wsContext.fieldIds.ecad , '', 'link');
@@ -1131,10 +1134,79 @@ function selectGridItem(elemClicked) {
 }
 function afterGridSave(id) {
 
+    writeItemUsages(id);
+
     $('#' + id).addClass('no-mcad-sync');
     removeGridSyncColumns();
 
     if(--pendingGridSaveProcesses > 0) $('#overlay').show();
+
+}
+// Usage list on the item (Items grid, like the variant grid of the Feige variants editor): one row per instance with BMK of
+// this equipment, key equipment + BMK. Rows of other equipments stay untouched, rows of this equipment without instance get removed
+function writeItemUsages(id) {
+
+    let usage = config.itemUsages;
+
+    if(isBlank(usage)) return;
+
+    let fieldIds      = config.mappingTables.fieldIds;
+    let f             = usage.fieldIds;
+    let project       = getSectionFieldValue(contextSections, usage.contextFields.project, '', 'link');
+    let projectNumber = getSectionFieldValue(contextSections, usage.contextFields.projectNumber, '');
+    let byItem        = {};
+
+    $('#' + id + '-tbody tr.content-item').each(function() {
+        let row  = getRowData($(this), fieldIds);
+        let item = row.linkECAD.value || row.linkMCAD.value;
+        if(isBlank(item)) return;
+        byItem[item] = byItem[item] || [];
+        if(!isBlank(row.tag.value)) byItem[item].push({ tag : row.tag.value, location : row.locECAD.value, serial : $(this).find('.field-id-SERIAL_NUMBER').children().first().val() });
+    });
+
+    let errors = 0;
+    let chain  = Promise.resolve();
+    let post   = action => $.post(action[0], action[1]).then(response => { if(response.error) errors++; });
+
+    for(let item of Object.keys(byItem)) {
+
+        chain = chain.then(() => $.get('/plm/grid', { link : item })).then(function(response) {
+
+            let existing = (response.data || []).map(function(row) {
+                let values = {};
+                for(let field of row.rowData) values[field.__self__.split('/').pop()] = (field.value !== null) && (typeof field.value === 'object') ? field.value.link : field.value;
+                let self = row.rowData.find(field => field.__self__.includes('/rows/')).__self__;
+                return { link : self, rowId : self.split('/').pop(), values : values };
+            });
+            let mine    = existing.filter(row => row.values[f.equipment] === links.context);
+            let actions = [];
+
+            for(let entry of byItem[item]) {
+                let data = [
+                    { fieldId : f.equipment    , value : links.context  },
+                    { fieldId : f.tag          , value : entry.tag      },
+                    { fieldId : f.location     , value : entry.location },
+                    { fieldId : f.serial       , value : entry.serial   },
+                    { fieldId : f.projectNumber, value : projectNumber  }
+                ];
+                if(!isBlank(project)) data.push({ fieldId : f.project, value : project });
+                let match = mine.find(row => row.values[f.tag] === entry.tag);
+                if(isBlank(match)) actions.push(['/plm/add-grid-row', { link : item, data : data }]);
+                else if(data.some(field => String(match.values[field.fieldId] ?? '') !== String(field.value ?? ''))) actions.push(['/plm/update-grid-row', { link : item, rowId : match.rowId, data : data }]);
+            }
+
+            for(let row of mine.filter(row => !byItem[item].some(entry => entry.tag === row.values[f.tag]))) actions.push(['/plm/remove-grid-row', { link : row.link }]);
+
+            // sequential: parallel writes to the same grid may collide
+            return actions.reduce((previous, action) => previous.then(() => post(action)), Promise.resolve());
+
+        });
+
+    }
+
+    chain.then(function() {
+        if(errors > 0) showErrorMessage('Usage list', errors + ' changes of the usage list on the items could not be saved');
+    });
 
 }
 function updateAlignmentsSyncColumn() {
