@@ -180,6 +180,7 @@ function enableControlsUponCompletion() {
     matchMCADViewerInstances();
     updateAlignmentsSyncColumn();
     updateECADSyncColumn();
+    insertPBOMInstanceRows();
 
 }
 
@@ -1241,6 +1242,103 @@ function afterPBOMCompletion(id, data) {
         addPBOMRowControls($(this), $(this).attr('data-quantity'), 'saved');
     });
 
+    insertPBOMInstanceRows();
+
+}
+// Process BOM: one sub node per BMK below E positions with instances (display only, never saved: the Fusion BOM read by
+// TimeLine keeps e.g. Motor x 5 / cable x 75, decision C 17.11.2026). Siblings with a BMK list of the same length (cable
+// -WD1..5 next to motor -MA1..5) are distributed to these sub nodes in BMK order, their quantity split evenly
+// ponytail: pairing by order and even split until EPLAN delivers target BMK and length per cable
+function insertPBOMInstanceRows() {
+
+    if(!completionEvents.ecad || (completionEvents.grids < workspaces.length)) return;
+
+    let elemTBody = $('#pbom-tbody');
+    let numeric   = (a, b) => a.localeCompare(b, undefined, { numeric : true });
+    let getBMK    = partNumber => getTags((ecadParts.find(part => part.partNumber === partNumber) || { details : {} }).details[config.ecadBOM.bomFields.tag]).sort(numeric);
+    let newRow    = (title, partNumber, level, quantity, hasChildren) => genTreeRow('pbom', { title : title, partNumber : partNumber, level : level, hasChildren : hasChildren, details : { QUANTITY : quantity } })
+        .addClass('pbom-instance')
+        .attr('title', 'From the instance list, display only: not part of the Fusion BOM')
+        .off('click');
+
+    elemTBody.children('.pbom-instance').remove();
+
+    elemTBody.children('.content-item').each(function() {
+
+        let elemRow    = $(this);
+        let partNumber = elemRow.attr('data-part-number');
+        let level      = Number(elemRow.attr('data-level'));
+        let quantity   = Number(elemRow.attr('data-quantity')) || 0;
+        let parent     = elemRow.prevAll('.level-' + (level - 1)).first().attr('data-title') || '';
+        let location   = parent.split(' - ').slice(1).join(' - ').split(' [REV')[0];
+        let instances  = $('#grids tr.content-item[data-part-number="' + partNumber + '"]').toArray().map(row => ({
+                tag      : getGridRowDetails($(row), config.mappingTables.fieldIds).tag,
+                location : getRowData($(row), config.mappingTables.fieldIds).locECAD.value,
+                serial   : $(row).find('.field-id-SERIAL_NUMBER').children().first().val()
+            }))
+            .filter(instance => !isBlank(instance.tag) && (isBlank(instance.location) || (instance.location === location)))
+            .sort((a, b) => numeric(a.tag, b.tag));
+
+        if(instances.length === 0) return;
+
+        let parentPath = String(elemRow.attr('data-number-path')).split('|').slice(0, -1).join('|');
+        let siblings   = elemTBody.children('.content-item').not(elemRow).filter(function() {
+            return (Number($(this).attr('data-level')) === level)
+                && (String($(this).attr('data-number-path')).split('|').slice(0, -1).join('|') === parentPath)
+                && (getBMK($(this).attr('data-part-number')).length === instances.length);
+        });
+
+        elemRow.toggleClass('pbom-quantity-mismatch', instances.length !== quantity)
+            .attr('title', (instances.length !== quantity) ? instances.length + ' instances with BMK, BOM quantity ' + quantity : null);
+
+        if(!elemRow.hasClass('node')) {
+            elemRow.removeClass('leaf').addClass('node');
+            $('<span></span>').prependTo(elemRow.children('.tree-first-col'))
+                .addClass('tree-nav')
+                .addClass('icon')
+                .click(function(e) { clickTreeToggle(e, $(this)); });
+        }
+
+        let hidden   = elemRow.hasClass('hidden') || elemRow.hasClass('collapsed');
+        let elemLast = elemRow;
+
+        if(elemRow.hasClass('hidden')) elemRow.addClass('collapsed');
+
+        instances.forEach(function(instance, index) {
+
+            let title = instance.tag + ' · ' + elemRow.attr('data-title') + (isBlank(instance.serial) ? '' : ' · SN ' + instance.serial);
+
+            elemLast = newRow(title, partNumber, level + 1, 1, siblings.length > 0).insertAfter(elemLast)
+                .toggleClass('hidden', hidden)
+                .toggleClass('collapsed', hidden && (siblings.length > 0))
+                .click(function(e) { e.stopPropagation(); selectPBOMInstance($(this), partNumber, instance.tag); });
+
+            siblings.each(function() {
+                let tags = getBMK($(this).attr('data-part-number'));
+                elemLast = newRow(tags[index] + ' · ' + $(this).attr('data-title'), $(this).attr('data-part-number'), level + 2, (Number($(this).attr('data-quantity')) || 0) / instances.length, false)
+                    .insertAfter(elemLast)
+                    .toggleClass('hidden', hidden);
+            });
+
+        });
+
+    });
+
+}
+// Click on a BMK sub node of the Process BOM: as a click on its row in the instance list (row, 3D instance, M and E BOM)
+function selectPBOMInstance(elemClicked, partNumber, tag) {
+
+    let elemGridRow = $('#grids tr.content-item[data-part-number="' + partNumber + '"]').filter(function() {
+        return getGridRowDetails($(this), config.mappingTables.fieldIds).tag === tag;
+    }).first();
+
+    if(elemGridRow.length === 0) return;
+
+    $('#tabs').children('[data-index="' + elemGridRow.closest('.types').attr('data-index') + '"]').click();
+    elemGridRow.removeClass('highlighted');
+    selectGridItem(elemGridRow);
+    elemClicked.addClass('selected');
+
 }
 function setPBOMDragSource(id) {
 
@@ -1817,6 +1915,7 @@ function syncECADItemsListWithAligment() {
         $('#overlay').hide();
         updateECADSyncColumn();
         updateAlignmentsSyncColumn();
+        insertPBOMInstanceRows();
     })
 
 }

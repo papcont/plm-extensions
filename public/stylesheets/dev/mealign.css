@@ -336,6 +336,14 @@ th.field-id-SOURCE span::before {
     min-width : 28px;
     width     : 20px;
 }
+/* Process BOM: BMK sub nodes from the instance lists (display only) and positions whose instances do not match the quantity */
+#pbom .pbom-instance td {
+    font-style : italic;
+}
+#pbom .pbom-quantity-mismatch .tree-column-quantity {
+    color       : #dd2222;
+    font-weight : bold;
+}
 .field-id-TAG {   /* full BMK, e.g. =WQ1+M1-MA1 */
     max-width : 120px;
     min-width : 120px;
