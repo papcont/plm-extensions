@@ -959,7 +959,8 @@ function afterGridCompletion(id) {
 
     //     insertBOMMatchesIcons(elemRow);
 
-    $('<div></div>').prependTo(elemActions)
+    // the grid calls this again after each save: add the button once
+    if(elemActions.children('.assign-3d').length === 0) $('<div></div>').prependTo(elemActions)
         .addClass('button')
         .addClass('assign-3d')
         .attr('title', 'Assign the highlighted row to the part you click next in the viewer (green = free, grey = assigned to another row, red = this row). Click again to cancel')
@@ -1134,12 +1135,13 @@ function selectGridItem(elemClicked) {
 }
 function afterGridSave(id) {
 
-    writeItemUsages(id);
-
     $('#' + id).addClass('no-mcad-sync');
     removeGridSyncColumns();
 
     if(--pendingGridSaveProcesses > 0) $('#overlay').show();
+
+    // last and guarded: an error in the usage list must not keep the overlay of the grid save open
+    try { writeItemUsages(id); } catch(error) { console.error(error); showErrorMessage('Usage list', 'The usage list on the items could not be updated: ' + error.message); }
 
 }
 // Usage list on the item (Items grid, like the variant grid of the Feige variants editor): one row per instance with BMK of
@@ -1172,7 +1174,7 @@ function writeItemUsages(id) {
 
         chain = chain.then(() => $.get('/plm/grid', { link : item })).then(function(response) {
 
-            let existing = (response.data || []).map(function(row) {
+            let existing = (Array.isArray(response.data) ? response.data : []).map(function(row) {
                 let values = {};
                 for(let field of row.rowData) values[field.__self__.split('/').pop()] = (field.value !== null) && (typeof field.value === 'object') ? field.value.link : field.value;
                 let self = row.rowData.find(field => field.__self__.includes('/rows/')).__self__;
@@ -1206,6 +1208,9 @@ function writeItemUsages(id) {
 
     chain.then(function() {
         if(errors > 0) showErrorMessage('Usage list', errors + ' changes of the usage list on the items could not be saved');
+    }).catch(function(error) {
+        console.error(error);
+        showErrorMessage('Usage list', 'The usage list on the items could not be updated');
     });
 
 }

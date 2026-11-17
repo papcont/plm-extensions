@@ -5102,7 +5102,7 @@ function saveGridData(id) {
     elemTBody.children('.changed').each(function() {
 
         let elemRow = $(this);
-        let rowId   = elemRow.attr('data-link').split('/').pop();
+        let rowId   = (elemRow.attr('data-link') || '').split('/').pop();   // new rows have no link yet
 
         if(!elemRow.hasClass('new')) {
 
@@ -5159,7 +5159,11 @@ function saveGridData(id) {
         }
 
         if(!isBlank(settings[id].afterSave)) settings[id].afterSave(id);
-        
+
+    }).catch(function(error) {   // a failed request must not leave the overlay open
+        console.error(error);
+        $('#overlay').hide();
+        showErrorMessage('Error when saving', 'Not all changes could be saved, please reload the page and check the list');
     });
 
 }
