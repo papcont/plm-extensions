@@ -7,8 +7,42 @@ description: Create/verify workspace fields in the Fusion Manage (FM) tenant adm
 
 Field creation is **not possible via the v3 REST API** — confirmed by probing
 `POST /api/v3/workspaces/:id/fields` against the live tenant → `405 METHOD_NOT_ALLOWED`.
-It must go through the classic admin UI. This doc is what to do instead of re-discovering
+It must go through the admin UI - preferably its plm360-ft API (next section), otherwise the click flow. This doc is what to do instead of re-discovering
 the flow by trial and error.
+
+## Preferred: plm360-ft API from the logged-in browser (verified 2026-11-18 on contelosuxdemo)
+
+The new Workspace Manager talks JSON to `https://api.aps.usa.autodesk.com/plm360-ft/v1/...`.
+Fields can be created, assigned, changed and deleted there with one `fetch` each - no dialog,
+no "Save Layout", and the change shows up **immediately** in the admin UI and in the v3 API
+(`fm_fields`, item GET). Use this first; the click flow below is the fallback.
+
+It only works with the browser user's own token: our 2-legged APS app gets
+`403 AUTH-001 ... does not have access to the api product`, and the classic `*.do` servlets
+(`fieldSave.do`, `itemDetailsSaveLayout.do`) redirect a bearer request to interactive SSO.
+So it cannot live in fm-mcp; run it via `browser_evaluate` on a tab logged into the tenant:
+
+```js
+const { accessToken } = await (await fetch('/api/v3/token', { headers: { Accept: 'application/json' } })).json();
+const H = { Authorization: 'Bearer ' + accessToken, 'adsk-plm-tenant': '<TENANT IN CAPS>', Accept: 'application/json', 'Content-Type': 'application/json' };
+const B = 'https://api.aps.usa.autodesk.com/plm360-ft'; // US host; for other regions copy the host from the page's own network requests
+```
+
+Never return or print `accessToken` from the eval.
+
+- **Read:** `GET /v1/workspaces/<ws>` (lists further URLs: `itemFieldsUrl`, `sectionsUrl`, `gridFieldsUrl`, `bomFieldsUrl`, `tabsUrl`),
+  `GET /v1/item-fields?filter[workspace.id]=<ws>` or `?filter[section.id]=<id>`, `GET /v1/sections?filter[workspace.id]=<ws>`. Results are in `results`.
+- **Create:** `POST /v1/item-fields` → 201. Minimal body for a text field:
+  `{ workspace:{id:<ws>}, fieldId:'MY_FIELD', name:'My Field', description:'', length:50, displayLength:50, defaultValue:'', visible:'ALWAYS', editable:'ALWAYS', dataType:{id:4}, section:{id:<sec>}, displayOrder:<max in section + 1>, matrix:false, matrixEnd:false, preview:false, newline:false }`.
+  `workspace`, `fieldId`, `matrix`, `matrixEnd`, `preview`, `newline` must not be null. `section:null` = "Nicht zugewiesene Felder".
+  Data type ids: 4 text, 8 paragraph, 17 paragraph w/o line breaks, 1 integer, 2 float, 5 money, 3 date, 9 check box, 15 image, 16 URL, 18 email, 19 CSV, 32 derived, 11 auto number, 2147483647 picklist (picklist fields not tested via this API).
+- **Always send `displayOrder` together with `section`.** A field with a section but `displayOrder:null` broke the
+  classic layout page ("The first child of the response is not a ROOT element") until it was deleted.
+- **Update:** `PATCH /v1/workspaces/<ws>/item-fields/<FIELD>` with the **full** object (GET, change, PATCH back);
+  a partial body is rejected with 400. `PUT` does not exist (404).
+- **Delete:** `DELETE /v1/workspaces/<ws>/item-fields/<FIELD>` → 204, also for fields created in the UI. Deletes the field's data.
+- Unofficial API used by Autodesk's own UI: it can change without notice. Try new kinds of changes on
+  `contelosuxdemo` first, then reload `/plm/admin/workspace-manager/<ws>/item-details-tab` and check it loads without an error.
 
 ## Which browser
 
