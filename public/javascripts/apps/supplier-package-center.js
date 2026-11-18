@@ -3,6 +3,8 @@ let selectedPackageLink = null;
 let currentSharedItems = [];
 let bulkExportViews = [];
 let sourcingItems = null;   // /sourcing/items, loaded once; [] when Intelligent Sourcing is unavailable
+let attentionOnly = false;  // list shows only flagged packages
+let firstStep     = null;   // { step, status } of the earliest workflow step, set after loading
 
 $(document).ready(function() {
     appendOverlay();
@@ -20,7 +22,14 @@ function setUIEvents() {
     $('#package-search').on('input', debounce(renderPackageTable, 200));
     bindItemPicker('#item-query', '#item-pick', function(match, label, count) { showItemSourcing(match, label, count); });
     bindItemPicker('#pkg-item-query', '#pkg-item-pick', function(match, label, count) { renderSourcing(match, label, count); });
-    $('#filter-type, #filter-status, #filter-supplier, #filter-has-items').change(renderPackageTable);
+    $('#filter-type, #filter-status, #filter-supplier, #filter-has-items').change(function() { renderSummary(); renderPackageTable(); });
+    $('#attention-toggle').on('click keydown', function(e) {
+        if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        attentionOnly = !attentionOnly;
+        renderSummary();
+        renderPackageTable();
+    });
     $('#close-package-detail').click(function() {
         $('#package-detail-panel').addClass('hidden').removeClass('item-mode');
         $('body').removeClass('with-package-detail');
@@ -99,12 +108,20 @@ function loadPackages() {
                 link       : '/api/v3/workspaces/' + wsId + '/items/' + row.dmsId,
                 descriptor : getFieldText(row, 'DESCRIPTOR'),
                 number     : getFieldText(row, 'NUMBER'),
+                title      : getFieldText(row, 'TITLE'),
                 type       : getFieldText(row, 'TYPE'),
                 status     : getFieldText(row, 'WORKFLOW_STATUS'),
+                step       : toNumber(getFieldText(row, 'STEP')),
                 supplier   : getFieldText(row, 'SUPPLIER'),
+                submitted  : toDate(row.data && row.data.SUBMITTAL_DATE && row.data.SUBMITTAL_DATE.value),
+                daysToTarget : toNumber(getFieldText(row, 'DAYS_TO_NEXT_TARGET_DATE')),
+                lineItems  : toNumber(getFieldText(row, 'TOTAL_ITEMS_COUNTER')),   // grid line items, separate from the Shared Items field
                 itemCount  : null
             };
         });
+
+        firstStep = allPackages.filter(function(p) { return p.step !== null; })
+            .reduce(function(min, p) { return (!min || p.step < min.step) ? { step : p.step, status : p.status } : min; }, null);
 
         populateFilterOptions();
         renderSummary();
@@ -148,7 +165,7 @@ function loadItemCounts() {
             updateItemCountCell(pkg);
         }).always(function() {
             pending--;
-            if(pending === 0 && $('#filter-has-items').prop('checked')) renderPackageTable();
+            if(pending === 0) { renderSummary(); renderPackageTable(); }   // "no items" flags are only known now
             if(pending === 0) loadItemChoices();   // the 500-item list is loaded once the counting is done (or earlier, when a picker is used)
             runNext();
         });
@@ -158,10 +175,15 @@ function loadItemCounts() {
 }
 
 function updateItemCountCell(pkg) {
-    const elemCell = $('.package-row[data-link="' + pkg.link + '"] .items-count');
-    if(elemCell.length === 0) return;
+    setItemCountCell($('.package-row[data-link="' + pkg.link + '"] .items-count'), pkg);
+}
 
-    elemCell.html(pkg.itemCount).toggleClass('has-items', pkg.itemCount > 0);
+// Shared Items when there are any, otherwise the grid line items (greyed), so a package with lines never reads as empty
+function setItemCountCell(elemCell, pkg) {
+    const lines = (pkg.itemCount === 0 && pkg.lineItems > 0);
+    elemCell.text(pkg.itemCount === null ? '…' : (lines ? pkg.lineItems : pkg.itemCount))
+        .toggleClass('has-items', pkg.itemCount > 0)
+        .attr('title', lines ? pkg.lineItems + ' line items in the grid, no shared items' : '');
 }
 
 function getFieldText(row, fieldId) {
@@ -189,20 +211,81 @@ function fillSelect(selector, values) {
     if(values.includes(current)) elem.val(current);
 }
 
-function renderSummary() {
-    $('#total-count').html(allPackages.length);
+function toNumber(text) {
+    return (text === '' || text === null || text === undefined || isNaN(Number(text))) ? null : Number(text);
+}
 
-    const counts = {};
+function toDate(value) {   // PLM raw date value: 'YYYY-MM-DD HH:mm:ss.SSS'
+    if(!value) return null;
+    const date = new Date(String(value).substring(0, 10) + 'T00:00:00');
+    return isNaN(date) ? null : date;
+}
+
+// Why a package needs attention, or null. Rules are numbers, not judgement: overdue target date,
+// supplier not reacting within waitingDays, or a package past its first step without items.
+function getAttention(pkg) {
+    const rules = config.attention || {};
+    if((rules.closedStatuses || []).includes(pkg.status)) return null;
+
+    if(pkg.daysToTarget !== null && pkg.daysToTarget < 0) {
+        return { label : -pkg.daysToTarget + ' d overdue', title : 'Next target date passed ' + -pkg.daysToTarget + ' days ago' };
+    }
+    if(pkg.submitted && (rules.waitingStatuses || []).includes(pkg.status)) {
+        const days = Math.floor((Date.now() - pkg.submitted.getTime()) / 86400000);
+        if(days > (rules.waitingDays || 14)) {
+            return { label : 'waiting ' + days + ' d', title : pkg.status + ' since ' + pkg.submitted.toLocaleDateString() + ', no reaction from the supplier' };
+        }
+    }
+    // needs both counts: many packages carry their items only as grid lines (TOTAL_ITEMS_COUNTER), not as Shared Items
+    if(pkg.itemCount === 0 && pkg.lineItems === 0 && firstStep && pkg.step !== null && pkg.step > firstStep.step) {
+        return { label : 'no items', title : 'Package left ' + firstStep.status + ' without shared items or line items' };
+    }
+    return null;
+}
+
+// Status pipeline in workflow order (STEP), one segment per status, width = share of packages.
+// Grey by default; the attention count is the only warm element. A click filters the list by that status.
+function renderSummary() {
+    const groups = {};
     for(const pkg of allPackages) {
         const status = pkg.status || 'Unknown';
-        counts[status] = (counts[status] || 0) + 1;
+        if(!groups[status]) groups[status] = { status : status, step : pkg.step, count : 0, attention : 0 };
+        groups[status].count++;
+        if(getAttention(pkg)) groups[status].attention++;
     }
 
-    const elemBreakdown = $('#status-breakdown').html('');
-    for(const status of Object.keys(counts).sort()) {
-        $('<div></div>').appendTo(elemBreakdown).addClass('status-chip')
-            .html('<span class="status-chip-label">' + status + '</span><span class="status-chip-count">' + counts[status] + '</span>');
+    const ordered = Object.values(groups).sort(function(a, b) {
+        return (a.step === null ? 9999 : a.step) - (b.step === null ? 9999 : b.step) || a.status.localeCompare(b.status);
+    });
+
+    const selected = $('#filter-status').val();
+    const elemPipeline = $('#status-pipeline').html('');
+
+    for(const group of ordered) {
+        const elemStep = $('<div></div>').appendTo(elemPipeline).addClass('pipeline-step')
+            .css('flex-grow', Math.max(group.count, allPackages.length / 40))   // tiny statuses stay clickable
+            .toggleClass('selected', group.status === selected)
+            .toggleClass('closed', ((config.attention || {}).closedStatuses || []).includes(group.status))
+            .attr('title', group.count + ' packages in ' + group.status + (group.attention ? ', ' + group.attention + ' need attention' : ''))
+            .attr({ role : 'button', tabindex : 0, 'aria-pressed' : group.status === selected })
+            .keydown(function(e) { if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $(this).click(); } })
+            .click(function() {
+                $('#filter-status').val(group.status === $('#filter-status').val() ? '' : group.status);
+                renderSummary();
+                renderPackageTable();
+            });
+
+        const elemHead = $('<div></div>').appendTo(elemStep).addClass('pipeline-head');
+        $('<span></span>').appendTo(elemHead).addClass('pipeline-count').text(group.count);
+        if(group.attention) $('<span></span>').appendTo(elemHead).addClass('pipeline-attention').text(group.attention).attr('aria-label', group.attention + ' need attention');
+        $('<div></div>').appendTo(elemStep).addClass('pipeline-bar');
+        $('<div></div>').appendTo(elemStep).addClass('pipeline-name').text(group.status);
     }
+
+    const flagged = allPackages.filter(getAttention).length;
+    if(flagged === 0) attentionOnly = false;
+    $('#attention-toggle').toggleClass('hidden', flagged === 0).toggleClass('selected', attentionOnly).attr('aria-pressed', attentionOnly)
+        .html('Needs attention <span class="attention-count"></span>').find('.attention-count').text(flagged);
 }
 
 function renderPackageTable() {
@@ -217,31 +300,38 @@ function renderPackageTable() {
         if(status && pkg.status !== status) return false;
         if(supplier && pkg.supplier !== supplier) return false;
         if(hasItemsOnly && !(pkg.itemCount > 0)) return false;
+        if(attentionOnly && !getAttention(pkg)) return false;
         if(query) {
-            const haystack = (pkg.number + ' ' + pkg.descriptor + ' ' + pkg.type).toLowerCase();
+            const haystack = (pkg.number + ' ' + pkg.title + ' ' + pkg.descriptor + ' ' + pkg.type + ' ' + pkg.supplier).toLowerCase();
             if(haystack.indexOf(query) === -1) return false;
         }
         return true;
     });
 
-    $('#shown-count').html(filtered.length);
+    // flagged packages first, otherwise keep the PLM order
+    const attention = new Map(filtered.map(function(pkg) { return [pkg, getAttention(pkg)]; }));
+    filtered.sort(function(a, b) { return (attention.get(b) ? 1 : 0) - (attention.get(a) ? 1 : 0); });
+
+    $('#shown-count').text(filtered.length === allPackages.length ? allPackages.length : filtered.length + ' of ' + allPackages.length);
 
     const body = $('#package-table-body').html('');
 
     if(filtered.length === 0) {
-        $('<tr><td></td></tr>').appendTo(body).find('td').attr('colspan', 6).html('No packages match this filter.');
+        $('<tr><td></td></tr>').appendTo(body).find('td').attr('colspan', 6).addClass('empty-note').text('No packages match this filter.');
         return;
     }
 
     for(const pkg of filtered) {
-        const row = $('<tr></tr>').appendTo(body).addClass('package-row').attr('data-link', pkg.link);
+        const flag = attention.get(pkg);
+        const row = $('<tr></tr>').appendTo(body).addClass('package-row').attr('data-link', pkg.link).toggleClass('flagged', !!flag);
         if(pkg.link === selectedPackageLink) row.addClass('selected');
-        $('<td></td>').appendTo(row).html(pkg.number);
-        $('<td></td>').appendTo(row).html(pkg.type ? '<span class="type-badge">' + pkg.type + '</span>' : '');
-        $('<td></td>').appendTo(row).html(pkg.status);
-        $('<td></td>').appendTo(row).html(pkg.supplier);
-        $('<td></td>').appendTo(row).addClass('items-count').toggleClass('has-items', pkg.itemCount > 0).html(pkg.itemCount === null ? '…' : pkg.itemCount);
-        $('<td></td>').appendTo(row).addClass('descriptor').html(pkg.descriptor);
+        $('<td></td>').appendTo(row).addClass('number').text(pkg.number);
+        $('<td></td>').appendTo(row).addClass('title').text(pkg.title || pkg.descriptor).attr('title', pkg.descriptor);
+        $('<td></td>').appendTo(row).addClass('col-type').html(pkg.type ? $('<span class="type-badge"></span>').text(pkg.type) : '');
+        const elemStatus = $('<td></td>').appendTo(row).addClass('status').text(pkg.status);
+        if(flag) $('<span class="attention-chip"></span>').appendTo(elemStatus).text(flag.label).attr('title', flag.title);
+        $('<td></td>').appendTo(row).addClass('col-supplier').toggleClass('blank', !pkg.supplier).text(pkg.supplier || '—');
+        setItemCountCell($('<td></td>').appendTo(row).addClass('items-count'), pkg);
         row.click(function() { selectPackage($(this).attr('data-link')); });
     }
 }
@@ -251,13 +341,15 @@ function selectPackage(link) {
     $('.package-row').removeClass('selected');
     $('.package-row[data-link="' + link + '"]').addClass('selected');
 
-    $('#package-detail-title').html('Package details');
+    const pkg = allPackages.find(function(p) { return p.link === link; });
+    const elemTitle = $('#package-detail-title').text(pkg ? (pkg.title || pkg.descriptor) : 'Package details');
+    if(pkg) $('<span class="detail-number"></span>').prependTo(elemTitle).text(pkg.number);
     $('#package-detail-panel').removeClass('hidden').removeClass('item-mode');
     $('body').addClass('with-package-detail');
     $('#shared-items-list').html('<div class="empty-note">Loading...</div>');
     resetSourcingPanel();
 
-    insertDetails(link, { useCache : true, toggles : true, id : 'package-details', editable : false, openInPLM : true }, {});
+    insertDetails(link, { useCache : true, toggles : true, id : 'package-details', editable : false, openInPLM : true, hideHeaderLabel : true }, {});
     insertAttachments(link, { editable : false, includeRelatedFiles : true, includeVaultFiles : true }, {});
     insertWorkflowActions(link, { onComplete : function() { loadPackages(); selectPackage(link); } });
 
