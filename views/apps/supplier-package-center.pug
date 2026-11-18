@@ -17,7 +17,7 @@ block body
             #header-title= title
             #header-subtitle Browse supplier packages, their shared items, and export BOMs
             #header-toolbar
-                #refresh.button.icon.icon-refresh(title='Reload supplier packages')
+                button#refresh.button.icon.icon-refresh(type='button', title='Reload supplier packages', aria-label='Reload supplier packages')
                 #header-avatar
 
         #package-center-studio
@@ -27,19 +27,20 @@ block body
 
             #workspace.surface-level-2
                 #control-panel
-                    #new-package.button.with-icon.icon-add New Package
+                    button#new-package.button.with-icon.icon-add(type='button') New Package
 
-                    .section-title Filter packages
+                    .filter-head
+                        h2.section-title Filter packages
+                        button#clear-filters.link-button.hidden(type='button') Clear
                     label.input-label(for='package-search') Search
-                    input#package-search(type='text', placeholder='Number, title, type...')
+                    input#package-search(type='text', placeholder='Number, title, supplier')
 
                     label.input-label(for='filter-type') Type
                     select#filter-type
                         option(value='') All types
 
-                    label.input-label(for='filter-status') Status
-                    select#filter-status
-                        option(value='') All statuses
+                    //- status is filtered on the route above; this keeps the selected status for the list
+                    input#filter-status(type='hidden', value='')
 
                     label.input-label(for='filter-supplier') Supplier
                     select#filter-supplier
@@ -49,14 +50,17 @@ block body
                         input#filter-has-items(type='checkbox')
                         span Only packages with items
 
-                    .section-title.item-sourcing-title Sourcing by item
-                    label.input-label(for='item-query') Item (Items workspace)
-                    input#item-query(type='search', placeholder='Number or title, min. 2 characters...')
-                    select#item-pick
-                        option(value='') Choose an item...
+                    //- Intelligent Sourcing: supplier scoring for one item (technical PASS/FAIL, then price, delivery, quality).
+                    //- Separate from the package filters, open by default, foldable for users who only work the list.
+                    details#item-sourcing(open)
+                        summary.section-title.item-sourcing-title Best supplier for an item
+                        label.input-label(for='item-query') Item (Items workspace)
+                        input#item-query(type='search', placeholder='Number or title')
+                        select#item-pick(aria-label='Item')
+                            option(value='') Choose an item...
 
                 #package-list-panel
-                    .section-title
+                    h2.section-title
                         span Supplier Packages
                         span#shown-count.section-count
                     table#package-table
@@ -74,23 +78,25 @@ block body
 
                 #package-detail-panel.hidden
                     .section-title
-                        span#package-detail-title Package details
+                        h2#package-detail-title Package details
                         .section-title-actions
                             select.button#workflow-actions
-                            #close-package-detail.button.icon.icon-close(title='Close package details')
+                            button#close-package-detail.button.icon.icon-close(type='button', title='Close package details', aria-label='Close package details')
+                    #transition-confirm.hidden(role='group', aria-label='Confirm status change')
                     #package-hero
                     #package-details
+                    #package-grid
                     #attachments
                     #item-viewer-panel.hidden
-                        .section-title Part preview
+                        h2.section-title Part preview
                         .viewer#viewer.surface-level-1
 
-                    .section-title Shared items
+                    h2.section-title Shared items
                     #shared-items-list
                         .empty-note No shared items on this package.
 
                     #sourcing-panel.hidden
-                        .section-title Intelligent Sourcing
+                        h2.section-title Intelligent Sourcing
                         #sourcing-picker
                             label.input-label(for='pkg-item-query') Choose an item (Items workspace)
                             input#pkg-item-query(type='search', placeholder='Number or title, min. 2 characters...')

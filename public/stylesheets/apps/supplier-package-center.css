@@ -8,7 +8,7 @@
     --spc-paper     : #FFFFFF;
     --spc-ink       : #0F172A;
     --spc-slate     : #475569;
-    --spc-faint     : #94A3B8;
+    --spc-faint     : #64748B;   /* 4.7:1 on paper: secondary text still passes WCAG AA */
     --spc-line      : #E2E8F0;
     --spc-track     : #CBD5E1;
     --spc-accent    : #0369A1;
@@ -16,6 +16,8 @@
     --spc-warn      : #92400E;
     --spc-warn-bg   : #FEF3C7;
     --spc-warn-line : #F59E0B;
+    --spc-danger    : #B91C1C;
+    --spc-danger-bg : #FEE2E2;
 
     background: var(--spc-canvas);
     box-sizing: border-box;
@@ -33,8 +35,8 @@
     --spc-canvas    : #0F172A;
     --spc-paper     : #1E293B;
     --spc-ink       : #E2E8F0;
-    --spc-slate     : #94A3B8;
-    --spc-faint     : #64748B;
+    --spc-slate     : #CBD5E1;
+    --spc-faint     : #94A3B8;   /* 5.6:1 on dark paper */
     --spc-line      : #334155;
     --spc-track     : #475569;
     --spc-accent    : #38BDF8;
@@ -42,6 +44,8 @@
     --spc-warn      : #FCD34D;
     --spc-warn-bg   : rgba(245, 158, 11, 0.18);
     --spc-warn-line : #F59E0B;
+    --spc-danger    : #FCA5A5;
+    --spc-danger-bg : rgba(239, 68, 68, 0.16);
 }
 
 /* ---- the route: one segment per workflow status, width = share of packages ---- */
@@ -462,7 +466,7 @@ body.with-package-detail #package-table .col-supplier { display: none; }
 /* item-first sourcing: the detail panel only shows the sourcing section */
 #package-detail-panel.item-mode > *:not(:first-child):not(#sourcing-panel) { display: none; }
 #package-detail-panel.item-mode #workflow-actions { display: none; }
-.item-sourcing-title { margin-top: 18px; }
+.item-sourcing-title { margin-top: 0; }
 #item-pick { width: 100%; }
 #package-detail-panel.item-mode #sourcing-picker { display: none; }
 #pkg-item-pick { width: 100%; }
@@ -578,9 +582,11 @@ body.with-package-detail #package-table .col-supplier { display: none; }
 /* framework panels are fixed-height boxes with an absolutely positioned, scrollbar-less content area:
    inside the detail column that hid every section below the first. Let them grow; the column scrolls. */
 #package-detail-panel #package-details,
+#package-detail-panel #package-grid,
 #package-detail-panel #attachments { min-height: 0; }
 
 #package-detail-panel #package-details > .panel-content,
+#package-detail-panel #package-grid > .panel-content,
 #package-detail-panel #attachments > .panel-content {
     height: auto;
     overflow: visible;
@@ -597,3 +603,111 @@ body.with-package-detail #package-table .col-supplier { display: none; }
     .pipeline-step { min-width: 84px; }
     .pipeline-count { font-size: 18px; }
 }
+
+/* ---- accessibility pass: real buttons, headings, focus, contrast on the selected row ---- */
+
+#package-center-studio button:focus-visible,
+#package-center-studio .package-row:focus-visible { outline: 2px solid var(--spc-accent); outline-offset: -2px; }
+
+#package-center-studio h2.section-title,
+#package-detail-title {
+    color: var(--spc-ink);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+    margin: 0 0 10px;
+}
+
+#package-detail-panel > .section-title #package-detail-title { font-size: 16px; margin: 0; }
+
+.package-row.selected .items-count,
+.package-row.selected .blank,
+.package-row.selected .number { color: var(--spc-slate); }
+
+/* the status name is the keyboard target of a pipeline segment; it looks like the label it replaces */
+.pipeline-name {
+    background: none;
+    border: 0;
+    cursor: pointer;
+    display: block;
+    font: inherit;
+    font-size: 12px;
+    padding: 0;
+    text-align: left;
+    width: 100%;
+}
+
+button.pipeline-attention {
+    border: 0;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+button.pipeline-attention:hover { background: var(--spc-warn-line); color: #1F1300; }
+
+.link-button {
+    background: none;
+    border: 0;
+    color: var(--spc-accent);
+    cursor: pointer;
+    font: inherit;
+    padding: 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.shared-item-title.link-button { color: var(--spc-ink); font-weight: 600; text-decoration: none; text-align: left; }
+.shared-item-title.link-button:hover { text-decoration: underline; }
+
+/* inline confirmation for a workflow transition: names both statuses, safe choice focused first */
+#transition-confirm {
+    align-items: center;
+    background: var(--spc-accent-bg);
+    border: 1px solid var(--spc-accent);
+    border-radius: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: -4px 0 16px;
+    padding: 10px 12px;
+}
+
+#transition-confirm.hidden { display: none; }
+#transition-confirm.destructive { background: var(--spc-danger-bg); border-color: var(--spc-danger); }
+
+.transition-question { align-items: baseline; display: flex; flex: 1 1 auto; gap: 8px; min-width: 0; }
+.transition-from { color: var(--spc-slate); }
+.transition-arrow { color: var(--spc-faint); }
+.transition-to { color: var(--spc-ink); font-weight: 600; }
+#transition-confirm.destructive .transition-to { color: var(--spc-danger); }
+
+#transition-confirm button {
+    border-radius: 6px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    padding: 6px 12px;
+}
+
+.transition-keep { background: var(--spc-paper); border: 1px solid var(--spc-line); color: var(--spc-ink); }
+.transition-go { background: var(--spc-accent); border: 1px solid var(--spc-accent); color: #FFFFFF; font-weight: 600; }
+#transition-confirm.destructive .transition-go { background: var(--spc-danger); border-color: var(--spc-danger); }
+.dark-theme .transition-go, .black-theme .transition-go { color: #0F172A; }
+
+#package-table .empty-note .link-button { margin-left: 4px; }
+
+#sourcing-apply { border-top-color: var(--spc-line); }
+
+/* filter column: one heading with its Clear action; item sourcing folded as its own task */
+.filter-head { align-items: baseline; display: flex; justify-content: space-between; }
+.filter-head .link-button { font-size: 12px; }
+.filter-head .link-button.hidden { display: none; }
+
+#item-sourcing { border-top: 1px solid var(--spc-line); margin-top: 18px; padding-top: 12px; }
+#item-sourcing > summary { cursor: pointer; margin: 0 0 10px; }
+#item-sourcing:not([open]) > summary { margin-bottom: 0; }
+
+/* the grid can be far wider than the detail column: it scrolls in its own box, the column does not */
+#package-detail-panel #package-grid > .panel-content { overflow-x: auto; }
+#item-sourcing > summary { display: list-item; }   /* .section-title is flex, which drops the native disclosure marker */
+.hero-facts > div.warn dt { color: var(--spc-warn); }   /* grey label on the amber fill fell below 4.5:1 */

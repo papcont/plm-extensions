@@ -2507,7 +2507,7 @@ exports.applications = {
             waitingDays     : 14,
             closedStatuses  : ['Completed', 'Cancelled']  // never flagged
         },
-        detailsExpanded : ['Header', 'Schedule']          // detail sections open by default, all others start collapsed
+        detailsExpanded : ['Header']                      // detail sections open by default, all others start collapsed
     },
 
     workspaceHealth : {
