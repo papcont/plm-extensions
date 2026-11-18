@@ -41,8 +41,35 @@ Never return or print `accessToken` from the eval.
 - **Update:** `PATCH /v1/workspaces/<ws>/item-fields/<FIELD>` with the **full** object (GET, change, PATCH back);
   a partial body is rejected with 400. `PUT` does not exist (404).
 - **Delete:** `DELETE /v1/workspaces/<ws>/item-fields/<FIELD>` → 204, also for fields created in the UI. Deletes the field's data.
+- **Sections:** `POST /v1/sections` `{ workspace:{id}, name, description:'', displayOrder, workflowLocking:false, collapse:false, type:'FIELDCONTAINER' }` → 201;
+  `PATCH /v1/sections/<id>` with the full object → 200; `DELETE /v1/sections/<id>` → 204.
+- **Workspaces:** `POST /v1/workspaces` `{ name, systemName:'WS_...', description, type:{id}, category:{id}, displayOnDashboard, expireFromDashboardDays:99999, controlled:false, showOnlyLatestVersionForRelationships:false }` → 201
+  (types from `GET /v1/workspace-types`: 1 basic, 2 basic with workflow, 6 revision-controlled, 7 revisioning with workflow; categories `GET /v1/categories`).
+  `DELETE /v1/workspaces/<id>` → 204 (removes everything in it). Also readable: `/v1/picklists`, `/v1/workspaces/<id>/tabs`.
+- Not in plm360-ft: workflow, scripts, roles (404) - see next section.
+
 - Unofficial API used by Autodesk's own UI: it can change without notice. Try new kinds of changes on
   `contelosuxdemo` first, then reload `/plm/admin/workspace-manager/<ws>/item-details-tab` and check it loads without an error.
+
+## Workflow: no browser needed (verified 2026-11-18 on contelosuxdemo)
+
+The workflow editor (mxGraph) loads and saves through `/api/rest/workflows/<wsId>`, and that path
+**accepts the fm-mcp 2-legged token** - so workflows are plain fm-mcp calls:
+
+- Read: `fm_get /api/rest/workflows/<ws>.json` → `{ workflow: { states, transitions, permissions, filters, scripts, initialStateX, initialStateY } }`.
+- Write: `fm_post` method `PUT` path `/api/rest/workflows/<ws>` with body `{ states, transitions, permissions, initialStateX, initialStateY }`
+  (not wrapped in `workflow`; leave out `filters`/`scripts`). The PUT **replaces** the workflow: anything not sent is removed.
+- Read-modify-write: take the GET result, reduce each transition's `fromState`/`toState` to `{stateID}` (omit `fromState` for the
+  start transition from the initial node), append new elements, PUT. Existing state/transition IDs stay unchanged.
+- New elements get temporary ids instead of real ones: state `newStateID:'@1'` (referenced as `toState:{newStateID:'@1'}`),
+  transition `newTransitionID:'@2'`, permission `{ newPermissionID:'@9', permissionID:'@9', shortName:'Standard', longName:'', permissionString:'', transactionsUsingThisPermission:0 }`
+  referenced from transitions via `permissionID:''` + `newPermissionID:'@9'` (same for `escalationPermissionId`/`newEscalationPermissionID`).
+- State keys: `customID, shortName, lockStateID, cmStateID, hidden, coordinateX/Y, width, height`. Transition keys: `customID, shortName,
+  permissionID, escalationPermissionId, outstanding (shows in My Outstanding Work), email, notifyPerformers, passwordApproval, hidden,
+  scriptConditionId/ValidationId/ActionId, labelPositionA/B, filterNames`.
+- Escalations/reminders are separate: `POST/DELETE /api/v2/schedulers` (`eventType` WF_ESCALATION / WF_TRANSITION / WF_SCRIPT, `resourceId` = stateID).
+- Never PUT a workflow of a live customer workspace without a saved copy of the GET result: items sitting in a removed state are not tested.
+  Check afterwards by opening `/plm/admin/workspace-manager/<ws>/workflow-editor` (no validation errors).
 
 ## Which browser
 
