@@ -474,3 +474,126 @@ body.with-package-detail #package-table .col-supplier { display: none; }
 #apply-package { margin-top: 6px; }
 #apply-package.disabled { opacity: 0.45; pointer-events: none; }
 #apply-package.busy { opacity: 0.6; }
+
+/* ---- detail panel: hero (route + four facts), then the framework panels in the app's quiet style ---- */
+
+#package-detail-panel > .section-title { font-size: 16px; margin-bottom: 14px; }
+
+#package-hero { margin-bottom: 18px; }
+
+.hero-route {
+    display: flex;
+    gap: 3px;
+    list-style: none;
+    margin: 0 0 16px;
+    padding: 0;
+}
+
+.hero-route li { flex: 1 1 0; min-width: 0; }
+
+.hero-stop-bar {
+    background: var(--spc-line);
+    border-radius: 2px;
+    display: block;
+    height: 4px;
+}
+
+.hero-route li.done .hero-stop-bar { background: var(--spc-slate); }
+.hero-route li.current .hero-stop-bar { background: var(--spc-accent); }
+
+.hero-stop-name {
+    color: var(--spc-faint);
+    display: block;
+    font-size: 11px;
+    margin-top: 5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hero-route li.done .hero-stop-name { color: var(--spc-slate); }
+.hero-route li.current .hero-stop-name { color: var(--spc-accent); font-weight: 600; }
+
+.hero-facts {
+    border: 1px solid var(--spc-line);
+    border-radius: 8px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0;
+}
+
+.hero-facts > div { padding: 10px 12px; }
+.hero-facts > div + div { border-left: 1px solid var(--spc-line); }
+.hero-facts dt { color: var(--spc-faint); font-size: 12px; margin-bottom: 4px; }
+.hero-facts dd { color: var(--spc-ink); font-size: 14px; font-variant-numeric: tabular-nums; font-weight: 600; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero-facts dd.blank { color: var(--spc-faint); font-weight: normal; }
+.hero-facts > div.warn { background: var(--spc-warn-bg); }
+.hero-facts > div.warn dd { color: var(--spc-warn); }
+
+@media (max-width: 1279px) {
+    .hero-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hero-facts > div:nth-child(3) { border-left: 0; }
+    .hero-facts > div:nth-child(n+3) { border-top: 1px solid var(--spc-line); }
+}
+
+/* framework panels inside the detail: plain headings and lines instead of grey bands */
+#package-detail-panel .panel-header { border-bottom: 1px solid var(--spc-line); }
+#package-detail-panel .panel-title-main { color: var(--spc-ink); font-size: 14px; font-weight: 600; }
+
+#package-detail-panel .sections > .section {
+    background: transparent;
+    border-bottom: 1px solid var(--spc-line);
+    color: var(--spc-slate);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#package-detail-panel .sections > .section:hover { color: var(--spc-ink); }
+#package-detail-panel .field-label { color: var(--spc-faint); }
+#package-detail-panel .field-value { color: var(--spc-ink); }
+
+#package-detail-panel .attachment.tile { border-radius: 6px; }
+#package-detail-panel .attachment.tile:hover { background: var(--spc-canvas); }
+
+/* shared items: rows with lines instead of grey boxes */
+#shared-items-list { gap: 0; }
+
+.shared-item {
+    background: transparent;
+    border-bottom: 1px solid var(--spc-line);
+    border-radius: 0;
+    padding: 8px 2px;
+}
+
+.shared-item-title { color: var(--spc-ink); font-weight: 600; }
+.shared-item .button { border-radius: 6px; }
+
+#package-detail-panel > .section-title:not(:first-child) {
+    border-bottom: 1px solid var(--spc-line);
+    font-size: 14px;
+    margin-top: 18px;
+    padding-bottom: 8px;
+}
+
+/* framework panels are fixed-height boxes with an absolutely positioned, scrollbar-less content area:
+   inside the detail column that hid every section below the first. Let them grow; the column scrolls. */
+#package-detail-panel #package-details,
+#package-detail-panel #attachments { min-height: 0; }
+
+#package-detail-panel #package-details > .panel-content,
+#package-detail-panel #attachments > .panel-content {
+    height: auto;
+    overflow: visible;
+    position: static;
+}
+
+/* below 1280px three columns leave the list unreadable: with a package open, the filters step aside */
+@media (min-width: 961px) and (max-width: 1279px) {
+    body.with-package-detail #workspace { grid-template-columns: minmax(0, 1fr) minmax(400px, 55%); }
+    body.with-package-detail #control-panel { display: none; }
+}
+
+@media (max-width: 1279px) {
+    .pipeline-step { min-width: 84px; }
+    .pipeline-count { font-size: 18px; }
+}

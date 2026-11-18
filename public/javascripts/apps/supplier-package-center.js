@@ -176,6 +176,7 @@ function loadItemCounts() {
 
 function updateItemCountCell(pkg) {
     setItemCountCell($('.package-row[data-link="' + pkg.link + '"] .items-count'), pkg);
+    if(pkg.link === selectedPackageLink && !$('#package-detail-panel').hasClass('item-mode')) renderPackageHero(pkg);
 }
 
 // Shared Items when there are any, otherwise the grid line items (greyed), so a package with lines never reads as empty
@@ -245,7 +246,8 @@ function getAttention(pkg) {
 
 // Status pipeline in workflow order (STEP), one segment per status, width = share of packages.
 // Grey by default; the attention count is the only warm element. A click filters the list by that status.
-function renderSummary() {
+// one entry per status found in the packages, in workflow order (STEP); shared by the pipeline and the detail route
+function getStatusGroups() {
     const groups = {};
     for(const pkg of allPackages) {
         const status = pkg.status || 'Unknown';
@@ -253,10 +255,13 @@ function renderSummary() {
         groups[status].count++;
         if(getAttention(pkg)) groups[status].attention++;
     }
-
-    const ordered = Object.values(groups).sort(function(a, b) {
+    return Object.values(groups).sort(function(a, b) {
         return (a.step === null ? 9999 : a.step) - (b.step === null ? 9999 : b.step) || a.status.localeCompare(b.status);
     });
+}
+
+function renderSummary() {
+    const ordered = getStatusGroups();
 
     const selected = $('#filter-status').val();
     const elemPipeline = $('#status-pipeline').html('');
@@ -349,7 +354,12 @@ function selectPackage(link) {
     $('#shared-items-list').html('<div class="empty-note">Loading...</div>');
     resetSourcingPanel();
 
-    insertDetails(link, { useCache : true, toggles : true, id : 'package-details', editable : false, openInPLM : true, hideHeaderLabel : true }, {});
+    renderPackageHero(pkg);
+
+    insertDetails(link, {
+        useCache : true, toggles : true, id : 'package-details', editable : false, openInPLM : true, hideHeaderLabel : true,
+        collapseContents : true, expandSections : config.detailsExpanded || []
+    }, {});
     insertAttachments(link, { editable : false, includeRelatedFiles : true, includeVaultFiles : true }, {});
     insertWorkflowActions(link, { onComplete : function() { loadPackages(); selectPackage(link); } });
 
@@ -357,6 +367,43 @@ function selectPackage(link) {
         renderSharedItems(response.data || {});
         renderSourcingPanel(response.data || {});
     });
+}
+
+// Head of the detail panel: where the package is on its route, and the four facts a buyer checks first.
+// Everything else stays in the PLM Details panel below.
+function renderPackageHero(pkg) {
+    const elemHero = $('#package-hero').html('');
+    if(!pkg) return;
+
+    const flag = getAttention(pkg);
+    const route = getStatusGroups().filter(function(g) { return g.step !== null; });
+
+    const elemRoute = $('<ol></ol>').appendTo(elemHero).addClass('hero-route').attr('aria-label', 'Workflow position');
+    for(const stop of route) {
+        const state = (stop.status === pkg.status) ? 'current' : (pkg.step !== null && stop.step < pkg.step ? 'done' : 'todo');
+        $('<li></li>').appendTo(elemRoute).addClass(state).attr('aria-current', state === 'current' ? 'step' : null)
+            .append($('<span class="hero-stop-bar"></span>'))
+            .append($('<span class="hero-stop-name"></span>').text(stop.status));
+    }
+
+    const elemFacts = $('<dl></dl>').appendTo(elemHero).addClass('hero-facts');
+    const addFact = function(label, value, warn, title) {
+        const elemFact = $('<div></div>').appendTo(elemFacts).toggleClass('warn', !!warn).attr('title', title || null);
+        $('<dt></dt>').appendTo(elemFact).text(label);
+        $('<dd></dd>').appendTo(elemFact).toggleClass('blank', isBlank(value)).text(isBlank(value) ? '—' : value);
+    };
+
+    const waited = pkg.submitted ? Math.floor((Date.now() - pkg.submitted.getTime()) / 86400000) : null;
+    const target = (pkg.daysToTarget === null) ? null
+        : (pkg.daysToTarget < 0 ? -pkg.daysToTarget + ' d overdue' : (pkg.daysToTarget === 0 ? 'today' : 'in ' + pkg.daysToTarget + ' d'));
+    const items  = (pkg.itemCount === null) ? '…'
+        : (pkg.itemCount > 0 ? pkg.itemCount + ' shared' : (pkg.lineItems > 0 ? pkg.lineItems + ' lines' : '0'));
+
+    addFact('Supplier', pkg.supplier);
+    addFact('Submitted', pkg.submitted ? (waited > 0 ? waited + ' d ago' : 'today') : '',
+        flag && flag.label.indexOf('waiting') === 0, pkg.submitted ? pkg.submitted.toLocaleDateString() + (flag ? ': ' + flag.title : '') : null);
+    addFact('Next target', target, pkg.daysToTarget !== null && pkg.daysToTarget < 0);
+    addFact('Items', items, flag && flag.label === 'no items');
 }
 
 function renderSharedItems(data) {

@@ -2506,7 +2506,8 @@ exports.applications = {
             waitingStatuses : ['Submitted'],              // supplier has to react: flagged once SUBMITTAL_DATE is older than waitingDays
             waitingDays     : 14,
             closedStatuses  : ['Completed', 'Cancelled']  // never flagged
-        }
+        },
+        detailsExpanded : ['Header', 'Schedule']          // detail sections open by default, all others start collapsed
     },
 
     workspaceHealth : {
