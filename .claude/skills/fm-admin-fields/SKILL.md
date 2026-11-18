@@ -43,6 +43,10 @@ Never return or print `accessToken` from the eval.
 - **Delete:** `DELETE /v1/workspaces/<ws>/item-fields/<FIELD>` → 204, also for fields created in the UI. Deletes the field's data.
 - **Sections:** `POST /v1/sections` `{ workspace:{id}, name, description:'', displayOrder, workflowLocking:false, collapse:false, type:'FIELDCONTAINER' }` → 201;
   `PATCH /v1/sections/<id>` with the full object → 200; `DELETE /v1/sections/<id>` → 204.
+- **Sections without browser (verified 2026-11-18):** fm-mcp `fm_post /api/v3/workspaces/<ws>/sections` with `{ name, sectionType:'FIELDCONTAINER' }`
+  (or PIM / CLASSIFICATION) creates the section (empty response). Only name and type are taken; it is appended at the end,
+  description becomes "Section for FIELDCONTAINER data". v3 has no PUT/DELETE for sections -> rename/reorder/delete via plm360-ft.
+  `POST /api/v3/workspaces` validates (`workspaceTypeId`) but then returns 405 -> workspaces only via plm360-ft.
 - **Workspaces:** `POST /v1/workspaces` `{ name, systemName:'WS_...', description, type:{id}, category:{id}, displayOnDashboard, expireFromDashboardDays:99999, controlled:false, showOnlyLatestVersionForRelationships:false }` → 201
   (types from `GET /v1/workspace-types`: 1 basic, 2 basic with workflow, 6 revision-controlled, 7 revisioning with workflow; categories `GET /v1/categories`).
   `DELETE /v1/workspaces/<id>` → 204 (removes everything in it). Also readable: `/v1/picklists`, `/v1/workspaces/<id>/tabs`.
