@@ -47,12 +47,17 @@ function setUIEvents() {
         $('.package-row').removeClass('selected');
         selectedPackageLink = null;
         currentItems = [];
-        $('#bulk-export-panel').addClass('hidden');
+        closeExportMenu();
+        $('#export-menu').addClass('idle');
         $('#item-viewer-panel').addClass('hidden');
         $('#transition-confirm').addClass('hidden').html('');
     });
     $('#new-package').click(openCreatePackage);
-    $('#back-to-package').click(closeExport);
+    $('#export-button').click(function() { if($('#bulk-export-panel').hasClass('hidden')) openExportMenu(); else closeExportMenu(); });
+    $(document).on('mousedown', function(e) { if(!$(e.target).closest('#export-menu').length) closeExportMenu(); });
+    $('#bulk-export-panel').on('keydown', function(e) { if(e.key === 'Escape') { closeExportMenu(); $('#export-button').focus(); } });
+    $('#bulk-bom-view, #bulk-depth, #bulk-revision-bias').on('change', saveExportSettings);
+    restoreExportSettings();
     $('#export-all-excel').click(exportAllExcel);
     $('#attach-all-excel').click(attachAllExcel);
     $('#export-all-zip').click(exportAllZip);
@@ -72,16 +77,9 @@ function openCreatePackage() {
     });
 }
 
+// one item in the full BOM Export app, in its own tab so the package stays open here
 function openExport(link) {
-    $('#export-frame').attr('src', '/bom-export-attachment-studio?link=' + encodeURIComponent(link) + '&embedded=true');
-    $('#workspace').addClass('hidden');
-    $('#export-view').removeClass('hidden');
-}
-
-function closeExport() {
-    $('#export-view').addClass('hidden');
-    $('#workspace').removeClass('hidden');
-    $('#export-frame').attr('src', '');
+    window.open('/bom-export-attachment-studio?link=' + encodeURIComponent(link), '_blank', 'noopener');
 }
 
 function debounce(fn, delay) {
@@ -678,7 +676,10 @@ function renderPackageTable() {
         return;
     }
 
-    // two lines per package instead of a grid of cells: number, title and status; then what tells packages apart
+    // wide list (no package open): one line per package with aligned columns, the head names them;
+    // narrow list (package open): two lines, number, title and status, then what tells packages apart
+    $('<li class="list-head" aria-hidden="true"></li>').appendTo(body)
+        .append(['Number', 'Package', 'Supplier', 'Items', 'Sent', 'Due', 'Status'].map(function(label) { return $('<span></span>').text(label); }));
     const ordered = getStatusGroups();
     for(const pkg of filtered) {
         const flag = attention.get(pkg);
@@ -687,20 +688,27 @@ function renderPackageTable() {
 
         const elemTop = $('<div class="row-top"></div>').appendTo(row);
         $('<span class="number"></span>').appendTo(elemTop).text(pkg.number);
-        $('<span class="title"></span>').appendTo(elemTop).text(pkg.title || pkg.descriptor).attr('title', pkg.descriptor);
+        const elemTitle = $('<span class="title"></span>').appendTo(elemTop).text(pkg.title || pkg.descriptor).attr('title', pkg.descriptor + (pkg.template ? ' · ' + pkg.template : ''));
+        // the template names the deadline ("RFQ (30 days)"); only the wide list has room for it
+        if(pkg.template) $('<span class="row-template"></span>').appendTo(elemTitle).text(pkg.template);
         // same colour as in the overview, so a status reads the same everywhere
         $('<span class="row-status"></span>').appendTo(elemTop).text(pkg.status)
             .prepend($('<span class="legend-swatch"></span>').css('background', getStatusColor(pkg.status, ordered)));
 
         // titles repeat ("Request for quote") and already carry the type: supplier, items and date tell packages apart.
         // "waiting 281 d" already says how long ago it was sent, so the send date steps aside for it.
+        // the wide list shows every column; the narrow one drops the send date when a due date or "waiting" says more
         const elemMeta = $('<div class="row-meta"></div>').appendTo(row);
-        $('<span></span>').appendTo(elemMeta).toggleClass('blank', !supplierOf(pkg)).text(supplierOf(pkg) || 'No supplier');
+        const company  = pkg.supplier && pkg.contact && pkg.supplier !== pkg.contact ? pkg.supplier + ' · ' + pkg.contact : supplierOf(pkg);
+        $('<span class="row-supplier"></span>').appendTo(elemMeta).toggleClass('blank', !company).text(company || 'No supplier').attr('title', company || null);
         setItemCountCell($('<span class="items-count"></span>').appendTo(elemMeta), pkg);
-        const when = (pkg.daysToTarget !== null && pkg.daysToTarget >= 0) ? 'due in ' + pkg.daysToTarget + ' d'
-            : (pkg.submitted && !(flag && flag.kind === 'waiting') ? 'sent ' + pkg.submitted.toLocaleDateString(undefined, { day : 'numeric', month : 'numeric', year : '2-digit' }) : '');
-        if(when) $('<span></span>').appendTo(elemMeta).text(when);
-        if(flag) $('<span class="attention-chip"></span>').appendTo(elemMeta).text(flag.label).attr('title', flag.title);
+        const due = (pkg.daysToTarget !== null && pkg.daysToTarget >= 0) ? 'due in ' + pkg.daysToTarget + ' d' : '';
+        $('<span class="row-sent"></span>').appendTo(elemMeta).toggleClass('narrow-hidden', !pkg.submitted || !!due || !!(flag && flag.kind === 'waiting'))
+            .text(pkg.submitted ? pkg.submitted.toLocaleDateString(undefined, { day : 'numeric', month : 'numeric', year : '2-digit' }) : '—')
+            .prepend($('<span class="row-sent-label">sent </span>'));
+        const elemDue = $('<span class="row-due"></span>').appendTo(elemMeta);
+        if(due) $('<span class="row-due-text"></span>').appendTo(elemDue).text(due);
+        if(flag) $('<span class="attention-chip"></span>').appendTo(elemDue).text(flag.label).attr('title', flag.title);
 
         row.attr({ tabindex : 0, 'aria-selected' : pkg.link === selectedPackageLink })
             .click(function() { selectPackage($(this).attr('data-link')); })
@@ -766,6 +774,8 @@ function selectPackage(link) {
     $('body').addClass('with-package-detail');
     $('#items-list').html('<div class="empty-note">Loading items...</div>');
     $('#attach-confirm').addClass('hidden').html('');
+    closeExportMenu();
+    $('#export-menu').addClass('idle');
     setBulkStatus('');
     resetSourcingPanel();
 
@@ -896,12 +906,20 @@ function loadItems(link, data) {
             return c ? c.value : null;
         };
         let items = rows.map(function(row) {
-            const item = cell(row, /^Item$/);
-            if(!item || !item.link) return null;
-            return { link : item.link, title : item.title, flag : cell(row, /^FLAG LABEL$/i), file : cell(row, /^File Name$/i), version : cell(row, /^File Version$/i) };
+            const item  = cell(row, /^Item$/);
+            const dmsId = cell(row, /^ITEM_DMS_ID$/i);
+            if(!(item && item.link) && !dmsId) return null;
+            return { link : (item && item.link) || '/api/v3/workspaces/' + common.workspaceIds.items + '/items/' + dmsId, title : item && item.title,
+                     flag : cell(row, /^FLAG LABEL$/i), file : cell(row, /^File Name$/i), version : cell(row, /^File Version$/i) };
         }).filter(Boolean);
         if(items.length === 0) items = shared;
-        renderItems(items);
+        const untitled = items.filter(function(item) { return !item.title; });
+        if(untitled.length === 0) return renderItems(items);
+        Promise.all(untitled.map(function(item) {
+            return $.get('/plm/descriptor', { link : item.link, useCache : true }).then(function(response) {
+                item.title = requestFailed(response) ? 'Item ' + item.link.split('/').pop() : response.data;
+            }, function() { item.title = 'Item ' + item.link.split('/').pop(); });
+        })).then(function() { if(link === selectedPackageLink) renderItems(items); });
     }).fail(function() { if(link === selectedPackageLink) renderItems(shared); });
 }
 
@@ -913,7 +931,7 @@ function renderItems(items) {
     const elemList = $('#items-list').html('');
     if(items.length === 0) {
         $('<div class="empty-note"></div>').appendTo(elemList).text('No items on this package.');
-        $('#bulk-export-panel').addClass('hidden');
+        $('#export-menu').addClass('idle');
         return;
     }
 
@@ -921,6 +939,8 @@ function renderItems(items) {
     items.forEach(function(item, index) {
         const parts    = String(item.title).split(' - ');
         const elemRow  = $('<li class="item-row"></li>').appendTo(elemRows);
+        $('<input type="checkbox" class="item-pick">').appendTo(elemRow).data('item', item)
+            .attr({ 'aria-label' : 'Export ' + item.title, title : 'Tick to export only the ticked items' }).change(updateExportScope);
         $('<span class="item-pos"></span>').appendTo(elemRow).text(index + 1);
         const elemMain = $('<span class="item-main"></span>').appendTo(elemRow);
         $('<span class="item-number"></span>').appendTo(elemMain).text(parts[0]);
@@ -933,12 +953,14 @@ function renderItems(items) {
         const elemActions = $('<span class="item-actions"></span>').appendTo(elemRow);
         $('<button type="button" class="link-button"></button>').appendTo(elemActions).text('Files').attr('aria-expanded', 'false')
             .click(function() { toggleItemFiles($(this), elemRow, item); });
-        $('<button type="button" class="link-button"></button>').appendTo(elemActions).text('Export')
+        $('<button type="button" class="link-button"></button>').appendTo(elemActions).text('BOM')
+            .attr('title', 'Open ' + item.title + ' in BOM Export (new tab)')
             .click(function() { openExport(item.link); });
         addSourcingButton(elemActions, item);
     });
 
-    $('#bulk-export-panel').removeClass('hidden');
+    $('#export-menu').removeClass('idle');
+    updateExportScope();
     loadBulkExportViews();
 }
 
@@ -1259,7 +1281,9 @@ function renderSourcing(match, label, knownCount) {
 function showItemSourcing(match, label, knownCount) {
     selectedPackageLink = null;
     $('.package-row').removeClass('selected');
-    $('#bulk-export-panel, #item-viewer-panel').addClass('hidden');
+    $('#item-viewer-panel').addClass('hidden');
+    closeExportMenu();
+    $('#export-menu').addClass('idle');
 
     $('#package-number, #package-template').text('');
     $('#package-detail-title').text('Best supplier for an item');
@@ -1341,9 +1365,10 @@ function loadBulkExportViews() {
             $('<option></option>').appendTo(elemSelect).attr('value', view.id).text(view.name);
         }
 
-        const defaultName = config.defaultBOMView || common.workspaces?.items?.defaultBOMView || '';
-        const defaultView = bulkExportViews.find(function(view) { return view.name === defaultName; });
+        const names       = [readExportSettings().view, config.defaultBOMView, common.workspaces?.items?.defaultBOMView];
+        const defaultView = names.map(function(name) { return bulkExportViews.find(function(view) { return view.name === name; }); }).find(Boolean);
         if(defaultView) elemSelect.val(defaultView.id);
+        updateExportSummary();
     });
 }
 
@@ -1356,7 +1381,8 @@ function getBulkExportSheets() {
     const view = getBulkSelectedView();
     const usedNames = {};
 
-    return currentItems.map(function(entry) {
+    // hideRoot is left out: the form encoding turns false into the string "false", which hid the item itself
+    return getExportItems().map(function(entry) {
         let name = entry.title.replace(/[\\\/\?\*\[\]:]/g, ' ').substring(0, 31);
         while(usedNames[name]) name = (name + '_').substring(0, 31);
         usedNames[name] = true;
@@ -1368,34 +1394,92 @@ function getBulkExportSheets() {
             bomView      : view ? view.name : '',
             depth        : $('#bulk-depth').val(),
             revisionBias : $('#bulk-revision-bias').val(),
-            hideRoot     : false,
             fieldsIn     : config.exportFieldsIn || [],
             fieldsEx     : config.exportFieldsEx || []
         };
     });
 }
 
+// a link click instead of window.open: the file arrives seconds after the click, when a new window would be blocked
 function downloadFile(fileUrl) {
-    window.open(document.location.origin + '/' + fileUrl, '_blank');
+    const link = document.createElement('a');
+    link.href = document.location.origin + '/' + fileUrl;
+    link.download = fileUrl.split('/').pop();
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+}
+
+// ---- export menu: the button names the scope and shows the progress, the menu holds the choices ----
+
+function openExportMenu() {
+    $('#bulk-export-panel').removeClass('hidden');
+    $('#export-button').attr('aria-expanded', 'true');
+    $('#bulk-export-panel .export-option').first().focus();
+}
+function closeExportMenu() {
+    $('#bulk-export-panel').addClass('hidden');
+    $('#export-button').attr('aria-expanded', 'false');
+    $('#attach-confirm').addClass('hidden').html('');
+}
+
+// ticked items, or all; an item listed twice is exported once
+function getExportItems() {
+    const picked = $('#items-list .item-pick:checked').map(function() { return $(this).data('item'); }).get();
+    const seen   = {};
+    return (picked.length ? picked : currentItems).filter(function(item) { return seen[item.link] ? false : (seen[item.link] = true); });
+}
+function updateExportScope() {
+    const items = getExportItems().length;
+    const all   = currentItems.filter(function(item, i, list) { return list.findIndex(function(other) { return other.link === item.link; }) === i; }).length;
+    const some  = $('#items-list .item-pick:checked').length > 0;
+    $('#export-count').text(some ? items + ' of ' + all : all);
+    $('#export-scope').text(some ? plural(items, 'ticked item') : 'All ' + plural(all, 'item') + (all < currentItems.length ? ' · duplicates merged' : ''));
+}
+function updateExportSummary() {
+    const view = getBulkSelectedView();
+    $('#export-settings-summary').text([view ? view.name : '', 'depth ' + $('#bulk-depth').val(), $('#bulk-revision-bias option:selected').text()].filter(Boolean).join(' · '));
+}
+
+// settings are remembered per browser; storage may be blocked, then the defaults stay
+function readExportSettings() {
+    try { return JSON.parse(localStorage.getItem('spc-export') || '{}'); } catch(e) { return {}; }
+}
+function saveExportSettings() {
+    const view = getBulkSelectedView();
+    try { localStorage.setItem('spc-export', JSON.stringify({ view : view ? view.name : '', depth : $('#bulk-depth').val(), bias : $('#bulk-revision-bias').val() })); } catch(e) {}
+    updateExportSummary();
+}
+function restoreExportSettings() {
+    const saved = readExportSettings();
+    if(saved.depth) $('#bulk-depth').val(saved.depth);
+    if(saved.bias) $('#bulk-revision-bias').val(saved.bias);
+}
+
+// while a file is built the button says so and takes no second click; null ends it
+function setExportBusy(text) {
+    $('#export-button').prop('disabled', !!text).toggleClass('busy', !!text)
+        .find('.export-label').text(text || 'Export');
+    if(text) closeExportMenu();
 }
 
 // result line under the export buttons: cleared when an action starts, filled when it ends
 function setBulkStatus(text) { $('#bulk-status').removeClass('failed').toggleClass('hidden', !text).text(text || ''); }
-function bulkFailed(text, retry) { reportFailure($('#bulk-status'), text, retry); }
+function bulkFailed(text, retry) { setExportBusy(null); reportFailure($('#bulk-status'), text, retry); }
 function exportFileFailed(response) { return requestFailed(response) || !response.data.fileUrl; }
 
 function exportAllExcel() {
     if(currentItems.length === 0) return;
 
     setBulkStatus('');
-    $('#overlay').show();
+    setExportBusy('Building Excel…');
 
     $.post('/plm/excel-export', {
         fileName : getExportBaseName() + '.xlsx',
         sheets   : getBulkExportSheets()
     }, function(response) {
         if(exportFileFailed(response)) return bulkFailed('Excel export failed.', exportAllExcel);
-        $('#overlay').hide();
+        setExportBusy(null);
         downloadFile(response.data.fileUrl);
     }).fail(function() { bulkFailed('Excel export failed.', exportAllExcel); });
 }
@@ -1411,10 +1495,10 @@ function attachAllExcel() {
 
     setBulkStatus('');
     $('<span class="transition-question"></span>').appendTo(elemBar)
-        .text('Attach ' + fileName + ' to package ' + getExportBaseName() + '? This writes to Fusion Manage and cannot be undone here.');
+        .text('Attach ' + fileName + ' (' + plural(getExportItems().length, 'item') + ') to package ' + getExportBaseName() + '? This writes to Fusion Manage and cannot be undone here.');
     const elemCancel = $('<button type="button" class="transition-keep"></button>').appendTo(elemBar).text('Cancel').click(close);
     $('<button type="button" class="transition-go"></button>').appendTo(elemBar).text('Attach').click(function() { close(); runAttach(fileName); });
-    elemBar.off('keydown').on('keydown', function(e) { if(e.key === 'Escape') close(); });
+    elemBar.off('keydown').on('keydown', function(e) { if(e.key === 'Escape') { e.stopPropagation(); close(); } });
     elemCancel.focus();
 }
 
@@ -1424,7 +1508,7 @@ function runAttach(fileName) {
     const dmsId = link.split('/')[6];
     const failed = function() { bulkFailed('Attaching ' + fileName + ' failed. Check the package files before trying again.', null); };
 
-    $('#overlay').show();
+    setExportBusy('Attaching…');
 
     $.post('/plm/excel-export', {
         fileName : fileName,
@@ -1441,7 +1525,7 @@ function runAttach(fileName) {
             })
             .then(function(uploadResponse) {
                 if(!uploadResponse.ok) throw new Error();
-                $('#overlay').hide();
+                setExportBusy(null);
                 setBulkStatus(fileName + ' attached to ' + getExportBaseName() + '.');
                 if(link === selectedPackageLink) insertAttachments(link, { editable : false, includeRelatedFiles : false, includeVaultFiles : true, headerLabel : 'Package files' }, {});
             })
@@ -1452,24 +1536,23 @@ function runAttach(fileName) {
 function exportAllZip() {
     if(currentItems.length === 0) return;
 
-    const includeAttachments = $('#bulk-zip-attachments').prop('checked');
     const failed = function() { bulkFailed('ZIP export failed.', exportAllZip); };
 
     setBulkStatus('');
-    $('#overlay').show();
+    setExportBusy('Building ZIP…');
 
     const sendZip = function(excelPath) {
         const formData = new FormData();
-        formData.append('links', JSON.stringify(currentItems.map(function(entry) { return entry.link; })));
+        formData.append('links', JSON.stringify(getExportItems().map(function(entry) { return entry.link; })));
         formData.append('fileName', getExportBaseName() + '.zip');
-        formData.append('includeAttachments', includeAttachments);
+        formData.append('includeAttachments', true);
         if(excelPath) formData.append('excelPath', excelPath);
 
         fetch('/plm/zip-export', { method : 'POST', body : formData })
             .then(function(response) { return response.json(); })
             .then(function(response) {
                 if(exportFileFailed(response)) return failed();
-                $('#overlay').hide();
+                setExportBusy(null);
                 downloadFile(response.data.fileUrl);
             })
             .catch(failed);

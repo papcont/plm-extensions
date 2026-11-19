@@ -80,9 +80,43 @@ block body
                             .next-label Next step
                             #next-step-text
                         .section-title-actions
+                            //- export of the package's items: one button, the choices and settings in a small menu
+                            #export-menu.idle
+                                button#export-button.button(type='button', aria-haspopup='dialog', aria-expanded='false', aria-controls='bulk-export-panel')
+                                    span.export-label Export
+                                    span#export-count
+                                #bulk-export-panel.hidden(role='dialog', aria-label='Export items')
+                                    #export-scope
+                                    button#export-all-excel.export-option(type='button')
+                                        span.export-option-name Excel
+                                        span.export-option-note One BOM sheet per item
+                                    button#export-all-zip.export-option(type='button')
+                                        span.export-option-name ZIP
+                                        span.export-option-note Excel and the items' files
+                                    button#attach-all-excel.export-option(type='button')
+                                        span.export-option-name Attach to package
+                                        span.export-option-note Excel stored in the package files
+                                    #attach-confirm.hidden(role='group', aria-label='Confirm attaching the export')
+                                    details#export-settings
+                                        summary
+                                            span Settings
+                                            span#export-settings-summary
+                                        label.input-label(for='bulk-bom-view') BOM view
+                                        select#bulk-bom-view
+                                        .control-grid
+                                            label
+                                                span.input-label Depth
+                                                input#bulk-depth(type='number', min='1', max='20', value='10')
+                                            label
+                                                span.input-label Revision
+                                                select#bulk-revision-bias
+                                                    option(value='release') Release
+                                                    option(value='working') Working
+                                                    option(value='latest') Latest
                             select.button#workflow-actions(aria-label='Change status')
                             button#close-package-detail.button.icon.icon-close(type='button', title='Close package details', aria-label='Close package details')
                     #transition-confirm.hidden(role='group', aria-label='Confirm status change')
+                    #bulk-status.hidden(role='status')
 
                     header#package-head
                         #package-number.detail-number
@@ -115,38 +149,7 @@ block body
                             #apply-package.button(role='button') Apply to package
                             #apply-status.empty-note
 
-                    #bulk-export-panel.hidden
-                        .section-title Export all items
-                        .control-grid
-                            label
-                                span.input-label BOM view
-                                select#bulk-bom-view
-                            label
-                                span.input-label Depth
-                                input#bulk-depth(type='number', min='1', max='20', value='10')
-                            label
-                                span.input-label Revision bias
-                                select#bulk-revision-bias
-                                    option(value='release') Release
-                                    option(value='working') Working
-                                    option(value='latest') Latest
-                        label.input-label
-                            input#bulk-zip-attachments(type='checkbox')
-                            span Include attachments (ZIP)
-                        .button-row
-                            #export-all-excel.button.with-icon.icon-download Export Excel
-                            #attach-all-excel.button.with-icon.icon-attachment Attach to Package
-                            #export-all-zip.button.with-icon.icon-download Export ZIP
-                        #attach-confirm.hidden(role='group', aria-label='Confirm attaching the export')
-                        #bulk-status.hidden(role='status')
-
                     #attachments
                     #package-details
-
-            #export-view.hidden
-                .section-title
-                    span BOM export
-                    #back-to-package.button.with-icon.icon-arrow-left Back to package
-                iframe#export-frame
 
             #create-package.dialog

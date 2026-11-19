@@ -299,9 +299,46 @@ body.with-package-detail #package-list-panel > .section-title:has(#active-filter
 #package-list.one-status .row-status { display: none; }
 
 .row-meta { color: var(--spc-faint); display: flex; flex-wrap: wrap; font-size: 12px; grid-column: 2 / -1; margin-top: 2px; min-width: 0; }
-.row-meta > span:not(.attention-chip) + span:not(.attention-chip)::before { content: '\00B7'; margin: 0 6px; }
+.row-meta .items-count::before, .row-meta .row-sent::before, .row-due-text::before { content: '\00B7'; margin: 0 6px; }
 .row-meta .blank { color: var(--spc-slate); font-style: italic; }
 .row-meta .attention-chip { margin-left: 10px; }
+.row-template, .list-head { display: none; }
+.row-sent.narrow-hidden { display: none; }
+
+/* wide list (no package open): one line per package in aligned columns under a quiet head, about twice as many rows (from 1280px; below it the two lines stay) */
+@media (min-width: 1280px) {
+    body:not(.with-package-detail) .list-head,
+    body:not(.with-package-detail) .package-row {
+        align-items: center;
+        column-gap: 16px;
+        grid-template-columns: 52px minmax(0, 2.4fr) minmax(0, 1.5fr) 64px 76px minmax(128px, 1.1fr) 112px;
+        padding: 6px 16px;
+    }
+    body:not(.with-package-detail) .list-head {
+        background: var(--spc-paper);
+        border-bottom: 1px solid var(--spc-line);
+        color: var(--spc-faint);
+        display: grid;
+        font-size: 11px;
+        line-height: 16px;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+    }
+    body:not(.with-package-detail) .package-row .row-meta { display: contents; }
+    body:not(.with-package-detail) .row-meta > span { line-height: 20px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    body:not(.with-package-detail) .row-meta .items-count::before,
+    body:not(.with-package-detail) .row-meta .row-sent::before,
+    body:not(.with-package-detail) .row-due-text::before { content: none; }
+    body:not(.with-package-detail) .row-supplier:not(.blank) { color: var(--spc-slate); }
+    body:not(.with-package-detail) .row-sent { font-variant-numeric: tabular-nums; }
+    body:not(.with-package-detail) .row-sent-label { display: none; }
+    body:not(.with-package-detail) .row-due .attention-chip:first-child { margin-left: 0; }
+    body:not(.with-package-detail) .row-due-text + .attention-chip { margin-left: 8px; }
+    body:not(.with-package-detail) .row-status { grid-column: 7; grid-row: 1; }
+    body:not(.with-package-detail) .row-template { color: var(--spc-faint); display: inline; font-size: 12px; font-weight: 400; margin-left: 8px; }
+    body:not(.with-package-detail) .row-sent.narrow-hidden { display: block; }
+}
 
 .package-row:hover { background: var(--spc-canvas); }
 .package-row.selected { background: var(--spc-accent-bg); }
@@ -425,7 +462,6 @@ body.with-package-detail #package-list-panel > .section-title:has(#active-filter
 
 #package-detail-panel > #attachments,
 #package-detail-panel > #package-details,
-#package-detail-panel > #bulk-export-panel,
 #package-detail-panel > #sourcing-panel,
 #package-detail-panel > #item-viewer-panel { margin-top: 28px; }
 
@@ -510,11 +546,41 @@ body.with-package-detail #package-list-panel > .section-title:has(#active-filter
 #apply-package.disabled { opacity: 0.45; pointer-events: none; }
 #apply-package.busy { opacity: 0.6; }
 
-#bulk-export-panel .section-title { font-weight: 600; margin-bottom: 10px; }
-
-#export-view { display: flex; flex-direction: column; gap: 12px; grid-row: 2; min-height: 0; padding: 16px 24px; }
-#export-view .section-title { align-items: center; display: flex; font-weight: 600; justify-content: space-between; }
-#export-frame { border: 1px solid var(--spc-line); border-radius: 2px; flex: 1 1 auto; width: 100%; }
+/* export: one button beside "Change Status" names how many items go out; the menu holds the three choices and,
+   folded, the BOM settings. The button keeps its place while a package loads (visibility), so nothing moves. */
+#export-menu { position: relative; }
+#export-menu.idle { visibility: hidden; }
+#export-button { align-items: center; display: inline-flex; gap: 8px; height: 34px; min-width: 112px; justify-content: center; }
+#export-button.busy { cursor: progress; opacity: 0.7; }
+#export-count { background: var(--spc-accent-bg); border-radius: 9px; color: var(--spc-accent); font-size: 11px; font-variant-numeric: tabular-nums; line-height: 18px; padding: 0 7px; }
+#export-count:empty { display: none; }
+#bulk-export-panel {
+    background: var(--spc-paper);
+    border: 1px solid var(--spc-line);
+    border-radius: 4px;
+    box-shadow: 0 8px 24px rgba(14, 17, 22, 0.14);
+    padding: 8px;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    width: 300px;
+    z-index: 20;
+}
+#export-scope { color: var(--spc-faint); font-size: 12px; padding: 4px 8px 6px; }
+.export-option { background: none; border: 0; border-radius: 3px; color: var(--spc-ink); cursor: pointer; display: flex; flex-direction: column; font: inherit; padding: 8px; text-align: left; width: 100%; }
+.export-option:hover, .export-option:focus-visible { background: var(--spc-accent-bg); }
+.export-option-name { font-size: 14px; font-weight: 600; }
+.export-option-note { color: var(--spc-slate); font-size: 12px; }
+#bulk-export-panel #attach-confirm { margin: 4px 0 6px; }
+#export-settings { border-top: 1px solid var(--spc-line); margin-top: 6px; padding: 6px 8px 2px; }
+#export-settings summary { color: var(--spc-slate); cursor: pointer; display: flex; font-size: 12px; gap: 8px; list-style: none; }
+#export-settings summary::before { content: '\25B8'; }
+#export-settings[open] summary::before { content: '\25BE'; }
+#export-settings-summary { color: var(--spc-faint); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#export-settings select, #export-settings input { box-sizing: border-box; width: 100%; }
+#export-settings .control-grid { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
+#bulk-status { margin: 10px 32px 0; }
+.item-pick { flex: none; margin: 0; }
 
 /* item first ("Best supplier for an item" without a package): the sheet shows only its title and the sourcing */
 #package-detail-panel.item-mode > *:not(#next-step):not(#package-head):not(#sourcing-panel) { display: none; }
