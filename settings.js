@@ -2501,7 +2501,7 @@ exports.applications = {
 
     supplierPackageCenter : {
         workspaceId : null,  // uses common.workspaceIds.supplierPackages per default
-        listFields  : ['NUMBER', 'TITLE', 'TYPE', 'WORKFLOW_STATUS', 'STEP', 'SUPPLIER', 'SUBMITTAL_DATE', 'DAYS_TO_NEXT_TARGET_DATE', 'TOTAL_ITEMS_COUNTER', 'SUPPLIER_CONTACT_PERSON'],
+        listFields  : ['NUMBER', 'TITLE', 'TYPE', 'WORKFLOW_STATUS', 'STEP', 'SUPPLIER', 'SUBMITTAL_DATE', 'DAYS_TO_NEXT_TARGET_DATE', 'TOTAL_ITEMS_COUNTER', 'SUPPLIER_CONTACT_PERSON', 'TEMPLATE'],
         attention   : {                                   // rules for the "Needs attention" flags; drop a field from listFields to switch its rule off
             waitingStatuses : ['Submitted'],              // supplier has to react: flagged once SUBMITTAL_DATE is older than waitingDays
             waitingDays     : 14,

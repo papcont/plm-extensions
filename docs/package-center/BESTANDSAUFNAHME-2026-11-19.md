@@ -108,5 +108,5 @@ Skill: oberflaeche-gestalten, Phase 1
 ## Entscheidungen nach der Critique (Philipp, 2026-11-19)
 - **Aufteilung:** Arbeitsbereich wie im Original in drei Bereiche (Filter | Pakete | geöffnetes Paket), Liste zweizeilig statt Tabellenraster.
 - **Umgesetzt:** Fehlerwege für Laden, Excel-, ZIP-Export und Attach (Meldung mit „Try again“); Attach mit Bestätigungsleiste statt `confirm()`; PLM-Daten im Sourcing-Hinweis und in den Auswahllisten escaped.
-- **Offen, entschieden:** Rot je Lieferant zählt nur Lieferantenverzug (überfällig, wartend), sortiert nach „wartet seit … d“.
-- **Offen, entschieden:** Fälligkeit = Einreichdatum + Frist aus der Vorlage (z. B. „RFQ (30 days)“), Zieldatum hat Vorrang, wo gesetzt.
+- **Umgesetzt:** Rot je Lieferant zählt nur Lieferantenverzug (überfällig, wartend), daneben die längste Wartezeit, Lieferanten danach sortiert; Klick filtert auf „Late on supplier side“.
+- **Umgesetzt:** Fälligkeit = Einreichdatum + Frist aus dem Vorlagennamen („RFQ (30 days)“), nur solange der Lieferant reagieren muss (Submitted); Zieldatum hat Vorrang. Mit laufender Frist kein „waiting“. Stand 19.11.: 6 Pakete bekommen so eine Frist (alle überfällig), „Order“ und „Data Request“ haben keine Frist im Namen. Die Vorlagen (WS 175) tragen die Fristen auch als DELIVERABLE_n_OFFSET – Umstieg darauf, falls ein Kunde den Namen ohne Frist führt.

@@ -30,6 +30,9 @@ block body
                     button.view-tab(type='button', role='tab', data-view='supplier') Supplier
                     button.view-tab(type='button', role='tab', data-view='chart') Chart
                     button.view-tab(type='button', role='tab', data-view='due') Due date
+                    //- the chosen supplier the overview is limited to; a click shows all suppliers again
+                    button#summary-scope(type='button')
+                        span.scope-name
                 #status-pipeline
                 #supplier-view.hidden
                 #chart-view.hidden
@@ -50,7 +53,7 @@ block body
                     label.filter-check
                         input#filter-has-items(type='checkbox')
                         span Only packages with items
-                    button#clear-filters.link-button.hidden(type='button') Clear filters
+                    button#clear-filters.link-button(type='button') Clear filters
                     //- status is filtered on the stations above; this keeps the selected status for the list
                     input#filter-status(type='hidden', value='')
 
@@ -63,10 +66,11 @@ block body
                             option(value='') Choose an item...
 
                 #package-list-panel
-                    h2.section-title
-                        span.list-title Supplier Packages
+                    //- chips sit in the header line, so choosing a filter does not push the list down
+                    .section-title
+                        h2.list-title Supplier Packages
+                        #active-filters.hidden(aria-label='Filters from the overview')
                         span#shown-count.section-count
-                    #active-filters.hidden(aria-label='Filters from the overview')
                     ol#package-list(aria-label='Supplier packages')
                         li.empty-note Loading packages...
 

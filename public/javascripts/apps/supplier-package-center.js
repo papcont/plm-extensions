@@ -4,6 +4,7 @@ let currentItems = [];
 let bulkExportViews = [];
 let sourcingItems = null;   // /sourcing/items, loaded once; [] when Intelligent Sourcing is unavailable
 let attentionOnly = false;  // list shows only flagged packages
+let delayOnly     = false;  // list shows only packages late on the supplier's side (red count in the supplier view)
 let firstStep     = null;   // { step, status } of the earliest workflow step, set after loading
 let dueFilter     = '';     // due-date bucket chosen in the "Due date" overview ('' = all)
 let summaryView   = 'status';
@@ -27,6 +28,7 @@ function setUIEvents() {
     bindItemPicker('#item-query', '#item-pick', function(match, label, count) { showItemSourcing(match, label, count); });
     $('#filter-type, #filter-supplier, #filter-has-items').change(function() { renderSummary(); renderPackageTable(); });
     $('#clear-filters').click(clearFilters);
+    $('#summary-scope').click(function() { $('#filter-supplier').val(''); applyFilters(); });
     $('#summary-switch').on('click', '.view-tab', function() {
         summaryView = $(this).attr('data-view');
         try { localStorage.setItem('spc-summary-view', summaryView); } catch(e) {}
@@ -125,6 +127,7 @@ function loadPackages() {
                 number     : getFieldText(row, 'NUMBER'),
                 title      : getFieldText(row, 'TITLE'),
                 type       : getFieldText(row, 'TYPE'),
+                template   : getFieldText(row, 'TEMPLATE'),
                 status     : getFieldText(row, 'WORKFLOW_STATUS'),
                 step       : toNumber(getFieldText(row, 'STEP')),
                 supplier   : getFieldText(row, 'SUPPLIER'),
@@ -135,6 +138,7 @@ function loadPackages() {
                 itemCount  : null
             };
         });
+        allPackages.forEach(setDue);
 
         firstStep = allPackages.filter(function(p) { return p.step !== null; })
             .reduce(function(min, p) { return (!min || p.step < min.step) ? { step : p.step, status : p.status } : min; }, null);
@@ -278,6 +282,24 @@ function formatDays(days) {
     return days >= 365 ? '> ' + Math.floor(days / 365) + ' yr' : days + ' d';
 }
 
+// Due date: the next target date where one is set (DAYS_TO_NEXT_TARGET_DATE), otherwise, while the supplier has to
+// react, SUBMITTAL_DATE + the deadline in the template name ("RFQ (30 days)"). Templates without "(n days)" give none.
+function setDue(pkg) {
+    pkg.dueFrom = (pkg.daysToTarget !== null) ? 'target' : null;
+    if(pkg.dueFrom || !pkg.submitted || !((config.attention || {}).waitingStatuses || []).includes(pkg.status)) return;
+    const match = /\((\d+)\s*days?\)/i.exec(pkg.template || '');
+    if(!match) return;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const due   = new Date(pkg.submitted); due.setHours(0, 0, 0, 0); due.setDate(due.getDate() + Number(match[1]));
+    pkg.daysToTarget = Math.round((due - today) / 86400000);
+    pkg.dueFrom = 'template';
+}
+
+function daysSince(date) { return Math.floor((Date.now() - date.getTime()) / 86400000); }
+
+// late on the supplier's side: past its deadline, or no reaction within waitingDays
+function isSupplierDelay(flag) { return !!flag && (flag.kind === 'overdue' || flag.kind === 'waiting'); }
+
 // Why a package needs attention, or null. Rules are numbers, not judgement, checked in order of severity:
 // overdue target date > waiting with no supplier assigned (nobody can react) > supplier not reacting within
 // waitingDays > past its first step without any items. `severity` orders the flagged packages in the list.
@@ -287,15 +309,17 @@ function getAttention(pkg) {
 
     if(pkg.daysToTarget !== null && pkg.daysToTarget < 0) {
         const days = -pkg.daysToTarget;
-        return { kind : 'overdue', severity : 3e6 + days, label : formatDays(days) + ' overdue', title : 'Next target date passed ' + days + ' days ago' };
+        const what = pkg.dueFrom === 'template' ? 'Deadline of ' + pkg.template + ' (from ' + pkg.submitted.toLocaleDateString() + ')' : 'Next target date';
+        return { kind : 'overdue', severity : 3e6 + days, label : formatDays(days) + ' overdue', title : what + ' passed ' + days + ' days ago' };
     }
     if(pkg.submitted && (rules.waitingStatuses || []).includes(pkg.status)) {
-        const days  = Math.floor((Date.now() - pkg.submitted.getTime()) / 86400000);
+        const days  = daysSince(pkg.submitted);
         const since = pkg.status + ' since ' + pkg.submitted.toLocaleDateString() + ' (' + days + ' days)';
         if(isBlank(supplierOf(pkg)) && days > 0) {
             return { kind : 'no-supplier', severity : 2e6 + days, label : 'no supplier', title : since + ', but no supplier is assigned to react' };
         }
-        if(days > (rules.waitingDays || 14)) {
+        // with a deadline that has not passed yet, the supplier is not late
+        if(pkg.daysToTarget === null && days > (rules.waitingDays || 14)) {
             return { kind : 'waiting', severity : 1e6 + days, label : 'waiting ' + formatDays(days), title : since + ', no reaction from ' + supplierOf(pkg) };
         }
     }
@@ -309,13 +333,18 @@ function getAttention(pkg) {
 // Status pipeline in workflow order (STEP), one segment per status, width = share of packages.
 // Grey by default; the attention count is the only warm element. A click filters the list by that status.
 // one entry per status found in the packages, in workflow order (STEP); shared by the pipeline and the detail route
-function getStatusGroups() {
+// `packages` only changes the counts: the statuses (and with them order and colours) always come from all packages,
+// so a supplier without Shipped packages still shows a Shipped column with 0
+function getStatusGroups(packages) {
     const groups = {};
     for(const pkg of allPackages) {
         const status = pkg.status || 'Unknown';
         if(!groups[status]) groups[status] = { status : status, step : pkg.step, count : 0, attention : 0 };
-        groups[status].count++;
-        if(getAttention(pkg)) groups[status].attention++;
+    }
+    for(const pkg of (packages || allPackages)) {
+        const group = groups[pkg.status || 'Unknown'];
+        group.count++;
+        if(getAttention(pkg)) group.attention++;
     }
     return Object.values(groups).sort(function(a, b) {
         return (a.step === null ? 9999 : a.step) - (b.step === null ? 9999 : b.step) || a.status.localeCompare(b.status);
@@ -328,7 +357,7 @@ function matchesSupplier(pkg, supplier) {
 
 function isClosed(pkg) { return ((config.attention || {}).closedStatuses || []).includes(pkg.status); }
 
-// Due date bucket of an open package from DAYS_TO_NEXT_TARGET_DATE; closed packages have no bucket
+// Due date bucket of an open package (see setDue); closed packages have no bucket
 const DUE_BUCKETS = [
     ['overdue', 'Overdue'], ['week', 'This week'], ['month', 'Next 30 days'], ['later', 'Later'], ['none', 'No target date']
 ];
@@ -354,6 +383,14 @@ function getStatusColor(status, ordered) {
 
 function applyFilters() { renderSummary(); renderPackageTable(); }
 
+// the overview describes the chosen supplier, or all packages when none is chosen
+function overviewPackages() {
+    const supplier = $('#filter-supplier').val();
+    return supplier ? allPackages.filter(function(p) { return matchesSupplier(p, supplier); }) : allPackages;
+}
+
+function supplierLabel(key) { return key === NO_SUPPLIER ? 'No supplier' : key; }
+
 // Overview on top, switchable: by status, by supplier, as chart, by due date. Every view filters the list.
 function renderSummary() {
     $('#summary-switch .view-tab').each(function() {
@@ -369,9 +406,15 @@ function renderSummary() {
     else if(summaryView === 'due') renderDueView();
     else renderStatusView();
 
-    const flagged = allPackages.filter(getAttention).length;
+    // scope line under the view tabs: keeps its place while empty, so the tabs do not move when a supplier is chosen
+    const supplier = $('#filter-supplier').val();
+    $('#summary-scope').toggleClass('active', !!supplier).attr('title', supplier ? 'Overview for ' + supplierLabel(supplier) + '. Click to show all suppliers' : '')
+        .find('.scope-name').text(supplier ? supplierLabel(supplier) : '');
+
+    const flagged = overviewPackages().filter(getAttention).length;
     if(flagged === 0) attentionOnly = false;
-    $('#attention-toggle').toggleClass('hidden', flagged === 0).toggleClass('selected', attentionOnly).attr('aria-pressed', attentionOnly)
+    // 'idle' instead of hidden: the toggle keeps its width, so the columns beside it do not jump
+    $('#attention-toggle').removeClass('hidden').toggleClass('idle', flagged === 0).toggleClass('selected', attentionOnly).attr('aria-pressed', attentionOnly)
         .html('Needs attention <span class="attention-count"></span>').find('.attention-count').text(flagged);
 }
 
@@ -401,7 +444,7 @@ function renderCountColumns(entries, onSelect, onAttention) {
 
 function renderStatusView() {
     const selected = $('#filter-status').val();
-    renderCountColumns(getStatusGroups().map(function(g) {
+    renderCountColumns(getStatusGroups(overviewPackages()).map(function(g) {
         return { key : g.status, label : g.status, count : g.count, attention : g.attention, selected : g.status === selected,
                  closed : ((config.attention || {}).closedStatuses || []).includes(g.status) };
     }), function(entry) {
@@ -415,7 +458,7 @@ function renderStatusView() {
 }
 
 function renderDueView() {
-    const open = allPackages.filter(function(p) { return !isClosed(p); });
+    const open = overviewPackages().filter(function(p) { return !isClosed(p); });
     renderCountColumns(DUE_BUCKETS.map(function(bucket) {
         const ps = open.filter(function(p) { return getDueBucket(p) === bucket[0]; });
         return { key : bucket[0], label : bucket[1], count : ps.length, attention : ps.filter(getAttention).length, selected : dueFilter === bucket[0], closed : bucket[0] === 'none' };
@@ -429,8 +472,11 @@ function renderDueView() {
     });
 }
 
-// One row per supplier: a stacked bar with one segment per status (length = number of packages, so suppliers compare),
-// the total, and the red count. Name filters by supplier, a segment by supplier and status.
+// One column per supplier: height = packages (one scale, so suppliers compare), stacked by status in workflow order
+// from the baseline up, the red count of the supplier's own delays and the longest wait on top. Suppliers with the
+// longest wait come first. "No supplier" is a plain number at the end: its many packages would flatten every column.
+// A column filters by supplier, a segment by supplier and status, the red count by supplier and delay.
+// A chosen supplier stays tinted, the others recede (the other views then show only that supplier).
 function renderSupplierView() {
     const elemView = $('#supplier-view').html('');
     const ordered  = getStatusGroups();
@@ -442,51 +488,84 @@ function renderSupplierView() {
         const key = supplierOf(pkg) || NO_SUPPLIER;
         (groups[key] = groups[key] || []).push(pkg);
     }
-    const rows = Object.keys(groups).map(function(key) {
-        const ps = groups[key];
-        return { key : key, name : key === NO_SUPPLIER ? 'No supplier' : key, ps : ps,
-                 open : ps.filter(function(p) { return !isClosed(p); }).length, flagged : ps.filter(getAttention).length };
-    }).sort(function(a, b) {
-        return (a.key === NO_SUPPLIER) - (b.key === NO_SUPPLIER) || b.flagged - a.flagged || b.open - a.open || a.name.localeCompare(b.name);
-    });
-    const max = Math.max.apply(null, rows.map(function(r) { return r.ps.length; }).concat([1]));
+    const summarize = function(key, name, ps) {
+        const late    = ps.filter(function(p) { return isSupplierDelay(getAttention(p)); });
+        const waiting = late.filter(function(p) { return p.submitted; }).map(function(p) { return daysSince(p.submitted); });
+        return { key : key, name : name, ps : ps, open : ps.filter(function(p) { return !isClosed(p); }).length,
+                 flagged : late.length, longest : waiting.length ? Math.max.apply(null, waiting) : 0 };
+    };
+    const cols = Object.keys(groups).filter(function(key) { return key !== NO_SUPPLIER; })
+        .map(function(key) { return summarize(key, key, groups[key]); })
+        .sort(function(a, b) { return b.longest - a.longest || b.flagged - a.flagged || b.open - a.open || a.name.localeCompare(b.name); });
 
-    const elemRows = $('<div class="supplier-rows"></div>').appendTo(elemView);
-    for(const row of rows) {
-        const elemRow = $('<div class="supplier-row"></div>').appendTo(elemRows).toggleClass('selected', selected === row.key)
-            .toggleClass('blank', row.key === NO_SUPPLIER);
-        $('<button type="button" class="supplier-name"></button>').appendTo(elemRow).text(row.name)
-            .attr({ 'aria-pressed' : selected === row.key, title : row.ps.length + ' packages, ' + row.open + ' open' })
-            .click(function() {
-                // a name means "all packages of this supplier"; only a segment narrows to one status
-                $('#filter-supplier').val(selected === row.key && !status ? '' : row.key);
-                $('#filter-status').val('');
-                applyFilters();
-            });
-        const elemTrack = $('<div class="supplier-track"></div>').appendTo(elemRow);
-        const elemBar   = $('<div class="supplier-bar"></div>').appendTo(elemTrack).css('width', (row.ps.length / max * 100) + '%');
+    // fixed height, never scrolls: at most 12 columns, a longer tail folds into one; the full list stays in the Supplier filter
+    const COLUMNS = 12;
+    if(cols.length > COLUMNS) {
+        const tail = cols.splice(COLUMNS - 1);
+        cols.push(summarize(null, tail.length + ' more', [].concat.apply([], tail.map(function(c) { return c.ps; }))));
+    }
+    const max    = Math.max.apply(null, cols.map(function(c) { return c.ps.length; }).concat([1]));
+    const PLOT_H = 64;   // px; the column area between the counts and the names
+
+    const elemChart = $('<div class="supplier-columns"></div>').appendTo(elemView).toggleClass('has-selection', !!selected);
+    const pick = function(key) {
+        // a column means "all packages of this supplier"; only a segment narrows to one status
+        $('#filter-supplier').val(selected === key && !status ? '' : key);
+        $('#filter-status').val('');
+        applyFilters();
+    };
+
+    for(const col of cols) {
+        const other   = col.key === null;   // folded tail: no single supplier to filter by, so it points to the filter
+        const elemCol = $('<div class="supplier-col"></div>').appendTo(elemChart)
+            .toggleClass('selected', !other && selected === col.key).toggleClass('other', other);
+
+        const elemTop = $('<div class="supplier-col-top"></div>').appendTo(elemCol);
+        if(col.flagged) {
+            const label = col.flagged + ' late packages' + (other ? ' in total' : ' of ' + col.name) + (col.longest ? ', waiting up to ' + col.longest + ' days' : '');
+            if(other) {
+                $('<span class="pipeline-attention"></span>').appendTo(elemTop).text(col.flagged).attr('title', label);
+            } else {
+                $('<button type="button" class="pipeline-attention"></button>').appendTo(elemTop).text(col.flagged)
+                    .attr({ title : 'Show the ' + label, 'aria-label' : 'Show the ' + label })
+                    .click(function() { $('#filter-supplier').val(col.key); $('#filter-status').val(''); attentionOnly = false; delayOnly = true; applyFilters(); });
+            }
+            if(col.longest) $('<span class="supplier-wait"></span>').appendTo(elemTop).text(formatDays(col.longest)).attr('aria-hidden', 'true');
+        }
+
+        const elemPlot = $('<div class="supplier-plot"></div>').appendTo(elemCol);
+        $('<span class="supplier-count"></span>').appendTo(elemPlot).text(col.ps.length);
+        const elemBar = $('<div class="supplier-bar"></div>').appendTo(elemPlot).css('height', Math.max(2, Math.round(col.ps.length / max * PLOT_H)) + 'px');
         for(const group of ordered) {
-            const count = row.ps.filter(function(p) { return p.status === group.status; }).length;
+            const count = col.ps.filter(function(p) { return p.status === group.status; }).length;
             if(!count) continue;
-            const label = row.name + ': ' + count + ' ' + group.status;
-            $('<button type="button" class="supplier-seg"></button>').appendTo(elemBar)
+            const label = col.name + ': ' + count + ' ' + group.status;
+            $(other ? '<span class="supplier-seg"></span>' : '<button type="button" class="supplier-seg"></button>').appendTo(elemBar)
                 .css({ 'flex-grow' : count, background : getStatusColor(group.status, ordered) })
-                .toggleClass('selected', selected === row.key && status === group.status)
+                .toggleClass('selected', !other && selected === col.key && status === group.status)
                 .attr({ title : label, 'aria-label' : label })
                 .click(function() {
-                    $('#filter-supplier').val(row.key);
+                    if(other) return;
+                    $('#filter-supplier').val(col.key);
                     $('#filter-status').val(group.status);
                     applyFilters();
                 });
         }
-        $('<span class="supplier-count"></span>').appendTo(elemRow).text(row.ps.length);
-        const elemFlag = $('<span class="supplier-flag"></span>').appendTo(elemRow);
-        if(row.flagged) {
-            const label = 'Show the ' + row.flagged + ' packages of ' + row.name + ' that need attention';
-            $('<button type="button" class="pipeline-attention"></button>').appendTo(elemFlag).text(row.flagged)
-                .attr({ title : label, 'aria-label' : label })
-                .click(function() { $('#filter-supplier').val(row.key); attentionOnly = true; applyFilters(); });
-        }
+
+        $('<button type="button" class="supplier-name"></button>').appendTo(elemCol).text(col.name)
+            .attr(other ? { title : col.name + ' suppliers: ' + col.ps.length + ' packages, ' + col.open + ' open. Pick one in the Supplier filter' }
+                        : { 'aria-pressed' : selected === col.key, title : col.name + ': ' + col.ps.length + ' packages, ' + col.open + ' open' })
+            .click(function() { if(other) $('#filter-supplier').focus(); else pick(col.key); });
+    }
+
+    if(groups[NO_SUPPLIER]) {
+        const ps = groups[NO_SUPPLIER];
+        $('<button type="button" class="supplier-none"></button>').appendTo(elemChart)
+            .toggleClass('selected', selected === NO_SUPPLIER).attr('aria-pressed', selected === NO_SUPPLIER)
+            .attr('title', ps.length + ' packages without company or contact person')
+            .append($('<span class="supplier-none-count"></span>').text(ps.length))
+            .append($('<span class="supplier-none-name"></span>').text('No supplier'))
+            .click(function() { pick(NO_SUPPLIER); });
     }
     renderStatusLegend(elemView, ordered);
 }
@@ -571,6 +650,7 @@ function renderPackageTable() {
         if(dueFilter && getDueBucket(pkg) !== dueFilter) return false;
         if(hasItemsOnly && !hasItems(pkg)) return false;
         if(attentionOnly && !getAttention(pkg)) return false;
+        if(delayOnly && !isSupplierDelay(getAttention(pkg))) return false;
         if(query) {
             const haystack = (pkg.number + ' ' + pkg.title + ' ' + pkg.descriptor + ' ' + pkg.type + ' ' + supplierOf(pkg)).toLowerCase();
             if(haystack.indexOf(query) === -1) return false;
@@ -582,8 +662,8 @@ function renderPackageTable() {
     const attention = new Map(filtered.map(function(pkg) { return [pkg, getAttention(pkg)]; }));
     filtered.sort(function(a, b) { return ((attention.get(b) || {}).severity || 0) - ((attention.get(a) || {}).severity || 0); });
 
-    const filtering = !!(query || type || status || supplier || hasItemsOnly || attentionOnly || dueFilter);
-    $('#clear-filters').toggleClass('hidden', !filtering);
+    const filtering = !!(query || type || status || supplier || hasItemsOnly || attentionOnly || delayOnly || dueFilter);
+    $('#clear-filters').toggleClass('active', filtering);
     renderActiveFilters(status);
 
     $('#shown-count').text(filtered.length === allPackages.length ? allPackages.length : filtered.length + ' of ' + allPackages.length);
@@ -639,6 +719,7 @@ function renderActiveFilters(status) {
     if(status)        chips.push(['Status: ' + status, function() { $('#filter-status').val(''); }]);
     if(due)           chips.push(['Due: ' + due[1], function() { dueFilter = ''; }]);
     if(attentionOnly) chips.push(['Needs attention', function() { attentionOnly = false; }]);
+    if(delayOnly)     chips.push(['Late on supplier side', function() { delayOnly = false; }]);
     for(const chip of chips) {
         $('<button type="button" class="filter-chip"></button>').appendTo(elem).text(chip[0])
             .attr('aria-label', 'Remove filter ' + chip[0])
@@ -664,6 +745,7 @@ function clearFilters() {
     $('#filter-type, #filter-status, #filter-supplier').val('');
     $('#filter-has-items').prop('checked', false);
     attentionOnly = false;
+    delayOnly = false;
     dueFilter = '';
     renderSummary();
     renderPackageTable();
@@ -679,7 +761,8 @@ function selectPackage(link) {
     $('#package-detail-title').text(pkg ? (pkg.title || pkg.descriptor) : 'Package details');
     $('#package-template, #next-step-text, #package-parties, #package-timeline, #items-count').html('');
     $('#package-attention').addClass('hidden');
-    $('#package-detail-panel').removeClass('hidden').removeClass('item-mode');
+    $('#next-step-text').removeClass('failed').text('Loading package...');
+    $('#package-detail-panel').removeClass('hidden item-mode').addClass('loading');   // renderItems shows the rest at once
     $('body').addClass('with-package-detail');
     $('#items-list').html('<div class="empty-note">Loading items...</div>');
     $('#attach-confirm').addClass('hidden').html('');
@@ -702,12 +785,18 @@ function selectPackage(link) {
     $('#transition-confirm').addClass('hidden').html('');
     $('#workflow-actions').off('change').on('change', function() { confirmTransition($(this), pkg, workflowParams); });
 
+    const detailsFailed = function() {
+        if(link !== selectedPackageLink) return;
+        $('#package-detail-panel').removeClass('loading');
+        reportFailure($('#next-step-text'), 'This package could not be loaded from Fusion Manage.', function() { selectPackage(link); });
+    };
     $.get('/plm/details', { link : link, useCache : true }, function(response) {
+        if(requestFailed(response)) return detailsFailed();
         const data = response.data || {};
         renderSheet(pkg, data);
         loadItems(link, data);
         renderSourcingPanel(data);
-    });
+    }).fail(detailsFailed);
 }
 
 // A status change in PLM cannot be undone here, so the select only proposes it; the user confirms
@@ -818,6 +907,7 @@ function loadItems(link, data) {
 
 function renderItems(items) {
     currentItems = items;
+    $('#package-detail-panel').removeClass('loading');
     $('#items-count').text(items.length || '');
 
     const elemList = $('#items-list').html('');

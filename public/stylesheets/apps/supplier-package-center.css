@@ -164,6 +164,8 @@ button.pipeline-attention,
     gap: 8px;
     padding: 0 20px;
     white-space: nowrap;
+    width: 180px;   /* fixed: a different count must not shift the columns beside it */
+    box-sizing: border-box;
 }
 
 #attention-toggle:hover { background: var(--spc-canvas); }
@@ -191,6 +193,7 @@ body.with-package-detail #workspace { grid-template-columns: 248px minmax(320px,
     min-height: 0;
     min-width: 0;
     overflow: auto;
+    scrollbar-gutter: stable;   /* a short list must not widen the panel when its scrollbar goes away */
 }
 
 /* filters: one labelled control per line; filters set in the overview show as chips above the list */
@@ -226,8 +229,10 @@ body.with-package-detail #workspace { grid-template-columns: 248px minmax(320px,
 
 .filter-check { align-items: center; color: var(--spc-slate); display: flex; font-size: 13px; gap: 8px; margin-top: 14px; }
 .filter-check input { margin: 0; }
-#clear-filters { display: block; font-size: 13px; margin-top: 14px; }
-#clear-filters.hidden, #active-filters.hidden { display: none; }
+/* keeps its line while hidden, so the section below does not move when a filter is set */
+#clear-filters { display: block; font-size: 13px; margin-top: 14px; visibility: hidden; }
+#clear-filters.active { visibility: visible; }
+#active-filters.hidden { display: none; }
 
 #item-sourcing { border-top: 1px solid var(--spc-line); margin-top: 24px; padding-top: 16px; }
 .filter-heading { color: var(--spc-ink); font-size: 13px; font-weight: 600; margin: 0; }
@@ -237,7 +242,9 @@ body.with-package-detail #workspace { grid-template-columns: 248px minmax(320px,
 #package-list-panel { padding: 0 0 16px; }
 
 #package-list-panel > .section-title {
-    align-items: baseline;
+    align-items: center;
+    flex-wrap: wrap;
+    min-height: 26px;
     background: var(--spc-paper);
     border-bottom: 1px solid var(--spc-line);
     display: flex;
@@ -251,7 +258,10 @@ body.with-package-detail #workspace { grid-template-columns: 248px minmax(320px,
 
 .section-count { color: var(--spc-faint); font-variant-numeric: tabular-nums; font-weight: normal; margin-left: auto; }
 
-#active-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 16px 2px; }
+.list-title { font: inherit; margin: 0; }
+/* narrow list next to an opened package: the chip takes the title's place, so the header keeps one line */
+body.with-package-detail #package-list-panel > .section-title:has(#active-filters:not(.hidden)) .list-title { display: none; }
+#active-filters { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .filter-chip {
     background: var(--spc-accent-bg);
@@ -507,6 +517,9 @@ body.with-package-detail #workspace { grid-template-columns: 248px minmax(320px,
 
 /* item first ("Best supplier for an item" without a package): the sheet shows only its title and the sourcing */
 #package-detail-panel.item-mode > *:not(#next-step):not(#package-head):not(#sourcing-panel) { display: none; }
+/* while a package loads only the top bar shows; sheet and items then appear together instead of pushing each other down */
+/* (!important: the framework panels for files and fields show themselves inline) */
+#package-detail-panel.loading > *:not(#next-step) { display: none !important; }
 #package-detail-panel.item-mode .next-step-text,
 #package-detail-panel.item-mode #workflow-actions { display: none; }
 #package-detail-panel.item-mode #next-step { box-shadow: none; justify-content: flex-end; padding-bottom: 0; border-bottom: 0; }
@@ -524,25 +537,48 @@ body.with-package-detail #workspace { grid-template-columns: 248px minmax(320px,
 
 
 /* ---- switchable overview: status | supplier | chart | due date ---- */
-#summary { align-items: stretch; min-height: 96px; }
+/* one height for all four views: switching views must not move the work area below */
+#summary { align-items: stretch; height: 172px; }
 #summary-switch { border-right: 1px solid var(--spc-line); display: flex; flex: none; flex-direction: column; justify-content: center; padding: 8px 0; width: 104px; }
 .view-tab { background: none; border: 0; color: var(--spc-slate); cursor: pointer; font: inherit; font-size: 13px; padding: 5px 16px; text-align: left; }
 .view-tab:hover { color: var(--spc-ink); }
 .view-tab.selected { box-shadow: inset 3px 0 0 var(--spc-accent); color: var(--spc-accent); font-weight: 600; }
+/* chosen supplier under the tabs; always in the layout, only shown while a supplier is chosen */
+#summary-scope { align-items: center; background: var(--spc-accent-bg); border: 1px solid var(--spc-accent); border-radius: 2px; color: var(--spc-accent); cursor: pointer; display: flex; font: inherit; font-size: 12px; margin: 8px 8px 0 12px; padding: 1px 6px; visibility: hidden; }
+#summary-scope.active { visibility: visible; }
+#summary-scope .scope-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#summary-scope::after { content: '\00D7'; flex: none; margin-left: 4px; }
+#attention-toggle.idle { visibility: hidden; }
 #status-pipeline.hidden, #supplier-view.hidden, #chart-view.hidden { display: none; }
 
-/* by supplier: one row per supplier, stacked bar per status, comparable lengths */
-#supplier-view { flex: 1 1 auto; max-height: 232px; min-width: 0; overflow: auto; padding: 10px 20px; }
-.supplier-row { align-items: center; display: grid; gap: 12px; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr) 40px 36px; padding: 3px 0; }
-.supplier-row.selected .supplier-name { color: var(--spc-accent); font-weight: 600; }
-.supplier-row.blank .supplier-name { color: var(--spc-faint); }
-.supplier-name { background: none; border: 0; color: var(--spc-ink); cursor: pointer; font: inherit; font-size: 13px; overflow: hidden; padding: 0; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
-.supplier-track { min-width: 0; }
-.supplier-bar { display: flex; gap: 1px; height: 14px; min-width: 6px; }
-.supplier-seg { border: 0; cursor: pointer; min-width: 3px; padding: 0; }
+/* by supplier: one column per supplier on one baseline, stacked by status; fits the fixed overview height, never scrolls */
+#supplier-view { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; overflow: hidden; padding: 8px 20px 6px; }
+.supplier-columns { align-items: stretch; display: flex; flex: 1 1 auto; gap: 6px; min-height: 0; }
+.supplier-col { align-items: center; border-radius: 4px; display: flex; flex: 1 1 0; flex-direction: column; max-width: 104px; min-width: 0; padding: 0 2px; }
+.supplier-col-top { align-items: center; display: flex; gap: 4px; height: 20px; }
+.supplier-wait { color: var(--spc-signal); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.supplier-plot { align-items: center; border-bottom: 1px solid var(--spc-line); display: flex; flex-direction: column; height: 82px; justify-content: flex-end; width: 100%; }
+.supplier-count { color: var(--spc-slate); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 16px; }
+/* column-reverse: the first status (Definition) sits on the baseline, later ones stack upwards */
+.supplier-bar { border-radius: 3px 3px 0 0; display: flex; flex-direction: column-reverse; gap: 1px; overflow: hidden; width: min(28px, 70%); }
+.supplier-seg { border: 0; cursor: pointer; display: block; min-height: 2px; padding: 0; width: 100%; }
 .supplier-seg:hover { filter: brightness(0.9); }
-.supplier-seg.selected { outline: 2px solid var(--spc-ink); outline-offset: 1px; }
-.supplier-count { color: var(--spc-slate); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+.supplier-seg.selected { outline: 2px solid var(--spc-ink); outline-offset: -2px; }
+.supplier-col.other .supplier-seg { cursor: default; }
+.supplier-name { background: none; border: 0; color: var(--spc-ink); cursor: pointer; font: inherit; font-size: 12px; line-height: 18px; margin-top: 3px; max-width: 100%; overflow: hidden; padding: 0; text-overflow: ellipsis; white-space: nowrap; }
+.supplier-col.other .supplier-name { color: var(--spc-faint); }
+
+/* "No supplier": a number, not a column */
+.supplier-none { align-items: center; background: none; border: 0; border-left: 1px solid var(--spc-line); border-radius: 0; color: var(--spc-faint); cursor: pointer; display: flex; flex: none; flex-direction: column; font: inherit; justify-content: flex-end; margin-left: 10px; padding: 0 0 0 16px; }
+.supplier-none-count { color: var(--spc-slate); font-size: 22px; font-variant-numeric: tabular-nums; font-weight: 300; line-height: 28px; }
+.supplier-none-name { font-size: 12px; line-height: 18px; margin-top: 3px; white-space: nowrap; }
+
+/* selection: the chosen supplier tinted, the others recede */
+.supplier-col.selected, .supplier-none.selected { background: var(--spc-accent-bg); box-shadow: inset 0 0 0 1px var(--spc-accent); }
+.supplier-col.selected .supplier-name, .supplier-none.selected .supplier-none-name { color: var(--spc-accent); font-weight: 600; }
+.has-selection .supplier-col:not(.selected), .has-selection .supplier-none:not(.selected) { opacity: 0.4; }
+.has-selection .supplier-col:not(.selected):hover, .has-selection .supplier-none:not(.selected):hover { opacity: 1; }
+.supplier-col:hover:not(.selected) { background: var(--spc-canvas); }
 .status-legend { color: var(--spc-slate); display: flex; flex-wrap: wrap; font-size: 12px; gap: 4px 16px; padding: 8px 0 2px; }
 .legend-swatch { display: inline-block; height: 10px; margin-right: 6px; vertical-align: -1px; width: 10px; }
 
