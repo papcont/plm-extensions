@@ -371,14 +371,14 @@ function getDueBucket(pkg) {
     return 'later';
 }
 
-// Status colours: one ramp of Contelos blue in workflow order (light = early, dark = late), grey for closed.
-// Red stays reserved for "act now", so it never appears in these charts.
+// Status colours: one distinct hue per open status in workflow order (neighbours stay apart for colour blindness),
+// grey for closed. Red stays reserved for "act now", so it never appears in these charts.
+// ponytail: 7 hues; an 8th open status and later reuse the last one, add a hue or fold if a workflow gets that long
 function getStatusColor(status, ordered) {
     if(((config.attention || {}).closedStatuses || []).includes(status)) return 'var(--spc-closed)';
     const open = ordered.filter(function(g) { return !((config.attention || {}).closedStatuses || []).includes(g.status); });
     const index = open.findIndex(function(g) { return g.status === status; });
-    const step  = open.length > 1 ? Math.round(index * 6 / (open.length - 1)) : 3;
-    return 'var(--spc-ramp-' + Math.max(0, Math.min(6, step)) + ')';
+    return 'var(--spc-status-' + Math.max(0, Math.min(6, index)) + ')';
 }
 
 function applyFilters() { renderSummary(); renderPackageTable(); }

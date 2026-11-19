@@ -15,10 +15,11 @@
     --spc-accent-bg : #EBF1F8;
     --spc-signal    : #D00000;   /* Contelos red, 5.7:1 on paper */
     --spc-signal-bg : #FBEAEA;
-    /* status ramp of Contelos blue (early -> late), grey for closed; red is never a status colour */
-    /* every step >= 3.8:1 against white (WCAG 1.4.11 for chart segments) */
-    --spc-ramp-0 : #4083D6; --spc-ramp-1 : #3474C4; --spc-ramp-2 : #2C6CBA; --spc-ramp-3 : #1F5DAA;
-    --spc-ramp-4 : #114683; --spc-ramp-5 : #08386D; --spc-ramp-6 : #001E42; --spc-closed : #7D828A;
+    /* status colours in workflow order (dataviz reference palette without its red, validated for colour blindness
+       on adjacent pairs), grey for closed; red is never a status colour. Aqua, yellow and magenta sit below 3:1 on
+       white, so every chart carries a legend and tooltips */
+    --spc-status-0 : #2A78D6; --spc-status-1 : #EB6834; --spc-status-2 : #1BAF7A; --spc-status-3 : #EDA100;
+    --spc-status-4 : #E87BA4; --spc-status-5 : #008300; --spc-status-6 : #6250D6; --spc-closed : #7D828A;
 
     background: var(--spc-canvas);
     box-sizing: border-box;
@@ -43,9 +44,9 @@
     --spc-accent-bg : rgba(97, 162, 244, 0.14);
     --spc-signal    : #FF6B6B;
     --spc-signal-bg : rgba(255, 107, 107, 0.14);
-    /* on night blue the ramp runs from mid blue to near white, every step >= 3:1 against the paper */
-    --spc-ramp-0 : #2C6CBA; --spc-ramp-1 : #4083D6; --spc-ramp-2 : #61A2F4; --spc-ramp-3 : #89C3FF;
-    --spc-ramp-4 : #A9DDFF; --spc-ramp-5 : #BFEDFF; --spc-ramp-6 : #E0F6FF; --spc-closed : #686C73;
+    /* the same hues stepped for the dark paper, every one >= 3:1 against it */
+    --spc-status-0 : #3987E5; --spc-status-1 : #D95926; --spc-status-2 : #199E70; --spc-status-3 : #C98500;
+    --spc-status-4 : #D55181; --spc-status-5 : #0CA30C; --spc-status-6 : #9085E9; --spc-closed : #686C73;
 }
 
 #package-center-studio .button { border-radius: 2px; }
