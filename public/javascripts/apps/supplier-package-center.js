@@ -1378,11 +1378,26 @@ function getBulkSelectedView() {
 }
 
 function getBulkExportSheets() {
-    const view = getBulkSelectedView();
+    const view  = getBulkSelectedView();
+    const items = getExportItems();
+    const overview = 'Package ' + getExportBaseName();
     const usedNames = {};
+    usedNames[overview] = true;
+
+    // first sheet: the package's item list as shown here, so the supplier sees at a glance what the workbook holds
+    const sheets = [{
+        type        : 'list',
+        name        : overview.substring(0, 31),
+        listColumns : [{ header : 'Pos', key : 'pos', width : 6 }, { header : 'Number', key : 'number', width : 18 }, { header : 'Title', key : 'title', width : 48 },
+                       { header : 'Flag', key : 'flag', width : 12 }, { header : 'File', key : 'file', width : 36 }, { header : 'Version', key : 'version', width : 10 }],
+        listRows    : items.map(function(item, index) {
+            return { pos : index + 1, number : getItemNumber(item), title : String(item.title).split(' - ').slice(1).join(' - ') || item.title,
+                     flag : item.flag || '', file : item.file || '', version : item.version || '' };
+        })
+    }];
 
     // hideRoot is left out: the form encoding turns false into the string "false", which hid the item itself
-    return getExportItems().map(function(entry) {
+    return sheets.concat(items.map(function(entry) {
         let name = entry.title.replace(/[\\\/\?\*\[\]:]/g, ' ').substring(0, 31);
         while(usedNames[name]) name = (name + '_').substring(0, 31);
         usedNames[name] = true;
@@ -1397,8 +1412,11 @@ function getBulkExportSheets() {
             fieldsIn     : config.exportFieldsIn || [],
             fieldsEx     : config.exportFieldsEx || []
         };
-    });
+    }));
 }
+
+// "00000348 - Ankerschiene" -> "00000348"
+function getItemNumber(item) { return String(item.title).split(' - ')[0]; }
 
 // a link click instead of window.open: the file arrives seconds after the click, when a new window would be blocked
 function downloadFile(fileUrl) {
@@ -1546,6 +1564,15 @@ function exportAllZip() {
         formData.append('links', JSON.stringify(getExportItems().map(function(entry) { return entry.link; })));
         formData.append('fileName', getExportBaseName() + '.zip');
         formData.append('includeAttachments', true);
+        // one folder per item, named by its part number instead of the internal id
+        // (two revisions of one part get "number (2)", so their files do not mix)
+        const used = {};
+        formData.append('folders', JSON.stringify(getExportItems().reduce(function(folders, entry) {
+            const number = getItemNumber(entry);
+            used[number] = (used[number] || 0) + 1;
+            folders[entry.link] = used[number] > 1 ? number + ' (' + used[number] + ')' : number;
+            return folders;
+        }, {})));
         if(excelPath) formData.append('excelPath', excelPath);
 
         fetch('/plm/zip-export', { method : 'POST', body : formData })
