@@ -1,10 +1,14 @@
 let allPackages = [];
 let selectedPackageLink = null;
-let currentSharedItems = [];
+let currentItems = [];
 let bulkExportViews = [];
 let sourcingItems = null;   // /sourcing/items, loaded once; [] when Intelligent Sourcing is unavailable
 let attentionOnly = false;  // list shows only flagged packages
 let firstStep     = null;   // { step, status } of the earliest workflow step, set after loading
+let dueFilter     = '';     // due-date bucket chosen in the "Due date" overview ('' = all)
+let summaryView   = 'status';
+try { summaryView = localStorage.getItem('spc-summary-view') || 'status'; } catch(e) {}   // per-viewer convenience only
+const NO_SUPPLIER = '__none__';   // filter value for packages without company and contact person
 
 $(document).ready(function() {
     appendOverlay();
@@ -21,9 +25,13 @@ function setUIEvents() {
     $('#refresh').click(loadPackages);
     $('#package-search').on('input', debounce(renderPackageTable, 200));
     bindItemPicker('#item-query', '#item-pick', function(match, label, count) { showItemSourcing(match, label, count); });
-    bindItemPicker('#pkg-item-query', '#pkg-item-pick', function(match, label, count) { renderSourcing(match, label, count); });
     $('#filter-type, #filter-supplier, #filter-has-items').change(function() { renderSummary(); renderPackageTable(); });
     $('#clear-filters').click(clearFilters);
+    $('#summary-switch').on('click', '.view-tab', function() {
+        summaryView = $(this).attr('data-view');
+        try { localStorage.setItem('spc-summary-view', summaryView); } catch(e) {}
+        renderSummary();
+    });
     $('#attention-toggle').on('click keydown', function(e) {
         if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
@@ -36,7 +44,7 @@ function setUIEvents() {
         $('body').removeClass('with-package-detail');
         $('.package-row').removeClass('selected');
         selectedPackageLink = null;
-        currentSharedItems = [];
+        currentItems = [];
         $('#bulk-export-panel').addClass('hidden');
         $('#item-viewer-panel').addClass('hidden');
         $('#transition-confirm').addClass('hidden').html('');
@@ -94,12 +102,17 @@ function loadPackages() {
 
     $('#overlay').show();
 
+    const loadFailed = function() {
+        reportFailure($('#package-list').html('<li class="empty-note"></li>').find('li'), 'Packages could not be loaded from Fusion Manage.', loadPackages);
+    };
+
     $.post('/plm/search', {
         wsId     : wsId,
         filter   : [],
         fields   : config.listFields || ['NUMBER', 'TYPE', 'WORKFLOW_STATUS', 'SUPPLIER'],
         pageSize : 500
     }, function(response) {
+        if(requestFailed(response)) return loadFailed();
         $('#overlay').hide();
 
         const rows = (response.data && Array.isArray(response.data.row)) ? response.data.row : [];
@@ -115,6 +128,7 @@ function loadPackages() {
                 status     : getFieldText(row, 'WORKFLOW_STATUS'),
                 step       : toNumber(getFieldText(row, 'STEP')),
                 supplier   : getFieldText(row, 'SUPPLIER'),
+                contact    : getFieldText(row, 'SUPPLIER_CONTACT_PERSON'),
                 submitted  : toDate(row.data && row.data.SUBMITTAL_DATE && row.data.SUBMITTAL_DATE.value),
                 daysToTarget : toNumber(getFieldText(row, 'DAYS_TO_NEXT_TARGET_DATE')),
                 lineItems  : toNumber(getFieldText(row, 'TOTAL_ITEMS_COUNTER')),   // grid line items, separate from the Shared Items field
@@ -130,7 +144,17 @@ function loadPackages() {
         renderPackageTable();
         loadItemCounts();
         openPackageFromUrl();
-    });
+    }).fail(loadFailed);
+}
+
+// The server answers failed PLM calls with { error : true } (HTTP 200), so .fail alone does not catch them.
+function requestFailed(response) { return !response || response.error === true || !response.data; }
+
+// A failed request hides the overlay and says what failed where the action was, with a retry where it is safe.
+function reportFailure(elem, text, retry) {
+    $('#overlay').hide();
+    elem.removeClass('hidden').addClass('failed').text(text + ' ');
+    if(retry) $('<button type="button" class="link-button"></button>').appendTo(elem).text('Try again').click(retry);
 }
 
 let packageFromUrlOpened = false;
@@ -189,7 +213,6 @@ function loadItemCounts() {
 
 function updateItemCountCell(pkg) {
     setItemCountCell($('.package-row[data-link="' + pkg.link + '"] .items-count'), pkg);
-    if(pkg.link === selectedPackageLink && !$('#package-detail-panel').hasClass('item-mode')) renderPackageHero(pkg);
 }
 
 // One number per package: grid line items when there are any (most tenants keep their items there),
@@ -202,11 +225,14 @@ function getItemTotal(pkg) {
 
 function plural(count, word) { return count + ' ' + word + (count === 1 ? '' : 's'); }
 
+// The supplier company (SUPPLIER) is rarely set; most packages name the supplier as contact person.
+function supplierOf(pkg) { return pkg.supplier || pkg.contact || ''; }
+
 function hasItems(pkg) { return pkg.lineItems > 0 || pkg.itemCount > 0; }
 
 function setItemCountCell(elemCell, pkg) {
     const total = getItemTotal(pkg);
-    elemCell.text(total.count === null ? '…' : total.count)
+    elemCell.text(total.count === null ? '… items' : plural(total.count, 'item'))
         .toggleClass('has-items', total.count > 0)
         .attr('title', total.title)
         .attr('aria-label', total.count === null ? 'Counting items' : null);
@@ -219,7 +245,8 @@ function getFieldText(row, fieldId) {
 
 function populateFilterOptions() {
     fillSelect('#filter-type', uniqueSorted(allPackages.map(function(p) { return p.type; })));
-    fillSelect('#filter-supplier', uniqueSorted(allPackages.map(function(p) { return p.supplier; })));
+    fillSelect('#filter-supplier', uniqueSorted(allPackages.map(supplierOf)));
+    if(allPackages.some(function(p) { return !supplierOf(p); })) $('<option></option>').appendTo('#filter-supplier').attr('value', NO_SUPPLIER).text('No supplier');
 }
 
 function uniqueSorted(values) {
@@ -231,7 +258,7 @@ function fillSelect(selector, values) {
     const current = elem.val();
     elem.find('option:not(:first)').remove();
     for(const value of values) {
-        $('<option></option>').appendTo(elem).attr('value', value).html(value);
+        $('<option></option>').appendTo(elem).attr('value', value).text(value);   // PLM data: never as HTML
     }
     if(values.includes(current)) elem.val(current);
 }
@@ -265,11 +292,11 @@ function getAttention(pkg) {
     if(pkg.submitted && (rules.waitingStatuses || []).includes(pkg.status)) {
         const days  = Math.floor((Date.now() - pkg.submitted.getTime()) / 86400000);
         const since = pkg.status + ' since ' + pkg.submitted.toLocaleDateString() + ' (' + days + ' days)';
-        if(isBlank(pkg.supplier) && days > 0) {
+        if(isBlank(supplierOf(pkg)) && days > 0) {
             return { kind : 'no-supplier', severity : 2e6 + days, label : 'no supplier', title : since + ', but no supplier is assigned to react' };
         }
         if(days > (rules.waitingDays || 14)) {
-            return { kind : 'waiting', severity : 1e6 + days, label : 'waiting ' + formatDays(days), title : since + ', no reaction from ' + pkg.supplier };
+            return { kind : 'waiting', severity : 1e6 + days, label : 'waiting ' + formatDays(days), title : since + ', no reaction from ' + supplierOf(pkg) };
         }
     }
     // needs both counts: many packages carry their items only as grid lines (TOTAL_ITEMS_COUNTER), not as Shared Items
@@ -295,49 +322,239 @@ function getStatusGroups() {
     });
 }
 
+function matchesSupplier(pkg, supplier) {
+    return supplier === NO_SUPPLIER ? !supplierOf(pkg) : supplierOf(pkg) === supplier;
+}
+
+function isClosed(pkg) { return ((config.attention || {}).closedStatuses || []).includes(pkg.status); }
+
+// Due date bucket of an open package from DAYS_TO_NEXT_TARGET_DATE; closed packages have no bucket
+const DUE_BUCKETS = [
+    ['overdue', 'Overdue'], ['week', 'This week'], ['month', 'Next 30 days'], ['later', 'Later'], ['none', 'No target date']
+];
+function getDueBucket(pkg) {
+    if(isClosed(pkg)) return 'closed';
+    const d = pkg.daysToTarget;
+    if(d === null) return 'none';
+    if(d < 0) return 'overdue';
+    if(d <= 7) return 'week';
+    if(d <= 30) return 'month';
+    return 'later';
+}
+
+// Status colours: one ramp of Contelos blue in workflow order (light = early, dark = late), grey for closed.
+// Red stays reserved for "act now", so it never appears in these charts.
+function getStatusColor(status, ordered) {
+    if(((config.attention || {}).closedStatuses || []).includes(status)) return 'var(--spc-closed)';
+    const open = ordered.filter(function(g) { return !((config.attention || {}).closedStatuses || []).includes(g.status); });
+    const index = open.findIndex(function(g) { return g.status === status; });
+    const step  = open.length > 1 ? Math.round(index * 6 / (open.length - 1)) : 3;
+    return 'var(--spc-ramp-' + Math.max(0, Math.min(6, step)) + ')';
+}
+
+function applyFilters() { renderSummary(); renderPackageTable(); }
+
+// Overview on top, switchable: by status, by supplier, as chart, by due date. Every view filters the list.
 function renderSummary() {
-    const ordered = getStatusGroups();
+    $('#summary-switch .view-tab').each(function() {
+        const on = $(this).attr('data-view') === summaryView;
+        $(this).toggleClass('selected', on).attr('aria-selected', on);
+    });
+    $('#status-pipeline').toggleClass('hidden', summaryView !== 'status' && summaryView !== 'due');
+    $('#supplier-view').toggleClass('hidden', summaryView !== 'supplier');
+    $('#chart-view').toggleClass('hidden', summaryView !== 'chart');
 
-    const selected = $('#filter-status').val();
-    const elemPipeline = $('#status-pipeline').html('');
-
-    for(const group of ordered) {
-        // The whole segment is a mouse target; keyboard and screen readers get two sibling buttons:
-        // the status name (filter by status) and the amber count (this status, flagged packages only).
-        const elemStep = $('<div></div>').appendTo(elemPipeline).addClass('pipeline-step')
-            .css('flex-grow', Math.max(group.count, allPackages.length / 40))   // tiny statuses stay clickable
-            .toggleClass('selected', group.status === selected)
-            .toggleClass('closed', ((config.attention || {}).closedStatuses || []).includes(group.status))
-            .click(function() {
-                $('#filter-status').val(group.status === $('#filter-status').val() ? '' : group.status);
-                renderSummary();
-                renderPackageTable();
-            });
-
-        const elemHead = $('<div></div>').appendTo(elemStep).addClass('pipeline-head');
-        $('<span></span>').appendTo(elemHead).addClass('pipeline-count').text(group.count).attr('aria-hidden', 'true');
-        if(group.attention) {
-            const label = 'Show the ' + group.attention + ' ' + group.status + ' packages that need attention';
-            $('<button type="button"></button>').appendTo(elemHead).addClass('pipeline-attention').text(group.attention)
-                .attr({ 'aria-label' : label, title : label })
-                .click(function(e) {
-                    e.stopPropagation();
-                    $('#filter-status').val(group.status);
-                    attentionOnly = true;
-                    renderSummary();
-                    renderPackageTable();
-                });
-        }
-        $('<div></div>').appendTo(elemStep).addClass('pipeline-bar');
-        $('<button type="button"></button>').appendTo(elemStep).addClass('pipeline-name').text(group.status)
-            .attr({ 'aria-pressed' : group.status === selected, 'aria-label' : group.status + ', ' + group.count + ' packages' })
-            .attr('title', group.count + ' packages in ' + group.status + (group.attention ? ', ' + group.attention + ' need attention' : ''));
-    }
+    if(summaryView === 'supplier') renderSupplierView();
+    else if(summaryView === 'chart') renderChartView();
+    else if(summaryView === 'due') renderDueView();
+    else renderStatusView();
 
     const flagged = allPackages.filter(getAttention).length;
     if(flagged === 0) attentionOnly = false;
     $('#attention-toggle').toggleClass('hidden', flagged === 0).toggleClass('selected', attentionOnly).attr('aria-pressed', attentionOnly)
         .html('Needs attention <span class="attention-count"></span>').find('.attention-count').text(flagged);
+}
+
+// Large counts in columns (status and due date views). The whole column is a mouse target; keyboard and screen readers
+// get two sibling buttons: the name (filter) and the red count (flagged packages only).
+function renderCountColumns(entries, onSelect, onAttention) {
+    const elemPipeline = $('#status-pipeline').html('');
+    for(const entry of entries) {
+        const elemStep = $('<div></div>').appendTo(elemPipeline).addClass('pipeline-step')
+            .toggleClass('selected', entry.selected).toggleClass('closed', !!entry.closed)
+            .click(function() { onSelect(entry); });
+
+        const elemHead = $('<div></div>').appendTo(elemStep).addClass('pipeline-head');
+        $('<span></span>').appendTo(elemHead).addClass('pipeline-count').text(entry.count).attr('aria-hidden', 'true');
+        if(entry.attention) {
+            const label = 'Show the ' + entry.attention + ' ' + entry.label + ' packages that need attention';
+            $('<button type="button"></button>').appendTo(elemHead).addClass('pipeline-attention').text(entry.attention)
+                .attr({ 'aria-label' : label, title : label })
+                .click(function(e) { e.stopPropagation(); onAttention(entry); });
+        }
+        $('<div></div>').appendTo(elemStep).addClass('pipeline-bar');
+        $('<button type="button"></button>').appendTo(elemStep).addClass('pipeline-name').text(entry.label)
+            .attr({ 'aria-pressed' : !!entry.selected, 'aria-label' : entry.label + ', ' + entry.count + ' packages' })
+            .attr('title', entry.count + ' packages: ' + entry.label + (entry.attention ? ', ' + entry.attention + ' need attention' : ''));
+    }
+}
+
+function renderStatusView() {
+    const selected = $('#filter-status').val();
+    renderCountColumns(getStatusGroups().map(function(g) {
+        return { key : g.status, label : g.status, count : g.count, attention : g.attention, selected : g.status === selected,
+                 closed : ((config.attention || {}).closedStatuses || []).includes(g.status) };
+    }), function(entry) {
+        $('#filter-status').val(entry.key === $('#filter-status').val() ? '' : entry.key);
+        applyFilters();
+    }, function(entry) {
+        $('#filter-status').val(entry.key);
+        attentionOnly = true;
+        applyFilters();
+    });
+}
+
+function renderDueView() {
+    const open = allPackages.filter(function(p) { return !isClosed(p); });
+    renderCountColumns(DUE_BUCKETS.map(function(bucket) {
+        const ps = open.filter(function(p) { return getDueBucket(p) === bucket[0]; });
+        return { key : bucket[0], label : bucket[1], count : ps.length, attention : ps.filter(getAttention).length, selected : dueFilter === bucket[0], closed : bucket[0] === 'none' };
+    }), function(entry) {
+        dueFilter = (dueFilter === entry.key) ? '' : entry.key;
+        applyFilters();
+    }, function(entry) {
+        dueFilter = entry.key;
+        attentionOnly = true;
+        applyFilters();
+    });
+}
+
+// One row per supplier: a stacked bar with one segment per status (length = number of packages, so suppliers compare),
+// the total, and the red count. Name filters by supplier, a segment by supplier and status.
+function renderSupplierView() {
+    const elemView = $('#supplier-view').html('');
+    const ordered  = getStatusGroups();
+    const selected = $('#filter-supplier').val();
+    const status   = $('#filter-status').val();
+
+    const groups = {};
+    for(const pkg of allPackages) {
+        const key = supplierOf(pkg) || NO_SUPPLIER;
+        (groups[key] = groups[key] || []).push(pkg);
+    }
+    const rows = Object.keys(groups).map(function(key) {
+        const ps = groups[key];
+        return { key : key, name : key === NO_SUPPLIER ? 'No supplier' : key, ps : ps,
+                 open : ps.filter(function(p) { return !isClosed(p); }).length, flagged : ps.filter(getAttention).length };
+    }).sort(function(a, b) {
+        return (a.key === NO_SUPPLIER) - (b.key === NO_SUPPLIER) || b.flagged - a.flagged || b.open - a.open || a.name.localeCompare(b.name);
+    });
+    const max = Math.max.apply(null, rows.map(function(r) { return r.ps.length; }).concat([1]));
+
+    const elemRows = $('<div class="supplier-rows"></div>').appendTo(elemView);
+    for(const row of rows) {
+        const elemRow = $('<div class="supplier-row"></div>').appendTo(elemRows).toggleClass('selected', selected === row.key)
+            .toggleClass('blank', row.key === NO_SUPPLIER);
+        $('<button type="button" class="supplier-name"></button>').appendTo(elemRow).text(row.name)
+            .attr({ 'aria-pressed' : selected === row.key, title : row.ps.length + ' packages, ' + row.open + ' open' })
+            .click(function() {
+                // a name means "all packages of this supplier"; only a segment narrows to one status
+                $('#filter-supplier').val(selected === row.key && !status ? '' : row.key);
+                $('#filter-status').val('');
+                applyFilters();
+            });
+        const elemTrack = $('<div class="supplier-track"></div>').appendTo(elemRow);
+        const elemBar   = $('<div class="supplier-bar"></div>').appendTo(elemTrack).css('width', (row.ps.length / max * 100) + '%');
+        for(const group of ordered) {
+            const count = row.ps.filter(function(p) { return p.status === group.status; }).length;
+            if(!count) continue;
+            const label = row.name + ': ' + count + ' ' + group.status;
+            $('<button type="button" class="supplier-seg"></button>').appendTo(elemBar)
+                .css({ 'flex-grow' : count, background : getStatusColor(group.status, ordered) })
+                .toggleClass('selected', selected === row.key && status === group.status)
+                .attr({ title : label, 'aria-label' : label })
+                .click(function() {
+                    $('#filter-supplier').val(row.key);
+                    $('#filter-status').val(group.status);
+                    applyFilters();
+                });
+        }
+        $('<span class="supplier-count"></span>').appendTo(elemRow).text(row.ps.length);
+        const elemFlag = $('<span class="supplier-flag"></span>').appendTo(elemRow);
+        if(row.flagged) {
+            const label = 'Show the ' + row.flagged + ' packages of ' + row.name + ' that need attention';
+            $('<button type="button" class="pipeline-attention"></button>').appendTo(elemFlag).text(row.flagged)
+                .attr({ title : label, 'aria-label' : label })
+                .click(function() { $('#filter-supplier').val(row.key); attentionOnly = true; applyFilters(); });
+        }
+    }
+    renderStatusLegend(elemView, ordered);
+}
+
+// Donut of the statuses for all packages, or for the chosen supplier. A segment or legend entry filters by status.
+function renderChartView() {
+    const elemView = $('#chart-view').html('');
+    const ordered  = getStatusGroups();
+    const supplier = $('#filter-supplier').val();
+    const status   = $('#filter-status').val();
+    const base     = allPackages.filter(function(p) { return !supplier || matchesSupplier(p, supplier); });
+    const slices   = ordered.map(function(g) {
+        return { status : g.status, count : base.filter(function(p) { return p.status === g.status; }).length, color : getStatusColor(g.status, ordered) };
+    }).filter(function(slice) { return slice.count > 0; });
+
+    const NS = 'http://www.w3.org/2000/svg', radius = 54, circumference = 2 * Math.PI * radius;
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 140 140');
+    svg.setAttribute('class', 'chart-donut');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Packages by status' + (supplier ? ' for ' + (supplier === NO_SUPPLIER ? 'no supplier' : supplier) : ''));
+    let offset = 0;
+    for(const slice of slices) {
+        const length = slice.count / base.length * circumference;
+        const circle = document.createElementNS(NS, 'circle');
+        circle.setAttribute('cx', 70); circle.setAttribute('cy', 70); circle.setAttribute('r', radius);
+        circle.setAttribute('class', 'chart-slice' + (status === slice.status ? ' selected' : ''));
+        circle.setAttribute('stroke', slice.color);
+        circle.setAttribute('stroke-dasharray', Math.max(length - 1.5, 0.5) + ' ' + circumference);   // 1.5px gap between slices
+        circle.setAttribute('stroke-dashoffset', -offset);
+        circle.setAttribute('transform', 'rotate(-90 70 70)');
+        const title = document.createElementNS(NS, 'title');
+        title.textContent = slice.count + ' ' + slice.status;
+        circle.appendChild(title);
+        circle.addEventListener('click', function() { $('#filter-status').val(status === slice.status ? '' : slice.status); applyFilters(); });
+        svg.appendChild(circle);
+        offset += length;
+    }
+    const total = document.createElementNS(NS, 'text');
+    total.setAttribute('x', 70); total.setAttribute('y', 72); total.setAttribute('class', 'chart-total');
+    total.textContent = base.length;
+    svg.appendChild(total);
+    const caption = document.createElementNS(NS, 'text');
+    caption.setAttribute('x', 70); caption.setAttribute('y', 90); caption.setAttribute('class', 'chart-caption');
+    caption.textContent = supplier ? (supplier === NO_SUPPLIER ? 'no supplier' : supplier).slice(0, 18) : 'packages';
+    svg.appendChild(caption);
+    $('<div class="chart-figure"></div>').appendTo(elemView).append(svg);
+
+    const elemLegend = $('<ol class="chart-legend"></ol>').appendTo(elemView);
+    for(const slice of slices) {
+        const share = Math.round(slice.count / base.length * 100);
+        $('<li></li>').appendTo(elemLegend).append(
+            $('<button type="button"></button>').toggleClass('selected', status === slice.status)
+                .append($('<span class="legend-swatch"></span>').css('background', slice.color))
+                .append($('<span class="legend-name"></span>').text(slice.status))
+                .append($('<span class="legend-count"></span>').text(slice.count))
+                .append($('<span class="legend-share"></span>').text((share < 1 ? '<1' : share) + ' %'))
+                .click(function() { $('#filter-status').val(status === slice.status ? '' : slice.status); applyFilters(); }));
+    }
+}
+
+function renderStatusLegend(elemView, ordered) {
+    const elemLegend = $('<div class="status-legend"></div>').appendTo(elemView);
+    for(const group of ordered) {
+        $('<span></span>').appendTo(elemLegend)
+            .append($('<span class="legend-swatch"></span>').css('background', getStatusColor(group.status, ordered)))
+            .append(document.createTextNode(group.status));
+    }
 }
 
 function renderPackageTable() {
@@ -350,11 +567,12 @@ function renderPackageTable() {
     const filtered = allPackages.filter(function(pkg) {
         if(type && pkg.type !== type) return false;
         if(status && pkg.status !== status) return false;
-        if(supplier && pkg.supplier !== supplier) return false;
+        if(supplier && !matchesSupplier(pkg, supplier)) return false;
+        if(dueFilter && getDueBucket(pkg) !== dueFilter) return false;
         if(hasItemsOnly && !hasItems(pkg)) return false;
         if(attentionOnly && !getAttention(pkg)) return false;
         if(query) {
-            const haystack = (pkg.number + ' ' + pkg.title + ' ' + pkg.descriptor + ' ' + pkg.type + ' ' + pkg.supplier).toLowerCase();
+            const haystack = (pkg.number + ' ' + pkg.title + ' ' + pkg.descriptor + ' ' + pkg.type + ' ' + supplierOf(pkg)).toLowerCase();
             if(haystack.indexOf(query) === -1) return false;
         }
         return true;
@@ -364,37 +582,69 @@ function renderPackageTable() {
     const attention = new Map(filtered.map(function(pkg) { return [pkg, getAttention(pkg)]; }));
     filtered.sort(function(a, b) { return ((attention.get(b) || {}).severity || 0) - ((attention.get(a) || {}).severity || 0); });
 
-    const filtering = !!(query || type || status || supplier || hasItemsOnly || attentionOnly);
+    const filtering = !!(query || type || status || supplier || hasItemsOnly || attentionOnly || dueFilter);
     $('#clear-filters').toggleClass('hidden', !filtering);
+    renderActiveFilters(status);
 
     $('#shown-count').text(filtered.length === allPackages.length ? allPackages.length : filtered.length + ' of ' + allPackages.length);
 
     const focusedLink = $(document.activeElement).closest('.package-row').attr('data-link');   // survives the re-render below
-    const body = $('#package-table-body').html('');
+    // with one status chosen, the chip above already names it: no need to repeat it in every row
+    const body = $('#package-list').html('').toggleClass('one-status', !!status);
 
     if(filtered.length === 0) {
-        const elemCell = $('<tr><td></td></tr>').appendTo(body).find('td').attr('colspan', 6).addClass('empty-note').text('No packages match these filters. ');
-        $('<button type="button" class="link-button"></button>').appendTo(elemCell).text('Clear filters').click(clearFilters);
+        const elemEmpty = $('<li class="empty-note"></li>').appendTo(body).text('No packages match these filters. ');
+        $('<button type="button" class="link-button"></button>').appendTo(elemEmpty).text('Clear filters').click(clearFilters);
         return;
     }
 
+    // two lines per package instead of a grid of cells: number, title and status; then what tells packages apart
+    const ordered = getStatusGroups();
     for(const pkg of filtered) {
         const flag = attention.get(pkg);
-        const row = $('<tr></tr>').appendTo(body).addClass('package-row').attr('data-link', pkg.link).toggleClass('flagged', !!flag);
+        const row = $('<li></li>').appendTo(body).addClass('package-row').attr('data-link', pkg.link).toggleClass('flagged', !!flag);
         if(pkg.link === selectedPackageLink) row.addClass('selected');
-        $('<td></td>').appendTo(row).addClass('number').text(pkg.number);
-        $('<td></td>').appendTo(row).addClass('title').text(pkg.title || pkg.descriptor).attr('title', pkg.descriptor);
-        $('<td></td>').appendTo(row).addClass('col-type').html(pkg.type ? $('<span class="type-badge"></span>').text(pkg.type) : '');
-        const elemStatus = $('<td></td>').appendTo(row).addClass('status').text(pkg.status);
-        if(flag) $('<span class="attention-chip"></span>').appendTo(elemStatus).text(flag.label).attr('title', flag.title);
-        $('<td></td>').appendTo(row).addClass('col-supplier').toggleClass('blank', !pkg.supplier).text(pkg.supplier || '—');
-        setItemCountCell($('<td></td>').appendTo(row).addClass('items-count'), pkg);
+
+        const elemTop = $('<div class="row-top"></div>').appendTo(row);
+        $('<span class="number"></span>').appendTo(elemTop).text(pkg.number);
+        $('<span class="title"></span>').appendTo(elemTop).text(pkg.title || pkg.descriptor).attr('title', pkg.descriptor);
+        // same colour as in the overview, so a status reads the same everywhere
+        $('<span class="row-status"></span>').appendTo(elemTop).text(pkg.status)
+            .prepend($('<span class="legend-swatch"></span>').css('background', getStatusColor(pkg.status, ordered)));
+
+        // titles repeat ("Request for quote") and already carry the type: supplier, items and date tell packages apart.
+        // "waiting 281 d" already says how long ago it was sent, so the send date steps aside for it.
+        const elemMeta = $('<div class="row-meta"></div>').appendTo(row);
+        $('<span></span>').appendTo(elemMeta).toggleClass('blank', !supplierOf(pkg)).text(supplierOf(pkg) || 'No supplier');
+        setItemCountCell($('<span class="items-count"></span>').appendTo(elemMeta), pkg);
+        const when = (pkg.daysToTarget !== null && pkg.daysToTarget >= 0) ? 'due in ' + pkg.daysToTarget + ' d'
+            : (pkg.submitted && !(flag && flag.kind === 'waiting') ? 'sent ' + pkg.submitted.toLocaleDateString(undefined, { day : 'numeric', month : 'numeric', year : '2-digit' }) : '');
+        if(when) $('<span></span>').appendTo(elemMeta).text(when);
+        if(flag) $('<span class="attention-chip"></span>').appendTo(elemMeta).text(flag.label).attr('title', flag.title);
+
         row.attr({ tabindex : 0, 'aria-selected' : pkg.link === selectedPackageLink })
             .click(function() { selectPackage($(this).attr('data-link')); })
             .keydown(onRowKey);
     }
 
     if(focusedLink) body.find('.package-row[data-link="' + focusedLink + '"]').focus();
+}
+
+// Filters set in the overview have no control of their own in the filter panel: show each as a removable chip,
+// so a filter chosen in one view stays visible after switching to another.
+function renderActiveFilters(status) {
+    const elem   = $('#active-filters').html('');
+    const due    = DUE_BUCKETS.find(function(b) { return b[0] === dueFilter; });
+    const chips  = [];
+    if(status)        chips.push(['Status: ' + status, function() { $('#filter-status').val(''); }]);
+    if(due)           chips.push(['Due: ' + due[1], function() { dueFilter = ''; }]);
+    if(attentionOnly) chips.push(['Needs attention', function() { attentionOnly = false; }]);
+    for(const chip of chips) {
+        $('<button type="button" class="filter-chip"></button>').appendTo(elem).text(chip[0])
+            .attr('aria-label', 'Remove filter ' + chip[0])
+            .click(function() { chip[1](); applyFilters(); });
+    }
+    elem.toggleClass('hidden', chips.length === 0);
 }
 
 // rows: Enter/Space opens, arrow keys move between rows, Home/End jump to the first/last row
@@ -414,6 +664,7 @@ function clearFilters() {
     $('#filter-type, #filter-status, #filter-supplier').val('');
     $('#filter-has-items').prop('checked', false);
     attentionOnly = false;
+    dueFilter = '';
     renderSummary();
     renderPackageTable();
 }
@@ -424,20 +675,26 @@ function selectPackage(link) {
     $('.package-row[data-link="' + link + '"]').addClass('selected').attr('aria-selected', true);
 
     const pkg = allPackages.find(function(p) { return p.link === link; });
-    const elemTitle = $('#package-detail-title').text(pkg ? (pkg.title || pkg.descriptor) : 'Package details');
-    if(pkg) $('<span class="detail-number"></span>').prependTo(elemTitle).text(pkg.number);
+    $('#package-number').text(pkg ? pkg.number : '');
+    $('#package-detail-title').text(pkg ? (pkg.title || pkg.descriptor) : 'Package details');
+    $('#package-template, #next-step-text, #package-parties, #package-timeline, #items-count').html('');
+    $('#package-attention').addClass('hidden');
     $('#package-detail-panel').removeClass('hidden').removeClass('item-mode');
     $('body').addClass('with-package-detail');
-    $('#shared-items-list').html('<div class="empty-note">Loading...</div>');
+    $('#items-list').html('<div class="empty-note">Loading items...</div>');
+    $('#attach-confirm').addClass('hidden').html('');
+    setBulkStatus('');
     resetSourcingPanel();
 
-    renderPackageHero(pkg);
-
+    // remaining fields only: everything shown in the sheet above is excluded (config.detailsFieldsEx)
     insertDetails(link, {
-        useCache : true, toggles : true, id : 'package-details', editable : false, openInPLM : true, hideHeaderLabel : true,
+        useCache : true, toggles : true, id : 'package-details', editable : false, openInPLM : true, headerLabel : 'More fields',
         collapseContents : true, expandSections : config.detailsExpanded || []
     }, {});
-    insertAttachments(link, { editable : false, includeRelatedFiles : true, includeVaultFiles : true }, {});
+    // the details panel reads fieldsEx, but its registry does not accept it as a parameter: set it before the data arrives
+    if(settings['package-details']) settings['package-details'].fieldsEx = config.detailsFieldsEx || [];
+    // item files are listed per item, so the package panel shows the package's own files only
+    insertAttachments(link, { editable : false, includeRelatedFiles : false, includeVaultFiles : true, headerLabel : 'Package files' }, {});
     // The framework binds a new change handler on every call and fires the transition on select.
     // Replace it (all stacked copies) with a confirmation step; the framework itself stays untouched.
     const workflowParams = { onComplete : function() { loadPackages(); selectPackage(link); } };
@@ -445,11 +702,11 @@ function selectPackage(link) {
     $('#transition-confirm').addClass('hidden').html('');
     $('#workflow-actions').off('change').on('change', function() { confirmTransition($(this), pkg, workflowParams); });
 
-    insertGrid(link, { id : 'package-grid', headerLabel : 'Line items', editable : false, useCache : true });
-
     $.get('/plm/details', { link : link, useCache : true }, function(response) {
-        renderSharedItems(response.data || {});
-        renderSourcingPanel(response.data || {});
+        const data = response.data || {};
+        renderSheet(pkg, data);
+        loadItems(link, data);
+        renderSourcingPanel(data);
     });
 }
 
@@ -481,102 +738,151 @@ function confirmTransition(elemSelect, pkg, params) {
     elemKeep.focus();
 }
 
-// Head of the detail panel: where the package is on its route, and the four facts a buyer checks first.
-// Everything else stays in the PLM Details panel below.
-function renderPackageHero(pkg) {
-    const elemHero = $('#package-hero').html('');
-    if(!pkg) return;
+// Consignment sheet of the opened package: the next step (INSTRUCTIONS), from -> to, and the schedule.
+// All values come from the package's details, which selectPackage loads once.
+function renderSheet(pkg, data) {
+    if(!pkg || selectedPackageLink !== pkg.link) return;
 
-    const flag = getAttention(pkg);
-    const route = getStatusGroups().filter(function(g) { return g.step !== null; });
+    const value = function(fieldId) { return getDetailsFieldValue(data, fieldId); };
+    // computed fields arrive as escaped HTML ("&lt;div style=…&gt;text"): decode the entities, then drop the tags
+    const plain = function(html) { return $('<div></div>').html($('<textarea></textarea>').html(html).text()).text().trim(); };
+    const date  = function(fieldId) { const d = toDate(value(fieldId)); return d ? d.toLocaleDateString() : ''; };
 
-    const elemRoute = $('<ol></ol>').appendTo(elemHero).addClass('hero-route').attr('aria-label', 'Workflow position');
-    for(const stop of route) {
-        const state = (stop.status === pkg.status) ? 'current' : (pkg.step !== null && stop.step < pkg.step ? 'done' : 'todo');
-        $('<li></li>').appendTo(elemRoute).addClass(state).attr('aria-current', state === 'current' ? 'step' : null)
-            .append($('<span class="hero-stop-bar"></span>'))
-            .append($('<span class="hero-stop-name"></span>').text(stop.status));
+    $('#next-step-text').text(plain(value('INSTRUCTIONS')) || 'No next step is defined for ' + pkg.status + '.');
+    $('#package-template').text(value('TEMPLATE') || pkg.type || '');
+
+    const flag     = getAttention(pkg);
+    const elemFrom = $('#package-parties').html('');
+    const party    = function(label, name, details, signal) {
+        const elemParty = $('<div class="party"></div>').appendTo(elemFrom).toggleClass('signal', !!signal);
+        $('<div class="party-label"></div>').appendTo(elemParty).text(label);
+        $('<div class="party-name"></div>').appendTo(elemParty).toggleClass('blank', !name).text(name || '—');
+        const line = details.filter(function(d) { return !isBlank(d) && String(d).trim(); }).join(' · ');
+        if(line) $('<div class="party-details"></div>').appendTo(elemParty).text(line);
+    };
+    party('From', value('REQUESTOR'), [value('REQUESTOR_MAIL_ADDRESS')]);
+    $('<div class="party-arrow" aria-hidden="true"></div>').appendTo(elemFrom).text('→');
+    party('To', value('SUPPLIER') || value('SUPPLIER_CONTACT_PERSON'), [value('SUPPLIER_MAIL_ADDRESS'), value('SUPPLIER_CITY')], flag && flag.kind === 'no-supplier');
+
+    // schedule: target vs. actual per milestone; a passed target without actual date is marked
+    const today = new Date();
+    const elemTimeline = $('#package-timeline').html('');
+    const stops = [
+        ['Submitted',    '',              'SUBMITTAL_DATE'],
+        ['Confirmation', 'TARGET_DATE_1', 'ACTUAL_DATE_1'],
+        ['Shipment',     'TARGET_DATE_2', 'ACTUAL_DATE_2'],
+        ['Arrival',      'TARGET_DATE_3', 'ACTUAL_DATE_3'],
+        ['Completed',    '',              'COMPLETION_DATE']
+    ];
+    for(const stop of stops) {
+        const actual = date(stop[2]), target = stop[1] ? date(stop[1]) : '';
+        const late   = !actual && stop[1] && toDate(value(stop[1])) && toDate(value(stop[1])) < today;
+        const elemStop = $('<li></li>').appendTo(elemTimeline).toggleClass('done', !!actual).toggleClass('late', !!late);
+        $('<span class="stop-name"></span>').appendTo(elemStop).text(stop[0]);
+        $('<span class="stop-date"></span>').appendTo(elemStop).text(actual || (target ? 'target ' + target : '—'));
     }
 
-    const elemFacts = $('<dl></dl>').appendTo(elemHero).addClass('hero-facts');
-    const addFact = function(label, value, warn, title) {
-        const elemFact = $('<div></div>').appendTo(elemFacts).toggleClass('warn', !!warn).attr('title', title || null);
-        $('<dt></dt>').appendTo(elemFact).text(label);
-        $('<dd></dd>').appendTo(elemFact).toggleClass('blank', isBlank(value)).text(isBlank(value) ? '—' : value);
-    };
-
-    const waited = pkg.submitted ? Math.floor((Date.now() - pkg.submitted.getTime()) / 86400000) : null;
-    const target = (pkg.daysToTarget === null) ? null
-        : (pkg.daysToTarget < 0 ? -pkg.daysToTarget + ' d overdue' : (pkg.daysToTarget === 0 ? 'today' : 'in ' + pkg.daysToTarget + ' d'));
-    const total  = getItemTotal(pkg);
-    const items  = (total.count === null) ? '…'
-        : (pkg.lineItems > 0 ? plural(pkg.lineItems, 'line') + (pkg.itemCount > 0 ? ' + ' + pkg.itemCount + ' shared' : '') : total.count + (total.count > 0 ? ' shared' : ''));
-
-    addFact('Supplier', pkg.supplier, flag && flag.kind === 'no-supplier', flag && flag.kind === 'no-supplier' ? flag.title : null);
-    addFact('Submitted', pkg.submitted ? (waited > 0 ? waited + ' d ago' : 'today') : '',
-        flag && flag.kind === 'waiting', pkg.submitted ? pkg.submitted.toLocaleDateString() + (flag ? ': ' + flag.title : '') : null);
-    addFact('Next target', target, pkg.daysToTarget !== null && pkg.daysToTarget < 0);
-    addFact('Items', items, flag && flag.kind === 'no-items', total.title);
+    $('#package-attention').toggleClass('hidden', !flag).text(flag ? flag.title : '');
 }
 
-function renderSharedItems(data) {
-    const section = (data.sections || []).find(function(s) {
-        return (s.fields || []).some(function(f) { return f.title === 'Shared Items'; });
-    });
-    const field = section ? section.fields.find(function(f) { return f.title === 'Shared Items'; }) : null;
+// Shared Items field of the package (fallback for packages without grid lines, e.g. 000012)
+function getSharedItems(data) {
+    const field   = (data.sections || []).flatMap(function(s) { return s.fields || []; }).find(function(f) { return f.title === 'Shared Items'; });
     const entries = (field && Array.isArray(field.value)) ? field.value : (field && field.value ? [field.value] : []);
+    return entries.filter(function(entry) { return entry && entry.link && entry.title; }).map(function(entry) { return { link : entry.link, title : entry.title }; });
+}
 
-    currentSharedItems = entries.filter(function(entry) { return entry && entry.link && entry.title; });
+// One item list. The grid is the package's item list (in 16 of 17 packages with Shared Items it lists exactly the
+// same parts, 76 packages have grid lines only); Shared Items is used when the grid is empty.
+function loadItems(link, data) {
+    const shared = getSharedItems(data);
+    const pkg    = allPackages.find(function(p) { return p.link === link; });
+    if(pkg && pkg.itemCount !== shared.length) { pkg.itemCount = shared.length; updateItemCountCell(pkg); }
 
-    // opening a package settles its shared items count, even when the background count skipped or has not reached it
-    const pkg = allPackages.find(function(p) { return p.link === selectedPackageLink; });
-    if(pkg && pkg.itemCount !== currentSharedItems.length) { pkg.itemCount = currentSharedItems.length; updateItemCountCell(pkg); }
+    $.get('/plm/grid', { link : link, useCache : true }, function(response) {
+        if(link !== selectedPackageLink) return;
+        const rows = Array.isArray(response.data) ? response.data : [];
+        const cell = function(row, pattern) {
+            const c = (row.rowData || []).find(function(c) { return pattern.test(c.title || ''); });
+            return c ? c.value : null;
+        };
+        let items = rows.map(function(row) {
+            const item = cell(row, /^Item$/);
+            if(!item || !item.link) return null;
+            return { link : item.link, title : item.title, flag : cell(row, /^FLAG LABEL$/i), file : cell(row, /^File Name$/i), version : cell(row, /^File Version$/i) };
+        }).filter(Boolean);
+        if(items.length === 0) items = shared;
+        renderItems(items);
+    }).fail(function() { if(link === selectedPackageLink) renderItems(shared); });
+}
 
-    const elemList = $('#shared-items-list').html('');
+function renderItems(items) {
+    currentItems = items;
+    $('#items-count').text(items.length || '');
 
-    if(currentSharedItems.length === 0) {
-        $('<div></div>').appendTo(elemList).addClass('empty-note').html('No shared items on this package.');
+    const elemList = $('#items-list').html('');
+    if(items.length === 0) {
+        $('<div class="empty-note"></div>').appendTo(elemList).text('No items on this package.');
         $('#bulk-export-panel').addClass('hidden');
         return;
     }
 
-    for(const entry of currentSharedItems) {
-        const elemItem = $('<div></div>').appendTo(elemList).addClass('shared-item');
-        $('<button type="button"></button>').appendTo(elemItem).addClass('shared-item-title link-button').text(entry.title)
-            .attr('title', 'Preview ' + entry.title)
-            .click(function() { previewItem(entry.link); });
-        $('<button type="button"></button>').appendTo(elemItem).addClass('button with-icon icon-download').text('Export')
-            .click(function() { openExport(entry.link); });
-        addSourcingButton(elemItem, entry);
-    }
+    const elemRows = $('<ol class="item-rows"></ol>').appendTo(elemList);
+    items.forEach(function(item, index) {
+        const parts    = String(item.title).split(' - ');
+        const elemRow  = $('<li class="item-row"></li>').appendTo(elemRows);
+        $('<span class="item-pos"></span>').appendTo(elemRow).text(index + 1);
+        const elemMain = $('<span class="item-main"></span>').appendTo(elemRow);
+        $('<span class="item-number"></span>').appendTo(elemMain).text(parts[0]);
+        $('<button type="button" class="item-title link-button"></button>').appendTo(elemMain)
+            .text(parts.slice(1).join(' - ') || item.title).attr('title', 'Preview ' + item.title)
+            .click(function() { previewItem(item.link); });
+        if(item.file) $('<span class="item-file"></span>').appendTo(elemMain).text(item.file + (item.version ? ' · V' + item.version : ''));
+        if(item.flag) $('<span class="item-flag"></span>').appendTo(elemRow).text(item.flag);
+
+        const elemActions = $('<span class="item-actions"></span>').appendTo(elemRow);
+        $('<button type="button" class="link-button"></button>').appendTo(elemActions).text('Files').attr('aria-expanded', 'false')
+            .click(function() { toggleItemFiles($(this), elemRow, item); });
+        $('<button type="button" class="link-button"></button>').appendTo(elemActions).text('Export')
+            .click(function() { openExport(item.link); });
+        addSourcingButton(elemActions, item);
+    });
 
     $('#bulk-export-panel').removeClass('hidden');
     loadBulkExportViews();
 }
 
-// Hand a shared item to Intelligent Sourcing when it knows the part (matched by title, "<number> - <title>").
-function addSourcingButton(elemItem, entry) {
+// The item's own files (formerly "Related Files" of the package), opened in place
+function toggleItemFiles(elemButton, elemRow, item) {
+    let elemFiles = elemRow.children('.item-files');
+    if(elemFiles.length) { elemFiles.remove(); elemButton.attr('aria-expanded', 'false'); return; }
 
-    let title = String(entry.title).replace(/^.+? - /, '').toLowerCase();
+    elemButton.attr('aria-expanded', 'true');
+    elemFiles = $('<div class="item-files"></div>').appendTo(elemRow).html('<span class="empty-note">Loading files...</span>');
+    $.get('/plm/attachments', { link : item.link, useCache : true }, function(response) {
+        const files = Array.isArray(response.data) ? response.data : [];
+        elemFiles.html('');
+        if(files.length === 0) { $('<span class="empty-note"></span>').appendTo(elemFiles).text('No files on this item.'); return; }
+        for(const file of files) {
+            $('<a target="_blank" rel="noopener"></a>').appendTo(elemFiles).attr('href', file.url).text(file.name || file.resourceName || 'File');
+        }
+    });
+}
 
-    let find = function(items) {
-        let match = items.filter(function(i) { return String(i.title).toLowerCase() === title; })[0];
+// "Best supplier" for an item Intelligent Sourcing knows (matched by title, "<number> - <title>"): the analysis
+// opens in the sourcing panel of the package, where its result can be applied to the package.
+function addSourcingButton(elemActions, item) {
+    const title = String(item.title).replace(/^.+? - /, '').toLowerCase();
+    loadSourcingItems(function(items) {
+        const match = items.filter(function(i) { return String(i.title).toLowerCase() === title; })[0];
         if(!match) return;
-        // Compact Intelligent Sourcing inline (request, recommendation, alternatives); its own link opens the full page.
-        let elemButton = $('<button type="button"></button>').appendTo(elemItem).addClass('button').text('Sourcing').attr('title', 'Show suppliers and alternatives for this part');
-        elemButton.click(function() {
-            let elemEmbed = elemItem.children('.shared-item-embed');
-            if(elemEmbed.length === 0) {
-                elemEmbed = $('<div></div>').appendTo(elemItem).addClass('shared-item-embed');
-                $('<iframe></iframe>').appendTo(elemEmbed).attr('title', 'Intelligent Sourcing').attr('src', '/intelligent-sourcing?item=' + encodeURIComponent(match.id) + '&embedded=compact');
-                return;
-            }
-            elemEmbed.toggleClass('hidden');
-        });
-    };
-
-    loadSourcingItems(find);
-
+        $('<button type="button" class="link-button"></button>').appendTo(elemActions).text('Best supplier')
+            .attr('title', 'Rank suppliers for this part and fill the package from the result')
+            .click(function() {
+                renderSourcing(match, item.title);
+                $('#sourcing-panel')[0].scrollIntoView({ behavior : 'smooth', block : 'start' });
+            });
+    });
 }
 
 // Item picker (Items workspace): a single-select dropdown that is filled right away - parts Intelligent Sourcing can analyse
@@ -835,15 +1141,13 @@ function applyToPackage() {
     });
 }
 
-// Empty sourcing panel of the selected package: only the picker, no analysis until an item is chosen.
+// The sourcing panel stays closed until "Best supplier" is chosen on an item (or Notes carry a purchase record).
 function resetSourcingPanel() {
     sourcingRequest = null;
     hideApply();
-    $('#sourcing-panel').removeClass('hidden');
+    $('#sourcing-panel').addClass('hidden');
     $('#sourcing-frame-wrap').html('');
-    $('#sourcing-context').html('Choose an item to analyse its suppliers and alternatives.');
-    $('#pkg-item-query').val('');
-    renderItemOptions($('#pkg-item-pick'));
+    $('#sourcing-context').html('');
 }
 
 // Show the compact Intelligent Sourcing for the chosen item, or say honestly that it has no data for it.
@@ -867,6 +1171,7 @@ function showItemSourcing(match, label, knownCount) {
     $('.package-row').removeClass('selected');
     $('#bulk-export-panel, #item-viewer-panel').addClass('hidden');
 
+    $('#package-number, #package-template').text('');
     $('#package-detail-title').text('Best supplier for an item');
     $('#package-detail-panel').removeClass('hidden').addClass('item-mode');
     $('body').addClass('with-package-detail');
@@ -907,10 +1212,12 @@ function renderSourcingPanel(data) {
         const match = items.filter(function(i) { return i.id === facts.item; })[0];
         if(!match || link !== selectedPackageLink) return;
 
-        const parts = [ 'Part <strong>' + match.title + '</strong>' ];
-        if(facts.supplier)     parts.push('supplier ' + facts.supplier);
-        if(facts.quantity)     parts.push(facts.quantity + ' pcs');
-        if(facts.unitPriceEUR) parts.push(facts.unitPriceEUR + ' EUR each');
+        // the facts come from the package's NOTES field and the title from sourcing data: escape both
+        const esc   = function(text) { return $('<div></div>').text(text).html(); };
+        const parts = [ 'Part <strong>' + esc(match.title) + '</strong>' ];
+        if(facts.supplier)     parts.push('supplier ' + esc(facts.supplier));
+        if(facts.quantity)     parts.push(esc(facts.quantity) + ' pcs');
+        if(facts.unitPriceEUR) parts.push(esc(facts.unitPriceEUR) + ' EUR each');
         $('#sourcing-context').html('Purchase history record of Intelligent Sourcing: ' + parts.join(' · '));
         $('<iframe></iframe>').appendTo('#sourcing-frame-wrap').attr('title', 'Intelligent Sourcing').attr('src', '/intelligent-sourcing?item=' + encodeURIComponent(match.id) + '&embedded=compact');
         $('#sourcing-panel').removeClass('hidden');
@@ -933,15 +1240,15 @@ function getExportBaseName() {
 }
 
 function loadBulkExportViews() {
-    if(currentSharedItems.length === 0) return;
+    if(currentItems.length === 0) return;
 
-    $.get('/plm/bom-views-and-fields', { link : currentSharedItems[0].link, useCache : true }, function(response) {
+    $.get('/plm/bom-views-and-fields', { link : currentItems[0].link, useCache : true }, function(response) {
         bulkExportViews = Array.isArray(response.data) ? response.data : [];
         bulkExportViews.sort(function(left, right) { return String(left.name).localeCompare(String(right.name)); });
 
         const elemSelect = $('#bulk-bom-view').html('');
         for(const view of bulkExportViews) {
-            $('<option></option>').appendTo(elemSelect).attr('value', view.id).html(view.name);
+            $('<option></option>').appendTo(elemSelect).attr('value', view.id).text(view.name);
         }
 
         const defaultName = config.defaultBOMView || common.workspaces?.items?.defaultBOMView || '';
@@ -959,7 +1266,7 @@ function getBulkExportSheets() {
     const view = getBulkSelectedView();
     const usedNames = {};
 
-    return currentSharedItems.map(function(entry) {
+    return currentItems.map(function(entry) {
         let name = entry.title.replace(/[\\\/\?\*\[\]:]/g, ' ').substring(0, 31);
         while(usedNames[name]) name = (name + '_').substring(0, 31);
         usedNames[name] = true;
@@ -982,27 +1289,50 @@ function downloadFile(fileUrl) {
     window.open(document.location.origin + '/' + fileUrl, '_blank');
 }
 
-function exportAllExcel() {
-    if(currentSharedItems.length === 0) return;
+// result line under the export buttons: cleared when an action starts, filled when it ends
+function setBulkStatus(text) { $('#bulk-status').removeClass('failed').toggleClass('hidden', !text).text(text || ''); }
+function bulkFailed(text, retry) { reportFailure($('#bulk-status'), text, retry); }
+function exportFileFailed(response) { return requestFailed(response) || !response.data.fileUrl; }
 
+function exportAllExcel() {
+    if(currentItems.length === 0) return;
+
+    setBulkStatus('');
     $('#overlay').show();
 
     $.post('/plm/excel-export', {
         fileName : getExportBaseName() + '.xlsx',
         sheets   : getBulkExportSheets()
     }, function(response) {
+        if(exportFileFailed(response)) return bulkFailed('Excel export failed.', exportAllExcel);
         $('#overlay').hide();
         downloadFile(response.data.fileUrl);
-    });
+    }).fail(function() { bulkFailed('Excel export failed.', exportAllExcel); });
 }
 
+// Attaching writes a file to the package in Fusion Manage: same inline confirmation as a status change,
+// Cancel focused first, instead of the browser's confirm().
 function attachAllExcel() {
-    if(currentSharedItems.length === 0) return;
-    if(!confirm('Attach the Excel export to ' + getExportBaseName() + '? This writes to the tenant and cannot be undone from here.')) return;
+    if(currentItems.length === 0) return;
 
     const fileName = getExportBaseName() + '.xlsx';
-    const wsId  = selectedPackageLink.split('/')[4];
-    const dmsId = selectedPackageLink.split('/')[6];
+    const elemBar  = $('#attach-confirm').html('').removeClass('hidden');
+    const close    = function() { elemBar.addClass('hidden').html(''); };
+
+    setBulkStatus('');
+    $('<span class="transition-question"></span>').appendTo(elemBar)
+        .text('Attach ' + fileName + ' to package ' + getExportBaseName() + '? This writes to Fusion Manage and cannot be undone here.');
+    const elemCancel = $('<button type="button" class="transition-keep"></button>').appendTo(elemBar).text('Cancel').click(close);
+    $('<button type="button" class="transition-go"></button>').appendTo(elemBar).text('Attach').click(function() { close(); runAttach(fileName); });
+    elemBar.off('keydown').on('keydown', function(e) { if(e.key === 'Escape') close(); });
+    elemCancel.focus();
+}
+
+function runAttach(fileName) {
+    const link  = selectedPackageLink;
+    const wsId  = link.split('/')[4];
+    const dmsId = link.split('/')[6];
+    const failed = function() { bulkFailed('Attaching ' + fileName + ' failed. Check the package files before trying again.', null); };
 
     $('#overlay').show();
 
@@ -1010,36 +1340,37 @@ function attachAllExcel() {
         fileName : fileName,
         sheets   : getBulkExportSheets()
     }, function(response) {
+        if(exportFileFailed(response)) return failed();
         fetch(document.location.origin + '/' + response.data.fileUrl)
-            .then(function(fileResponse) { return fileResponse.blob(); })
+            .then(function(fileResponse) { if(!fileResponse.ok) throw new Error(); return fileResponse.blob(); })
             .then(function(blob) {
                 const formData = new FormData();
                 formData.append('newFiles', blob, fileName);
 
                 return fetch('/plm/upload/' + wsId + '/' + dmsId, { method : 'POST', body : formData });
             })
-            .then(function() {
+            .then(function(uploadResponse) {
+                if(!uploadResponse.ok) throw new Error();
                 $('#overlay').hide();
-                alert('Excel attached to ' + getExportBaseName() + '.');
-                insertAttachments(selectedPackageLink, { editable : false, includeRelatedFiles : true, includeVaultFiles : true }, {});
+                setBulkStatus(fileName + ' attached to ' + getExportBaseName() + '.');
+                if(link === selectedPackageLink) insertAttachments(link, { editable : false, includeRelatedFiles : false, includeVaultFiles : true, headerLabel : 'Package files' }, {});
             })
-            .catch(function() {
-                $('#overlay').hide();
-                alert('Attach failed. Please try again.');
-            });
-    });
+            .catch(failed);
+    }).fail(failed);
 }
 
 function exportAllZip() {
-    if(currentSharedItems.length === 0) return;
+    if(currentItems.length === 0) return;
 
     const includeAttachments = $('#bulk-zip-attachments').prop('checked');
+    const failed = function() { bulkFailed('ZIP export failed.', exportAllZip); };
 
+    setBulkStatus('');
     $('#overlay').show();
 
     const sendZip = function(excelPath) {
         const formData = new FormData();
-        formData.append('links', JSON.stringify(currentSharedItems.map(function(entry) { return entry.link; })));
+        formData.append('links', JSON.stringify(currentItems.map(function(entry) { return entry.link; })));
         formData.append('fileName', getExportBaseName() + '.zip');
         formData.append('includeAttachments', includeAttachments);
         if(excelPath) formData.append('excelPath', excelPath);
@@ -1047,13 +1378,18 @@ function exportAllZip() {
         fetch('/plm/zip-export', { method : 'POST', body : formData })
             .then(function(response) { return response.json(); })
             .then(function(response) {
+                if(exportFileFailed(response)) return failed();
                 $('#overlay').hide();
                 downloadFile(response.data.fileUrl);
-            });
+            })
+            .catch(failed);
     };
 
     $.post('/plm/excel-export', {
         fileName : getExportBaseName() + '.xlsx',
         sheets   : getBulkExportSheets()
-    }, function(response) { sendZip(response.data.fileUrl); });
+    }, function(response) {
+        if(exportFileFailed(response)) return failed();
+        sendZip(response.data.fileUrl);
+    }).fail(failed);
 }

@@ -15,45 +15,48 @@ block body
         #header.dark
             #header-logo
             #header-title= title
-            #header-subtitle Browse supplier packages, their shared items, and export BOMs
+            #header-subtitle Browse supplier packages, their items, and export BOMs
             #header-toolbar
                 button#refresh.button.icon.icon-refresh(type='button', title='Reload supplier packages', aria-label='Reload supplier packages')
                 #header-avatar
 
+        //- Layout (docs/package-center, decision 2): stations on top filter the list; an opened package is a
+        //- consignment sheet ("next step" first, from -> to, timeline, items), the list then turns narrow.
         #package-center-studio
             #summary.surface-level-2
+                //- switchable overview; every view filters the list below
+                #summary-switch(role='tablist', aria-label='Overview')
+                    button.view-tab(type='button', role='tab', data-view='status') Status
+                    button.view-tab(type='button', role='tab', data-view='supplier') Supplier
+                    button.view-tab(type='button', role='tab', data-view='chart') Chart
+                    button.view-tab(type='button', role='tab', data-view='due') Due date
                 #status-pipeline
+                #supplier-view.hidden
+                #chart-view.hidden
                 #attention-toggle.hidden(role='button', tabindex='0', title='Show only packages that need attention')
 
+            //- three areas as in the original layout: filters | packages | opened package
             #workspace.surface-level-2
-                #control-panel
+                aside#filter-panel(aria-label='Filter packages')
                     button#new-package.button.with-icon.icon-add(type='button') New Package
-
-                    .filter-head
-                        h2.section-title Filter packages
-                        button#clear-filters.link-button.hidden(type='button') Clear
                     label.input-label(for='package-search') Search
-                    input#package-search(type='text', placeholder='Number, title, supplier')
-
+                    input#package-search(type='search', placeholder='Number, title, supplier')
                     label.input-label(for='filter-type') Type
                     select#filter-type
                         option(value='') All types
-
-                    //- status is filtered on the route above; this keeps the selected status for the list
-                    input#filter-status(type='hidden', value='')
-
                     label.input-label(for='filter-supplier') Supplier
                     select#filter-supplier
                         option(value='') All suppliers
-
-                    label.input-label
+                    label.filter-check
                         input#filter-has-items(type='checkbox')
                         span Only packages with items
+                    button#clear-filters.link-button.hidden(type='button') Clear filters
+                    //- status is filtered on the stations above; this keeps the selected status for the list
+                    input#filter-status(type='hidden', value='')
 
-                    //- Intelligent Sourcing: supplier scoring for one item (technical PASS/FAIL, then price, delivery, quality).
-                    //- Separate from the package filters, open by default, foldable for users who only work the list.
-                    details#item-sourcing(open)
-                        summary.section-title.item-sourcing-title Best supplier for an item
+                    //- Intelligent Sourcing without a package: supplier scoring for any item
+                    section#item-sourcing
+                        h2.filter-heading Best supplier for an item
                         label.input-label(for='item-query') Item (Items workspace)
                         input#item-query(type='search', placeholder='Number or title')
                         select#item-pick(aria-label='Item')
@@ -61,47 +64,40 @@ block body
 
                 #package-list-panel
                     h2.section-title
-                        span Supplier Packages
+                        span.list-title Supplier Packages
                         span#shown-count.section-count
-                    table#package-table
-                        thead
-                            tr
-                                th Number
-                                th Title
-                                th.col-type Type
-                                th Status
-                                th.col-supplier Supplier
-                                th.items-count Items
-                        tbody#package-table-body
-                            tr
-                                td(colspan='6') Loading packages...
+                    #active-filters.hidden(aria-label='Filters from the overview')
+                    ol#package-list(aria-label='Supplier packages')
+                        li.empty-note Loading packages...
 
                 #package-detail-panel.hidden
-                    .section-title
-                        h2#package-detail-title Package details
+                    #next-step
+                        .next-step-text
+                            .next-label Next step
+                            #next-step-text
                         .section-title-actions
-                            select.button#workflow-actions
+                            select.button#workflow-actions(aria-label='Change status')
                             button#close-package-detail.button.icon.icon-close(type='button', title='Close package details', aria-label='Close package details')
                     #transition-confirm.hidden(role='group', aria-label='Confirm status change')
-                    #package-hero
-                    #package-details
-                    #package-grid
-                    #attachments
+
+                    header#package-head
+                        #package-number.detail-number
+                        h2#package-detail-title Package details
+                        #package-template.empty-note
+                    #package-parties
+                    ol#package-timeline(aria-label='Schedule')
+                    #package-attention.hidden
+
+                    h2.section-title
+                        span Items
+                        span#items-count.section-count
+                    #items-list
                     #item-viewer-panel.hidden
                         h2.section-title Part preview
                         .viewer#viewer.surface-level-1
 
-                    h2.section-title Shared items
-                    #shared-items-list
-                        .empty-note No shared items on this package.
-
                     #sourcing-panel.hidden
-                        h2.section-title Intelligent Sourcing
-                        #sourcing-picker
-                            label.input-label(for='pkg-item-query') Choose an item (Items workspace)
-                            input#pkg-item-query(type='search', placeholder='Number or title, min. 2 characters...')
-                            select#pkg-item-pick
-                                option(value='') Choose an item...
+                        h2.section-title Best supplier
                         #sourcing-context.empty-note
                         #sourcing-frame-wrap
                         #sourcing-apply.hidden
@@ -116,7 +112,7 @@ block body
                             #apply-status.empty-note
 
                     #bulk-export-panel.hidden
-                        .section-title Export all shared items
+                        .section-title Export all items
                         .control-grid
                             label
                                 span.input-label BOM view
@@ -127,9 +123,9 @@ block body
                             label
                                 span.input-label Revision bias
                                 select#bulk-revision-bias
-                                    option(value='release') release
-                                    option(value='working') working
-                                    option(value='latest') latest
+                                    option(value='release') Release
+                                    option(value='working') Working
+                                    option(value='latest') Latest
                         label.input-label
                             input#bulk-zip-attachments(type='checkbox')
                             span Include attachments (ZIP)
@@ -137,6 +133,11 @@ block body
                             #export-all-excel.button.with-icon.icon-download Export Excel
                             #attach-all-excel.button.with-icon.icon-attachment Attach to Package
                             #export-all-zip.button.with-icon.icon-download Export ZIP
+                        #attach-confirm.hidden(role='group', aria-label='Confirm attaching the export')
+                        #bulk-status.hidden(role='status')
+
+                    #attachments
+                    #package-details
 
             #export-view.hidden
                 .section-title
