@@ -704,6 +704,7 @@ function selectNodeForSwap(elemClicked) {
         link        : link,
         edgeId      : elemClicked.attr('data-edgeid'),
         partNumber  : elemClicked.attr('data-part-number'),
+        label       : (vb.articles && vb.articles[dmsId]) || elemClicked.attr('data-part-number'),   // shown: APplus article, else NUMBER
         article     : '',  // filled from the part's details below: ARTIKELNUMMER, else NUMBER
         title       : elemClicked.attr('data-title'),
         materialart : ''   // filled from the part's details below (part of the leaf identity)
@@ -724,7 +725,7 @@ function selectNodeForSwap(elemClicked) {
     if(config.lockCommonParts && !eligible) {
         let box = $('<div></div>').appendTo(elem).addClass('vb-locked');
         $('<div></div>').appendTo(box).addClass('vb-locked-title').text('Gleichteil – nicht änderbar');
-        $('<div></div>').appendTo(box).text('"' + vb.selected.partNumber + '" hat keine zweite Ausführung (GEN-TITLE2 leer) und bleibt in jeder Variante gleich.');
+        $('<div></div>').appendTo(box).text('„' + vb.selected.label + '“ hat keine zweite Ausführung (GEN-TITLE2 leer) und bleibt in jeder Variante gleich.');
         $('<div></div>').appendTo(elem).attr('id', 'vb-details').css({ position : 'relative', height : '420px', marginTop : '8px' });
         insertDetails(link, { id : 'vb-details', headerLabel : 'Details', openInPLM : true, toggles : true, useCache : true });
         return;
@@ -743,7 +744,7 @@ function selectNodeForSwap(elemClicked) {
     if(eligible) {
         let box = $('<div></div>').appendTo(elem).addClass('vb-material-box').css({ padding : '12px' });
         $('<div></div>').appendTo(box).css({ marginBottom : '6px', fontWeight : 'bold' })
-            .html('Werkstoff von „' + vb.selected.partNumber + '“ ändern');
+            .html('Werkstoff von „' + vb.selected.label + '“ ändern');
         let select = $('<select></select>').appendTo(box).attr('id', 'vb-material').css({ width : '100%' });
         $('<option></option>').appendTo(select).val('').html('- Werkstoff wählen -');
         loadMaterials(function() {   // retries a failed load, says so instead of an empty list
@@ -755,18 +756,18 @@ function selectNodeForSwap(elemClicked) {
             .click(function() { recordMaterialSwap($('#vb-material').val()); });
     } else {
         $('<div></div>').appendTo(elem).css({ padding : '12px', opacity : 0.75 })
-            .html('„' + vb.selected.partNumber + '“ ist nicht variantenfähig. Unten ein vorhandenes Modul wählen, ' +
+            .html('„' + vb.selected.label + '“ ist nicht variantenfähig. Unten ein vorhandenes Modul wählen, ' +
                   'oder am Item GEN-TITLE1 und GEN-TITLE2 füllen, um den Werkstoff zu ändern.');
     }
 
     // Existing variants already derived from this part (BASE_ITEM_NUMBER back-reference).
     // Own container placed BEFORE the replace picker, synchronously, so the async result keeps its place.
     let variantsBox = $('<div></div>').appendTo(elem).attr('id', 'vb-variants');
-    vbListExistingVariants(vb.selected.partNumber, variantsBox);
+    vbListExistingVariants(vb.selected.partNumber, variantsBox, vb.selected.label);
 
     // Component picker of the item workspace; click a result to record a replace swap.
     vbItemSearch($('<div></div>').appendTo(elem).attr('id', 'vb-replace').css({ marginTop : '8px' }),
-                 'oder „' + vb.selected.partNumber + '“ ersetzen durch', recordSwap);
+                 'oder „' + vb.selected.label + '“ ersetzen durch', recordSwap);
 
     // Prefill the current material and grab MATERIALART (identity component). Best-effort.
     let selected = vb.selected;
@@ -802,7 +803,7 @@ function selectNodeForSwap(elemClicked) {
 // Clicking a result records a plain replace swap - a variant is just another existing part,
 // so it flows through recordSwap unchanged (fed a minimal elem carrying data-link/data-descriptor).
 // ponytail: no panel is drawn when the part has no variants yet - keeps #item lean.
-function vbListExistingVariants(partNumber, elem) {
+function vbListExistingVariants(partNumber, elem, label) {
 
     if(isBlank(partNumber)) return;
     let baseField = config.fieldIds.baseItemNumber || 'BASE_ITEM_NUMBER';
@@ -818,7 +819,7 @@ function vbListExistingVariants(partNumber, elem) {
 
         let box = $('<div></div>').appendTo(elem).addClass('vb-variants-box').css({ padding : '12px' });
         $('<div></div>').appendTo(box).css({ marginBottom : '6px', fontWeight : 'bold' })
-            .html('Vorhandene Varianten von „' + partNumber + '“');
+            .html('Vorhandene Varianten von „' + (label || partNumber) + '“');
 
         for(let row of rows) {
             let link = '/api/v3/workspaces/' + vb.ws.id + '/items/' + row.dmsId;
@@ -869,7 +870,7 @@ function vbShowExecutions(executions, elem) {
     let box    = $('<div></div>').appendTo(elem).addClass('vb-executions-box').css({ padding : '12px' });
 
     $('<div></div>').appendTo(box).css({ marginBottom : '6px', fontWeight : 'bold' })
-        .html('Ausführungen von „' + sel.partNumber + '“');
+        .html('Ausführungen von „' + sel.label + '“');
 
     for(let e of executions) {
         $('<div></div>').appendTo(box).css({ marginTop : '8px', opacity : 0.75 })
@@ -2205,7 +2206,7 @@ async function vbShowApplusCheck(data, lines, linked) {
         if(hint) $('<div></div>').appendTo(body).addClass('vb-cmp-source').text(hint);
         for(let i of items) $('<div></div>').appendTo(body).addClass('vb-check-item vb-check-' + tone)
             .toggleClass('vb-fixed-part', i.ids.every(id => fixed.has(id)))
-            .text([i.article || (i.options.length ? '' : i.number), i.title, i.material, i.qty + ' Stk',
+            .text([i.article || (i.options.length ? '' : i.number), vbName(i.title, i.number, i.article), i.material, i.qty + ' Stk',
                    !i.article && i.options.length ? 'GEN-TITLE: ' + i.options.join(', ') : ''].filter(Boolean).join(' · '));
     };
 
@@ -2297,7 +2298,7 @@ function vbShowOrderBom(data, lines, linked) {
     if(data.toCreate.length > 0) {
         $('<div></div>').appendTo(body).addClass('vb-cmp-heading').text('Anzulegen oder zu prüfen');
         for(let l of data.toCreate) {
-            $('<div></div>').appendTo(body).css({ margin : '4px 0' }).html([l.article ? '<b>' + l.article + '</b>' : '', l.title, l.material].filter(Boolean).join(' · '));
+            $('<div></div>').appendTo(body).css({ margin : '4px 0' }).html([l.article ? '<b>' + l.article + '</b>' : '', vbName(l.title, l.number, l.article), l.material].filter(Boolean).join(' · '));
         }
     }
 
@@ -2643,12 +2644,15 @@ async function vbArticleLabels() {
 function vbLabelRow(row, article) {
     let elem = row.find('.tree-descriptor');
     if(elem.attr('data-vb-original') === undefined) elem.attr('data-vb-original', elem.text()).attr('title', elem.text());
-    let number = row.attr('data-part-number');
-    let own    = vb.articles ? (vb.articles[row.attr('data-dmsid')] || '') : '';
-    let name   = elem.attr('data-vb-original').replace(/\s*\[REV:[^\]]*\]\s*$/, '').split(' - ')
-                     .filter(s => s.trim() && s !== number && s !== own).join(' - ') || number;
-    article    = article || own;
-    elem.text(article ? article + ' - ' + name : elem.attr('data-vb-original'));
+    let own = vb.articles ? (vb.articles[row.attr('data-dmsid')] || '') : '';
+    article = article || own;
+    elem.text(article ? article + ' - ' + vbName(elem.attr('data-vb-original'), row.attr('data-part-number'), own) : elem.attr('data-vb-original'));
+}
+
+// Name part of a descriptor: without article, NUMBER and revision (NUMBER if nothing else is left).
+function vbName(descriptor, number, article) {
+    return String(descriptor || '').replace(/\s*\[REV:[^\]]*\]\s*$/, '').split(' - ')
+        .filter(s => s.trim() && s !== number && s !== article).join(' - ') || number;
 }
 
 
