@@ -664,9 +664,11 @@ function vbListRootVariants(elem) {
 // response.data.picklist.values[].label.
 function loadMaterials(callback) {
     if(vb.materials !== null) { if(callback) callback(); return; }   // cached (incl. empty picklist)
-    $.get('/plm/picklist-setup', { id : config.materialPicklistId, useCache : true }).done(function(r) {
-        let values    = (r.data && r.data.picklist && r.data.picklist.values) ? r.data.picklist.values : [];
-        vb.materials  = values.map(v => v.label).sort((a, b) => a.localeCompare(b, 'de'));   // FM returns them unordered
+    // The lookup itself, not the picklist setup: the setup is an admin endpoint a Participant licence may not read.
+    $.get('/plm/picklist', { link : '/api/v3/lookups/' + config.materialPicklistId, limit : 1000, useCache : true }).done(function(r) {
+        let items     = (!r.error && r.data && r.data.items) ? r.data.items : null;
+        vb.materials  = items ? items.map(v => v.title).sort((a, b) => a.localeCompare(b, 'de')) : null;   // null -> retry on next select
+        if(!items) console.log('variants-bom: material list not readable', r);
         if(callback) callback();
     }).fail(function() { vb.materials = null; if(callback) callback(); });   // leave null -> retry on next select
 }
@@ -744,7 +746,10 @@ function selectNodeForSwap(elemClicked) {
             .html('Werkstoff von „' + vb.selected.partNumber + '“ ändern');
         let select = $('<select></select>').appendTo(box).attr('id', 'vb-material').css({ width : '100%' });
         $('<option></option>').appendTo(select).val('').html('- Werkstoff wählen -');
-        for(let label of (vb.materials || [])) $('<option></option>').appendTo(select).val(label).html(label);
+        loadMaterials(function() {   // retries a failed load, says so instead of an empty list
+            if(!vb.materials || vb.materials.length === 0) $('<option></option>').appendTo(select).val('').prop('disabled', true).text('Werkstoffliste nicht lesbar');
+            for(let label of (vb.materials || [])) $('<option></option>').appendTo(select).val(label).text(label);
+        });
         $('<div></div>').appendTo(box).addClass('button').addClass('default').css({ marginTop : '8px' })
             .html('Werkstoff übernehmen')
             .click(function() { recordMaterialSwap($('#vb-material').val()); });
@@ -910,6 +915,7 @@ function recordMaterialSwap(material) {
     let row = vb.selected.row;
     row.addClass('swapped');
     row.find('.swap-badge').remove();
+    vbLabelRow(row);
     $('<span></span>').addClass('swap-badge').html('→ Werkstoff: ' + material).appendTo(row.find('.tree-descriptor').closest('td'));
 
     vbMarkPartVaried(vb.selected.partNumber);   // varied part turns green in the viewer
@@ -943,6 +949,7 @@ function recordSwap(picked) {
     let row = vb.selected.row;
     row.addClass('swapped');
     row.find('.swap-badge').remove();
+    vbLabelRow(row);
     $('<span></span>').addClass('swap-badge').html('→ ' + toTitle).appendTo(row.find('.tree-descriptor').closest('td'));
 
     vbMarkPartVaried(vb.selected.partNumber);   // varied part turns green in the viewer
@@ -1160,6 +1167,7 @@ function recordExecutionSwap(slot, article, material, sel) {
         let row = sel.row;
         row.addClass('swapped');
         row.find('.swap-badge').remove();
+        vbLabelRow(row, article);   // in front: the article of the chosen Ausführung
         let hint = !found ? ' (neu)' : pick.ambiguous ? ' (' + pick.ambiguous + ' Items)' : '';
         $('<span></span>').addClass('swap-badge').html('→ Ausführung ' + slot + ': ' + article + hint)
             .appendTo(row.find('.tree-descriptor').closest('td'));
@@ -1175,6 +1183,7 @@ function clearSwap(edgeId) {
     let swap = vb.swaps[edgeId];
     if(swap) {
         swap.row.removeClass('swapped').find('.swap-badge').remove();
+        vbLabelRow(swap.row);
         delete vb.swaps[edgeId];
     }
     if(Object.keys(vb.swaps).length === 0) $('#button-save').addClass('disabled');
@@ -2222,10 +2231,12 @@ async function vbShowApplusCheck(data, lines, linked) {
         $('<div></div>').appendTo(body).css({ margin : '6px 0' }).text('Keine passende APplus-Stückliste gefunden.');
     } else {
         let select = $('<select></select>').appendTo(body).attr('id', 'vb-head').css({ margin : '6px 0', width : '100%' });
+        if(linked.length === 0) $('<option></option>').appendTo(select).val('').text('– Vorschlag zum Vergleichen wählen –');
         for(let h of heads) $('<option></option>').appendTo(select).val(h).text(h + (linked.some(l => l.head === h) ? ' · zugeordnet' : ' · Vorschlag'));
         let out = $('<div></div>').appendTo(body);
         let show = async function() {
             let head = select.val();
+            if(!head) { vbMarkDiff(marks); out.html('').append($('<div></div>').addClass('vb-cmp-source').text('Keine APplus-Stückliste zugeordnet. Verglichen wird erst, wenn ein Vorschlag gewählt ist.')); return; }
             out.html('').text('…');
             let r = await $.ajax({ url : '/applus/order-bom', method : 'POST', contentType : 'application/json', data : JSON.stringify({ lines : lines, head : head, genTitle : true }) });
             if(head !== select.val()) return;
@@ -2304,6 +2315,8 @@ function vbShowOrderBom(data, lines, linked) {
             return [head, h ? h.hits + ' von ' + h.size : '', h && h.name ? h.name : '', l ? (l.auto ? 'automatisch zugeordnet' : 'zugeordnet') : ''].filter(Boolean).join(' · ');
         };
         let heads   = linked.map(l => l.head).concat(data.heads.map(h => h.head).filter(head => !linked.some(l => l.head === head)));
+        // A proposal is only a guess: without an assigned BOM nothing is compared until one is chosen.
+        if(linked.length === 0) $('<option></option>').appendTo(select).val('').text('– Vorschlag zum Vergleichen wählen –');
         for(let head of heads) $('<option></option>').appendTo(select).val(head).html(label(head));
 
         let assign  = $('<div></div>').appendTo(bar).addClass('button')
@@ -2316,18 +2329,30 @@ function vbShowOrderBom(data, lines, linked) {
                 select.find('option:selected').html(label(entry.head));
                 assign.toggle(false);
             });
-        $('<div></div>').appendTo(bar).addClass('button')
+        let adopt   = $('<div></div>').appendTo(bar).addClass('button')
             .text('Als Standardvariante übernehmen')
             .attr('title', 'Jede Position auf die Ausführung dieser APplus-Stückliste setzen, dann mit „Variante speichern“ anlegen')
             .click(() => vbAdoptApplusBom(select.val()));
         let diffBox = $('<div></div>').appendTo(body).attr('id', 'vb-diff');
 
         let update  = function() {
-            assign.toggle(!linked.some(l => l.head === select.val()));
+            let head = select.val();
+            assign.toggle(!!head && !linked.some(l => l.head === head));
+            adopt.toggle(!!head);
+            if(!head) {
+                vbClearDiffMarks();
+                diffBox.html('').append($('<div></div>').addClass('vb-cmp-source')
+                    .text('Dieser Baugruppe ist keine APplus-Stückliste zugeordnet. Die Vorschläge teilen mehrere Artikel mit ihr. Verglichen wird erst, wenn einer gewählt ist.'));
+                return;
+            }
             vbShowDiff(lines, diffBox);
         };
         select.change(update);
         update();
+    } else {
+        $('<div></div>').appendTo(body).addClass('vb-cmp-heading').text('Gegenüberstellung mit APplus-Stückliste');
+        $('<div></div>').appendTo(body).addClass('vb-cmp-source')
+            .text('Keine passende APplus-Stückliste: Die Baugruppe hat keine eigene, und keine der ' + data.exports + ' Stücklisten teilt genug Artikel mit ihr. Vergleichen lassen sich die Unterbaugruppen.');
     }
 
     // Excel is an export now, not the result: secondary, next to Close.
@@ -2348,7 +2373,7 @@ function vbShowOrderBom(data, lines, linked) {
 const vbDiffTones = {
     green  : { label : 'In beiden vorhanden', vector : [0.42, 0.59, 0.16, 0.9] },
     yellow : { label : 'Abweichung'         , vector : [0.98, 0.64, 0.11, 0.9] },
-    blue   : { label : 'Fehlt in APplus'    , vector : [0.02, 0.59, 0.84, 0.9] },
+    blue   : { label : 'Nicht in APplus-Stückliste', vector : [0.02, 0.59, 0.84, 0.9] },
     red    : { label : 'Fehlt in Fusion'    },   // has no BOM row and no geometry, shown as an extra row
     gray   : { label : 'Unter Einzelteil'   }    // APplus positions below a Fusion part (raw material): expected, not painted
 };
@@ -2362,7 +2387,7 @@ function vbDiffBadge(d) {
         case 'UNIT_DIFF'       : return 'Einheit APplus ' + d.unit;
         case 'CANDIDATE'       : return 'Kandidat für ' + d.article;
         case 'ARTICLE_DIFF'    : return 'APplus: ' + d.article;
-        case 'ONLY_FM'         : return 'Fehlt in APplus';
+        case 'ONLY_FM'         : return 'Nicht in APplus-Stückliste';
         default                : return d.slot ? 'Ausführung ' + d.slot : '';
     }
 }
@@ -2603,6 +2628,27 @@ function onBOMLoaded(id, data) {
     $('#bom .panel-header input').attr('placeholder', 'Suchen');
     ensureVariantFlags();
     lazyStampOriginal();
+    vbArticleLabels();
+}
+
+// Feige reads the APplus article number, not the Vault file name (FEOD-…): it goes in front of every row that has one.
+async function vbArticleLabels() {
+    try { await ensureArticles(); } catch(e) { console.log('variants-bom: article labels skipped', e); return; }
+    $('#bom tr[data-link]').each(function() { if(!vb.swaps[$(this).attr('data-edgeid')]) vbLabelRow($(this)); });
+}
+
+// Row label "<article> - <name>", article = the given one (chosen Ausführung) or the row's own ARTIKELNUMMER.
+// The descriptor comes as "<article> - <name> - <NUMBER> [REV:w]" or "<NUMBER> - <name> [REV:w]" depending on the
+// BOM view: the name is what is left without article, NUMBER and revision. The original stays as tooltip.
+function vbLabelRow(row, article) {
+    let elem = row.find('.tree-descriptor');
+    if(elem.attr('data-vb-original') === undefined) elem.attr('data-vb-original', elem.text()).attr('title', elem.text());
+    let number = row.attr('data-part-number');
+    let own    = vb.articles ? (vb.articles[row.attr('data-dmsid')] || '') : '';
+    let name   = elem.attr('data-vb-original').replace(/\s*\[REV:[^\]]*\]\s*$/, '').split(' - ')
+                     .filter(s => s.trim() && s !== number && s !== own).join(' - ') || number;
+    article    = article || own;
+    elem.text(article ? article + ' - ' + name : elem.attr('data-vb-original'));
 }
 
 

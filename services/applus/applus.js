@@ -218,17 +218,21 @@ function diffLevel1(boms, head, fmLines) {
 // own = articles of the assembly itself (its ARTIKELNUMMER and GEN-TITLE fields), those come first.
 // Then the chosen articles (exact) before those only reachable via another Ausführung: a variant inherits
 // all Ausführungen of its base, so they alone cannot tell its BOM from the base's.
+// A foreign BOM (not own) needs at least 2 shared articles covering a quarter of the Fusion positions with a number:
+// one common part (Erdungszange 4002674 in the Schwenk-Palettenfüllstation) is no evidence that the BOM belongs here.
 function rankHeads(boms, index, fmLines, own) {
     const known = new Set(), chosen = new Set(), parents = {};
+    let numbered = 0;
     for (const l of fmLines) {
         if (l.article) { known.add(l.article); chosen.add(l.article); }
         Object.keys(l.executions || {}).forEach(a => known.add(a));
+        if (l.article || Object.keys(l.executions || {}).length) numbered++;
     }
     for (const bom of Object.values(boms)) for (const r of bom.rows) (parents[r.parent] = parents[r.parent] || new Set()).add(r.article);
     return Object.entries(parents)
         .map(([head, set]) => ({ head, name: (index.articles[head] || {}).name || '', own: own.includes(head), size: set.size,
                                  hits: [...set].filter(a => known.has(a)).length, exact: [...set].filter(a => chosen.has(a)).length }))
-        .filter(h => h.hits > 0)
+        .filter(h => h.hits > 0 && (h.own || (h.hits >= 2 && h.hits * 4 >= numbered)))
         .sort((a, b) => (b.own - a.own) || (b.exact / b.size - a.exact / a.size) || (b.hits / b.size - a.hits / a.size) || (b.hits - a.hits))
         .slice(0, 10);
 }
