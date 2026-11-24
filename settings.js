@@ -2116,10 +2116,11 @@ exports.applications = {
         // the first matching option wins, a slot without any match counts as `default`. A characteristic no slot of a position mentions is
         // ignored for that position. Patterns from the Feige data (GEN-WERK1..4 of 252 variant-bearing files, 11.11.2026).
         features : [
-            { id : 'werkstoff', label : 'Werkstoff', options : [
-                { label : 'Säureschutz', match : 'säureschutz|aggressive|2\\.4\\d{3}|alloy|fos\\s?(3[1-4]|62)(?!\\d)' },   // 2.4xxx = nickel alloys (Hastelloy); FOS31-34 acid-protection paint, FOS62 hard anodised (MGD-7.5-07), not FOS35 primer
-                { label : 'Edelstahl',   match : '1\\.4\\d{3}|\\bva\\b|\\ba[24]\\b|niro|nichtrostend' },
-                { label : 'Stahl',       match : '^st\\b|^st[-\\s]|\\bstahl\\b|s\\s?235|1\\.0038' }
+            // upgrade: V4A beside V2A in one position is Säureschutz (VK03 fasteners: Edelstahl V2A, Säureschutz V4A)
+            { id : 'werkstoff', label : 'Werkstoff', upgrade : { from : 'Edelstahl', to : 'Säureschutz', match : '1[.,]4(571|401|404)|\\b[av]4a?\\b' }, options : [
+                { label : 'Säureschutz', match : 'säureschutz|aggressive|2\\.4\\d{3}|alloy|fos\\s?(3[1-4]|62)(?!\\d)', fallback : 'Edelstahl' },   // 2.4xxx = nickel alloys (Hastelloy); FOS31-34 acid-protection paint, FOS62 hard anodised (MGD-7.5-07), not FOS35 primer; none -> Edelstahl (basis of AM)
+                { label : 'Edelstahl',   match : '1[.,]4\\d{3}|\\bva\\b|\\bv[24]a\\b|\\ba[24]\\b|niro|nichtrostend' },
+                { label : 'Stahl',       match : '^st\\b|^st[-\\s]|\\bstahl\\b|s\\s?235|1[.,]0\\d{3}|\\bc\\s?45\\b' }
             ]},
             { id : 'ex', label : 'Ex-Schutz', default : 'Nicht-ATEX', options : [
                 { label : 'ATEX',       match : 'atex|\\bex\\b|eex' },
