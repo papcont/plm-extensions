@@ -435,6 +435,22 @@ async function ensureArticles() {
 
 }
 
+// APplus article of an item: ARTIKELNUMMER, else NUMBER when that is an article. Vault Connector items carry the
+// article in NUMBER and leave ARTIKELNUMMER empty; Vault's own 25xxxxx numbers (parts without article) are none.
+function vbArticleOf(dmsId, number) {
+    return (vb.articles && vb.articles[dmsId]) || (/^(?!25)\d{7}$/.test(number || '') ? number : '');
+}
+
+// Items standing for an APplus article (APplus BOM items left out): by ARTIKELNUMMER, else connector items by NUMBER.
+async function vbArticleItems(article, fields) {
+    for(let field of [ vb.fieldIds.artikelNummer, vb.fieldIds.number ]) {
+        let r    = await $.post('/plm/search', { wsId : vb.ws.id, fields : fields, filter : [{ field : field, type : 0, comparator : 15, value : article }] });
+        let rows = vbNoApplusBoms((r.data && r.data.row) ? r.data.row : []);
+        if(rows.length) return rows;
+    }
+    return [];
+}
+
 // All items of the workspace with a value in field. Throws on failure.
 async function vbSearchNotBlank(field, fields) {
 
@@ -704,7 +720,7 @@ function selectNodeForSwap(elemClicked) {
         link        : link,
         edgeId      : elemClicked.attr('data-edgeid'),
         partNumber  : elemClicked.attr('data-part-number'),
-        label       : (vb.articles && vb.articles[dmsId]) || elemClicked.attr('data-part-number'),   // shown: APplus article, else NUMBER
+        label       : vbArticleOf(dmsId, elemClicked.attr('data-part-number')) || elemClicked.attr('data-part-number'),   // shown: APplus article, else NUMBER
         article     : '',  // filled from the part's details below: ARTIKELNUMMER, else NUMBER
         title       : elemClicked.attr('data-title'),
         materialart : ''   // filled from the part's details below (part of the leaf identity)
@@ -1057,7 +1073,7 @@ function vbRowSel(row) {
         edgeId     : row.attr('data-edgeid'),
         partNumber : row.attr('data-part-number'),
         title      : row.attr('data-title'),
-        article    : vb.articles[row.attr('data-dmsid')] || row.attr('data-part-number')
+        article    : vbArticleOf(row.attr('data-dmsid'), row.attr('data-part-number')) || row.attr('data-part-number')
     };
 }
 
@@ -1141,13 +1157,8 @@ function recordExecutionSwap(slot, article, material, sel) {
 
     if(article === sel.article) { clearSwap(sel.edgeId); return; }   // back to the current one
 
-    $.post('/plm/search', {
-        wsId   : vb.ws.id,
-        fields : [ vb.fieldIds.number, 'DESCRIPTOR', vb.fieldIds.category, vb.fieldIds.isApplusBom ],
-        filter : [{ field : vb.fieldIds.artikelNummer, type : 0, comparator : 15, value : article }]
-    }).done(function(r) {
+    vbArticleItems(article, [ vb.fieldIds.number, 'DESCRIPTOR', vb.fieldIds.category, vb.fieldIds.isApplusBom ]).then(function(rows) {
 
-        let rows  = vbNoApplusBoms((r.data && r.data.row) ? r.data.row : []);
         let pick  = vbPickArticleItem(rows, article);
         let found = pick.row;
 
@@ -1255,7 +1266,7 @@ function buildTreeFromDOM() {
         let path = row.attr('data-number-path');
         byPath[path] = {
             number         : row.attr('data-part-number'),
-            article        : vb.articles[row.attr('data-dmsid')] || '',
+            article        : vbArticleOf(row.attr('data-dmsid'), row.attr('data-part-number')),
             path           : path,
             pos            : row.attr('data-level-path'),
             title          : row.attr('data-title'),
@@ -1269,7 +1280,7 @@ function buildTreeFromDOM() {
 
     let root = {
         number         : vb.root ? vb.root.number : null,
-        article        : vb.root ? (vb.articles[vb.root.link.split('/').pop()] || '') : '',
+        article        : vb.root ? vbArticleOf(vb.root.link.split('/').pop(), vb.root.number) : '',
         title          : vb.root ? vb.root.title : null,
         quantity       : '1',
         edgeId         : null,
@@ -1414,6 +1425,7 @@ function variantsBomSelfTest() {
         Object.assign(weld(), { edgeId : 1 }), { link : 'X', number : 'X', quantity : '1', edgeId : 2, children : [ Object.assign(weld(), { edgeId : 3 }) ] } ] };
     let sharedPlan = vbPlan(shared).map(n => n.link);
     console.assert(sharedPlan.filter(l => l === 'W').length === 1, 'FAIL: shared sub-assembly planned more than once: ' + sharedPlan.join());
+    console.assert(vbArticleOf('x', '3006294') === '3006294' && vbArticleOf('x', '2500184') === '' && vbArticleOf('x', 'FEOD-00580423') === '', 'FAIL: article from NUMBER (connector items)');
     vb.swaps = savedSwaps; vb.flagged = savedFlagged; vb.articles = savedArticles;
     console.assert(vbPresetChoice(stVa, '2000001', { ex : 'ATEX' }, feats).status === 'SKIP', 'FAIL: unmentioned characteristic must leave the position alone');
     let elnEx = vbExecutions([ { title : '3000001', material : 'Eln' }, { title : '3000002', material : 'EExde' } ]);
@@ -2644,7 +2656,7 @@ async function vbArticleLabels() {
 function vbLabelRow(row, article) {
     let elem = row.find('.tree-descriptor');
     if(elem.attr('data-vb-original') === undefined) elem.attr('data-vb-original', elem.text()).attr('title', elem.text());
-    let own = vb.articles ? (vb.articles[row.attr('data-dmsid')] || '') : '';
+    let own = vbArticleOf(row.attr('data-dmsid'), row.attr('data-part-number'));
     article = article || own;
     elem.text(article ? article + ' - ' + vbName(elem.attr('data-vb-original'), row.attr('data-part-number'), own) : elem.attr('data-vb-original'));
 }
