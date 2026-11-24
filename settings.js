@@ -2117,7 +2117,7 @@ exports.applications = {
         // ignored for that position. Patterns from the Feige data (GEN-WERK1..4 of 252 variant-bearing files, 11.11.2026).
         features : [
             { id : 'werkstoff', label : 'Werkstoff', options : [
-                { label : 'Säureschutz', match : 'säureschutz|aggressive|2\\.4\\d{3}|alloy' },   // 2.4xxx = nickel alloys (Hastelloy)
+                { label : 'Säureschutz', match : 'säureschutz|aggressive|2\\.4\\d{3}|alloy|fos\\s?(3[1-4]|62)(?!\\d)' },   // 2.4xxx = nickel alloys (Hastelloy); FOS31-34 acid-protection paint, FOS62 hard anodised (MGD-7.5-07), not FOS35 primer
                 { label : 'Edelstahl',   match : '1\\.4\\d{3}|\\bva\\b|\\ba[24]\\b|niro|nichtrostend' },
                 { label : 'Stahl',       match : '^st\\b|^st[-\\s]|\\bstahl\\b|s\\s?235|1\\.0038' }
             ]},
