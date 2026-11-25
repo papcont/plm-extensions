@@ -161,7 +161,8 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.use('/erp', erp);
     app.use('/iot', iot);
     app.use('/sourcing', sourcing);
-    app.use('/storage', express.static(__dirname + '/storage'), serveIndex(__dirname + '/storage', { icons: true }));
+    // Storage nur mit Session, ohne Verzeichnis-Listing; Exporte nur für die erzeugende Session (Plan Phase 0 Schritt 5)
+    app.use('/storage', landing.validatePLMSession, require('./lib/storage-paths').exportOwnerOnly, express.static(__dirname + '/storage', { index : false }));
 
 
     // CATCH 404 AND FORWARD TO ERROR HANDLER

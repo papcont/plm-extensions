@@ -115,7 +115,7 @@ exports.applications = {
             transitionIds          : [1778, 1787, 1789], // alle 3 fuehren nach "Approved"
             approvedLifecycleTitle : 'Approved',
             callbackUrl            : 'https://inf-agreed-file-according.trycloudflare.com/erp/webhooks/lean-change-order',
-            secret                 : 'acf0fcf4362a0cf8d753b545fe2f7ebf757624745219ed44'
+            // secret: nur aus der Umgebung LEAN_CO_WEBHOOK_SECRET (Plan Phase 0) - nie hier eintragen
 
             // Optional: nach 3 gescheiterten Versuchen (30s/2min/10min Backoff) einen Link+Fehlertext
             // in dieses Feld auf dem Change-Order-Item schreiben und danach dieses On-Demand-Script

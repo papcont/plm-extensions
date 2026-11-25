@@ -34,7 +34,7 @@ async function registerTransitionWebhooks(req, config) {
             const response = await axios.post(WEBHOOKS_URL, {
                 callbackUrl : config.callbackUrl,
                 scope       : { 'workflow.transition': buildScopeUrn(req.app.locals.tenant, config.workspaceId, config.workflowId, transitionId) },
-                token       : config.secret
+                token       : getWebhookSecret()
             }, { headers: headers });
 
             // 201 Created returns an empty body - the new hook's id is in the Location header
@@ -114,6 +114,7 @@ async function ensureWebhooksRegistered(app) {
 
     const config = app.locals.applications.erp && app.locals.applications.erp.leanChangeOrderWebhook;
     if (!config || !Array.isArray(config.transitionIds) || config.transitionIds.length === 0 || !config.callbackUrl) return;
+    if (!getWebhookSecret()) { console.log(' ERP: LEAN_CO_WEBHOOK_SECRET not set - Lean Change Order webhooks are not registered'); return; }
 
     const stored = registrations.get();
 
@@ -142,4 +143,10 @@ async function ensureWebhooksRegistered(app) {
 
 }
 
-module.exports = { registerTransitionWebhooks, unregisterWebhook, getServiceHeaders, verifySignature, ensureWebhooksRegistered };
+// Das gemeinsame Webhook-Secret kommt nur aus der Umgebung, nie aus versionierten Settings (Plan Phase 0, PLAT-005/019).
+// Leer = keine Registrierung und jeder eingehende Webhook wird abgelehnt (verifySignature prüft !secret).
+function getWebhookSecret() {
+    return typeof process.env.LEAN_CO_WEBHOOK_SECRET === 'string' ? process.env.LEAN_CO_WEBHOOK_SECRET : '';
+}
+
+module.exports = { registerTransitionWebhooks, unregisterWebhook, getServiceHeaders, verifySignature, ensureWebhooksRegistered, getWebhookSecret };

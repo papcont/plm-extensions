@@ -25,6 +25,10 @@ function sweepDir(dir) {
             if (stats.isFile() && (now - stats.mtimeMs) > MAX_AGE_MS) {
                 fs.unlinkSync(filePath);
                 console.log(' storage cleanup: removed old export ' + filePath);
+            } else if (stats.isDirectory()) {
+                // Exporte liegen je Session in einem Unterordner (lib/storage-paths.js); leere Ordner danach entfernen
+                sweepDir(filePath);
+                if (fs.readdirSync(filePath).length === 0) fs.rmdirSync(filePath);
             }
         } catch (error) {
             // file may have been removed/downloaded concurrently between readdir and stat/unlink - ignore

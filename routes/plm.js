@@ -12,6 +12,7 @@ const { Console }   = require('console');
 const pathUploads   = 'uploads/';
 const urlGraphQL    = 'https://developer.api.autodesk.com/mfg/v3/graphql/public';
 const { validatePLMSession } = require('./landing');
+const storagePaths  = require('../lib/storage-paths');
 
 const tenantDomain             = '.autodeskplm360.net';
 const linkParametersToValidate = ['link', 'linkParent', 'linkChild', 'imageLink', 'fileLink', 'edgeLink'];
@@ -3003,11 +3004,20 @@ router.post('/zip-export', async function(req, res, next) {
 
     let link                = req.body.link;
     let links               = req.body.links ? JSON.parse(req.body.links) : (link ? [link] : []);
-    let fileName            = req.body.fileName || 'export.zip';
+    let fileName            = storagePaths.safeFileName(req.body.fileName, 'export.zip');
     let includeAttachments  = req.body.includeAttachments === 'true';
-    let excelPath           = req.body.excelPath || '';
+    let excelPath           = '';
     let folders             = req.body.folders ? JSON.parse(req.body.folders) : {};   // optional { link : folder name }, e.g. the part number
-    let path                = 'storage/zip-export';
+    let path                = storagePaths.exportPath(req, 'zip-export');
+
+    // excelPath nur aus dem Excel-Export derselben Session, nie beliebige Serverdateien
+    if(req.body.excelPath) {
+        try {
+            excelPath = storagePaths.resolveInside(storagePaths.exportPath(req, 'excel-export'), storagePaths.safeFileName(req.body.excelPath, ''));
+        } catch(error) {
+            return res.status(400).json({ error : true, message : 'Invalid excelPath' });
+        }
+    }
 
     createServerFolderPath(path, false);
 
@@ -3167,6 +3177,14 @@ router.post('/export-attachments', function(req, res, next) {
 
     if(typeof req.body.clearFolder !== 'undefined') clearFolder = (req.body.clearFolder.toLowerCase() === 'true');
     if(typeof req.body.indexFile   !== 'undefined') indexFile   = (  req.body.indexFile.toLowerCase() === 'true');
+
+    // Ziel muss unter storage/ bleiben, sonst ließe sich mit clearFolder ein beliebiger Ordner leeren
+    try {
+        storagePaths.storagePath(rootFolder);
+        storagePaths.storagePath(rootFolder + '/' + subFolder);
+    } catch(error) {
+        return res.status(400).json({ error : true, message : 'Invalid rootFolder/subFolder' });
+    }
 
     if(!Array.isArray(filenamesIn)) filenamesIn = [filenamesIn];
     if(!Array.isArray(filenamesEx)) filenamesEx = [filenamesEx];
@@ -3592,9 +3610,14 @@ router.post('/import-attachment', function(req, res) {
   
     let url               = req.app.locals.tenantLink + '/api/rest/v1/workspaces/' + req.body.wsId + '/items/search';
     let fieldId           = req.body.fieldId;
-    let fileName          = req.body.fileName;
-    let folderName        = req.body.folderName || '';
+    let fileName          = storagePaths.safeFileName(req.body.fileName, '');
+    let folderName        = storagePaths.safeFileName(req.body.folderName || '', '');
     let attachmentsFolder = req.body.attachmentsFolder || '';
+
+    // Pfad aus der Anfrage muss unter storage/ bleiben (sonst ließen sich beliebige Serverdateien nach FM hochladen)
+    try { req.body.path = storagePaths.storagePath(req.body.path).replace(/^storage\/?/, ''); } catch(error) { return res.status(400).json({ error : true, message : 'Invalid path' }); }
+    if(!fileName) return res.status(400).json({ error : true, message : 'Invalid fileName' });
+
     let pathFile          = (folderName === '') ? 'storage/' + req.body.path + '/' + fileName : 'storage/' + req.body.path + '/' + folderName + '/' + fileName;
     
     let link           = (typeof req.body.link           === 'undefined') ? ''          : req.body.link;
@@ -3604,9 +3627,10 @@ router.post('/import-attachment', function(req, res) {
     let updateExisting = (typeof req.body.updateExisting === 'undefined') ? true        : (req.body.updateExisting == 'true');
     let onFailure      = (typeof req.body.onFailure      === 'undefined') ? 'move'      : req.body.onFailure;
     let onSuccess      = (typeof req.body.onSuccess      === 'undefined') ? 'move'      : req.body.onSuccess;
-    let pathFailure    = (typeof req.body.pathFailure    === 'undefined') ? '__failed'  : req.body.pathFailure;
-    let pathSuccess    = (typeof req.body.pathSuccess    === 'undefined') ? '__success' : req.body.pathSuccess;
-    let pathSkipped    = (typeof req.body.pathSkipped    === 'undefined') ? '__skipped' : req.body.pathSkipped;
+    // Ablageordner nur als einfache Namen unter dem geprüften Pfad
+    let pathFailure    = storagePaths.safeFileName(req.body.pathFailure, '__failed');
+    let pathSuccess    = storagePaths.safeFileName(req.body.pathSuccess, '__success');
+    let pathSkipped    = storagePaths.safeFileName(req.body.pathSkipped, '__skipped');
 
     pathFailure = 'storage/' + req.body.path + '/' + pathFailure;
     pathSuccess = 'storage/' + req.body.path + '/' + pathSuccess;
@@ -7614,7 +7638,9 @@ router.post('/excel-export', function(req, res, next) {
     console.log(' ');
     
     let storeFile = (typeof req.body.storeFile === 'undefined') ? true : (req.body.storeFile == 'true');
-    let path      = 'storage/excel-export';
+    let path      = storagePaths.exportPath(req, 'excel-export');
+
+    req.body.fileName = storagePaths.safeFileName(req.body.fileName, 'export.xlsx');
     
 
     if(storeFile) {

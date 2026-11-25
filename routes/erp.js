@@ -104,6 +104,9 @@ router.post('/webhooks/register', async function(req, res) {
     if (!Array.isArray(config.transitionIds) || config.transitionIds.length === 0 || !config.callbackUrl) {
         return res.status(400).json({ success: false, message: 'applications.erp.leanChangeOrderWebhook (transitionIds, callbackUrl) is not configured' });
     }
+    if (!webhookManager.getWebhookSecret()) {
+        return res.status(400).json({ success: false, message: 'LEAN_CO_WEBHOOK_SECRET is not set - webhooks are not registered without a secret' });
+    }
 
     try {
         const results = await webhookManager.registerTransitionWebhooks(req, config);
@@ -219,7 +222,7 @@ router.post('/webhooks/lean-change-order', async function(req, res) {
     const config    = (req.app.locals.applications.erp && req.app.locals.applications.erp.leanChangeOrderWebhook) || {};
     const signature = req.headers['x-adsk-signature'];
 
-    if (!webhookManager.verifySignature(config.secret, req.rawBody, signature)) {
+    if (!webhookManager.verifySignature(webhookManager.getWebhookSecret(), req.rawBody, signature)) {
         console.log(' /erp/webhooks/lean-change-order - rejected: invalid signature');
         return res.status(401).json({ success: false, message: 'Invalid signature' });
     }

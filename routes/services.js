@@ -4,6 +4,15 @@ const querystring    = require('querystring');
 const fs             = require('fs');
 const router         = express.Router();
 const excludeFolders = ['__failed', '__success', '__skipped'];
+const storagePaths   = require('../lib/storage-paths');
+const { validatePLMSession } = require('./landing');
+
+// Storage-Abfragen nur mit Session und nur innerhalb von storage/ (Plan Phase 0 Schritt 5)
+router.use('/storage', validatePLMSession);
+function safeStoragePath(req, res) {
+    try { return storagePaths.storagePath(req.query.path || ''); }
+    catch(error) { res.status(400).json({ error : true, message : 'Invalid path' }); return null; }
+}
 
 
 
@@ -104,7 +113,7 @@ router.get('/storage/folders', function(req, res, next) {
     console.log('  req.query.path    = ' + req.query.path);
     console.log();
 
-    let path = 'storage/' + req.query.path;
+    let path = safeStoragePath(req, res); if(path === null) return;
 
     let response = {
         path    : path,
@@ -138,7 +147,7 @@ router.get('/storage/files', function(req, res, next) {
     console.log();
 
     let limit = (typeof req.query.limit === 'undefined') ? 100 : req.query.limit;
-    let path  = 'storage/' + req.query.path;
+    let path  = safeStoragePath(req, res); if(path === null) return;
 
     let response = {
         path       : path,
@@ -181,7 +190,7 @@ router.get('/storage/contents', function(req, res, next) {
     console.log();
 
     let limit = (typeof req.query.limit === 'undefined') ? 100 : req.query.limit;
-    let path  = 'storage/' + req.query.path;
+    let path  = safeStoragePath(req, res); if(path === null) return;
 
     let response = {
         path                : path,
