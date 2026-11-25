@@ -21,7 +21,7 @@ block body
                 .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='bom')
                     span.hm-label Stückliste
                 .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='map') Verknüpft
-                .button.with-toggle.toggle-on.hm-toggle.hm-agent-only(role='button' tabindex='0' aria-pressed='true' data-part='agent') Assistent
+                .button.with-toggle.toggle-on.hm-toggle.hm-agent-only(role='button' tabindex='0' aria-pressed='true' data-part='agent') Harmonia
                 #header-avatar
 
         #hm-main
@@ -76,9 +76,9 @@ block body
 
                     section#hm-map(aria-label='Verknüpft')
 
-            aside#hm-agent(aria-label='PLM-Assistent')
+            aside#hm-agent(aria-label='Harmonia, PLM-Assistent')
                 header.hm-agent-head
-                    h2 Assistent
+                    h2 Harmonia
                     button#hm-agent-reset.hm-link(type='button') Neues Gespräch
                 #hm-log(aria-live='polite')
                     .hm-hint Fragen Sie zum geöffneten Item, zum Beispiel:
@@ -87,8 +87,8 @@ block body
                         button.hm-ask(type='button') Was ist betroffen, wenn ich dieses Teil ändere?
                         button.hm-ask(type='button') Fasse das Item kurz zusammen.
                 form#hm-form
-                    label.hm-sr(for='hm-input') Frage an den Assistenten
-                    textarea#hm-input(rows='2' maxlength='4000' placeholder='Frage zum Item …')
+                    label.hm-sr(for='hm-input') Frage an Harmonia
+                    textarea#hm-input(rows='2' maxlength='4000' placeholder='Frage an Harmonia …')
                     .hm-form-row
                         label.hm-deep
                             input#hm-deep(type='checkbox')

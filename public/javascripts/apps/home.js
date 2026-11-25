@@ -554,7 +554,7 @@ async function homeAsk(question) {
         }
 
     } catch(error) {
-        $('<div class="hm-error"></div>').text(error.message || 'Der Assistent ist nicht erreichbar.').appendTo('#hm-log');
+        $('<div class="hm-error"></div>').text(error.message || 'Harmonia ist nicht erreichbar.').appendTo('#hm-log');
     }
 
     steps.addClass('finished');
@@ -599,7 +599,7 @@ function homeAddFindings(result) {
         $('<span class="hm-evidence"></span>').text(r.evidence || '').appendTo(li);
     }
 
-    $('<p class="hm-note"></p>').text('Regelbasiert geprüft. Der Text des Assistenten darunter ist eine Erläuterung.').appendTo(card);
+    $('<p class="hm-note"></p>').text('Regelbasiert geprüft. Der Text von Harmonia darunter ist eine Erläuterung.').appendTo(card);
 
 }
 
