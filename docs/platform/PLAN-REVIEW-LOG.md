@@ -137,3 +137,37 @@ Plan-SHA256 nach Anpassung: 4505CA287E8809DE3797A2D61158E01CDB7877DBE9069CB41E79
 Inspektionsbudget (2 Runden) ist damit verbraucht. Die Korrekturen aus Runde 2 sind nicht unabhängig geprüft.
 
 Plan-SHA256: 53EDE0AD7E9AE375C9BC9C0A1CA7E4BA23AFE714688B1936C784C991C60AA208
+
+# Plan „Harmonia – vom Assistenten zu Agentic PLM“ (docs/platform/PLAN-harmonia-agentic.md)
+
+- Gestartet 25.11.2026 mit /claudex-loop. Host/Planer Claude Code (Opus 5.5), Plan-Reviewer Codex CLI (Modell: CLI-Standard), Builder Claude, Inspektion frische Codex-Sitzung.
+- Runden: max. 5 Review, 2 Fix, 2 Inspektion. Auftrag: planen; Bau Stufe 1 + 2 nach Freigabe des geprüften Plans (Nutzer: „Stufe 1 + 2“).
+- Entscheidungen E1–E10 siehe Plan §2.
+
+## Harmonia-Plan Runde 1 (Codex, 284 s, Modell laut CLI gpt-5.6-luna)
+
+- Ergebnis `scratchpad/claudex-harmonia/claudex-h65nmlr5/result.json`, Urteil **REVISE**, 6 Befunde (HARM-001…006), alle im Code bestätigt und angenommen; Dispositionen in `scratchpad/harm-feedback-r1.md`.
+- Plan-SHA256 nach Überarbeitung: 007787A19D0C6BEB16EFAAB5103F801AFC5532556B2B069425FE7A81B571F38C
+
+## Harmonia-Plan Runde 2 (Codex, 157 s)
+
+- Ergebnis `scratchpad/claudex-harmonia/claudex-sicgirxm/result.json`, Urteil **REVISE**, 6 Befunde (HARM-007…012), im Code bestätigt (Parser-Reihenfolge app.js, /agent/reset bei busy, Login ohne regenerate) und angenommen; Dispositionen `scratchpad/harm-feedback-r2.md`.
+- Plan-SHA256 nach Überarbeitung: 6816D93C052F33AC85CC17D5989B4D9CF2E4BA5B360B12F8DA5A77A1FE61694E
+
+## Harmonia-Plan Runde 3 (Codex, 120 s)
+
+- Ergebnis `scratchpad/claudex-harmonia/claudex-pgv5rg7z/result.json`, Urteil **REVISE**, 6 Befunde (HARM-013…018, 5 mittel, 1 niedrig), angenommen; Dispositionen `scratchpad/harm-feedback-r3.md`.
+- Plan-SHA256 nach Überarbeitung: A383D9A68A00B2F01D572BA8361FDF01E4243685F1385A9DE2270D9F63B6D9CE
+
+## Harmonia-Plan Runde 4 (Codex, 256 s)
+
+- Ergebnis `scratchpad/claudex-harmonia/claudex-bolju_qs/result.json`, Urteil **REVISE**, 7 Befunde (HARM-019 hoch, 020–024 mittel, 025 niedrig), HARM-019 im Code bestätigt (Werkzeuge lesen `req.session.headers` je Aufruf), alle angenommen; Dispositionen `scratchpad/harm-feedback-r4.md`.
+- Plan-SHA256 nach Überarbeitung: A011A0DEEC5FAD90D7A5D3FC5DE3CE1AB4648DC23DB698F471DC038C08080B1E
+
+## Harmonia-Plan Runde 5 (Codex, 184 s) – Rundenbudget erschöpft
+
+- Ergebnis `scratchpad/claudex-harmonia/claudex-8_3h87mc/result.json`, Urteil **REVISE**, 5 Befunde (HARM-026/027 hoch, 028/029 mittel, 030 niedrig), alle berechtigt.
+- Vom Host nach Runde 5 eingearbeitet (**nicht mehr unabhängig geprüft**): vollständige Absicht dauerhaft, exklusive Reservierung per `wx` + dokumentierter Ein-Prozess-Betrieb, Absichts-Hash, Operationen bis Abschluss wiederladbar, DOCX-Tabellenorte; Abnahme 10h erweitert.
+- Plan-SHA256: 552BECF02DEA71A364AC763188789FCF4CDE6874DFB0C57A74EBFB6AD14DDF17
+- Stand: kein APPROVED. Entscheidung des Nutzers offen (weitere Prüfrunde oder Bau mit ungeprüften Änderungen nach Runde 5).
+- 25.11.2026 Nutzerentscheidung „Bauen“: Bau von Stufe 1 + 2 mit dem Plan nach Runde 5 **ohne unabhängige Freigabe** (Host-Korrekturen HARM-026…030 ungeprüft). Codex-Inspektion des Codes bleibt Pflicht.
