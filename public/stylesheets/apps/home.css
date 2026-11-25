@@ -214,3 +214,16 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 .hm-body .panel-header .panel-search.button > .button.default { color : var(--c-accent); }
 .hm-body .panel-header .panel-search.button > input { font-size : 12px; height : 20px; line-height : 20px; min-height : 20px; min-width : 0; }
 .hm-body .panel-header .panel-search-actions { max-width : none; min-width : 0; width : auto; }
+
+/* Listen links: je 5 Zeilen (5 x 29 px), Rest per Scrollen; "Alle" = volle Höhe; Fläche darunter weiß (Nutzer 25.11.2026) */
+#hm-list { background : var(--c-paper); gap : 0; }
+#hm-list .hm-list-panel { border-bottom : 1px solid var(--c-line); flex : none; height : 183px; }
+#hm-list .hm-list-panel.expanded { flex : 1; height : auto; }
+#hm-list .hm-list-panel.collapsed { height : 34px; }
+#hm-list .hm-list-all { font-size : 12px; margin-right : 4px; }
+#hm-todo { flex-wrap : nowrap; }
+.hm-todo-label, #hm-status, #hm-todo-hint, #hm-bookmark, #hm-open-fm, #hm-history-toggle { white-space : nowrap; }
+#hm-todo-hint { overflow : hidden; text-overflow : ellipsis; min-width : 0; }
+#hm-list .hm-list-panel { height : 190px; }   /* 5 volle Zeilen */
+/* Kopfleisten-Knöpfe nie kürzen; schrumpfen darf nur das Suchfeld */
+.hm-body #header-toolbar > .button { flex : none; }

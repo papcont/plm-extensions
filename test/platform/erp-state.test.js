@@ -107,3 +107,28 @@ test('Dienstkonto-Token: gleichzeitige Transfers tauschen das Refresh-Token nur 
         tokens.getRefreshToken = origGet; tokens.saveRefreshToken = origSave; manager._http.post = origPost; manager._resetServiceToken();
     }
 });
+
+test('Webhook-Warteschlange: ohne Zeitstempel kein Transferschlüssel, Fehlschläge werden begrenzt wiederholt (REV-PLAT-006/007)', () => {
+    dataStore.setTenant(T1);
+    dataStore.writeJson('erp', 'processed.json', {});
+    const a = { resourceUrn : 'urn:adsk.plm:tenant.workspace.item:T.1033.7', hook : { scope : { 'workflow.transition' : 'urn:x.1778' } } };
+    const b = Object.assign({}, a, { id : 'evt-2' });
+    assert.equal(replay.claim(a, Buffer.from(JSON.stringify(a))), 'new');
+    assert.equal(replay.claim(b, Buffer.from(JSON.stringify(b))), 'new', 'zweite Ausführung ohne Zeitstempel wird nicht unterdrückt');
+
+    const raw = Buffer.from(JSON.stringify(a));
+    replay.finish(a, raw, false);
+    assert.deepEqual(replay.dueRetries(), [], 'erst nach Wartezeit fällig');
+    const age = (ms) => { const s = dataStore.readJson('erp', 'processed.json', {}, null); for(const k of Object.keys(s)) s[k].at -= ms; dataStore.writeJson('erp', 'processed.json', s); };
+    for(let i = 0; i < replay.RETRY_MS.length; i++) {
+        age(replay.RETRY_MS[i] + 1);
+        const due = replay.dueRetries().filter(e => e.body.resourceUrn === a.resourceUrn && !e.body.id);
+        assert.equal(due.length, 1, 'Versuch ' + (i + 2) + ' fällig');
+        assert.equal(due[0].rawBody.toString(), raw.toString(), 'Rohtext gespeichert');
+        assert.equal(replay.claim(due[0].body, due[0].rawBody), 'new');
+        replay.finish(due[0].body, due[0].rawBody, false);
+    }
+    age(24 * 60 * 60 * 1000);
+    assert.equal(replay.dueRetries().filter(e => !e.body.id).length, 0, 'nach allen Versuchen nicht mehr fällig');
+    assert.deepEqual(replay.exhausted(), [a.resourceUrn]);
+});

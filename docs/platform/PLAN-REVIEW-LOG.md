@@ -119,3 +119,21 @@ Dies ist die letzte vorgesehene Runde (5/5). Bitte nur noch materielle Defekte m
 Zusätzlich (Host, Befund des Nutzers „No Permission … workspace 14“): `/home`, „Öffnen in …“ und Assistent fragen nur Reiter ab, die der Workspace hat (90 Workspaces auf contelosuxdemo ausgewertet).
 
 Plan-SHA256 nach Anpassung: 4505CA287E8809DE3797A2D61158E01CDB7877DBE9069CB41E79577428F3FA05
+
+## Code-Inspektion 2 (Codex, frische Sitzung, 25.11.2026)
+
+- Basis `8c812c3e`, Stand `6bfd3f2c`, Ergebnis `scratchpad/claudex-inspect/claudex-illabsj9/result.json`, 355 s. Urteil **REVISE**, 7 Befunde, vom Host nachgeprüft.
+
+| Befund | Einordnung | Umsetzung |
+|---|---|---|
+| REV-PLAT-001 „Starten …“ ohne Server-Endpunkt | wie PLAT-REV-001 | offen: Entscheidung des Nutzers |
+| REV-PLAT-002 Dienstkonto-Token in `req.session` des Webhooks | bestätigt, hoch | Verarbeitung `processLeanChangeOrderEvent(app, body, rawBody)` mit eigenem Arbeitsobjekt, nie die HTTP-Session |
+| REV-PLAT-003 Export-Ordner nur Admin | bewusste Entscheidung | Plan präzisiert: Excel/ZIP je Session, gemeinsame Ablagen exports/downloads nur Admin |
+| REV-PLAT-004 Sourcing-Fehler als leere Liste | bestätigt | ohne Modul supplier keine Abfrage, Fehler wird angezeigt; `shell.modules` an den Browser |
+| REV-PLAT-005 `/services` ohne Matrix | bestätigt | `catalog.api.services` + `requireApiModule('services')`, Test über alle Routen; Drucker-Simulation nur `dev` |
+| REV-PLAT-006 Transferschlüssel ohne Zeitstempel | bestätigt | Transferschlüssel nur mit Zeitstempel, sonst nur Ereignisschlüssel |
+| REV-PLAT-007 Quittung vor Verarbeitung ohne Wiederholung | bestätigt | Nachricht wird beim Annehmen gespeichert; Fehlschlag/Absturz → Wiederholung nach 5 min, 30 min, 2 h (Zeitgeber alle 5 min), danach Warnung beim Start |
+
+Inspektionsbudget (2 Runden) ist damit verbraucht. Die Korrekturen aus Runde 2 sind nicht unabhängig geprüft.
+
+Plan-SHA256: 53EDE0AD7E9AE375C9BC9C0A1CA7E4BA23AFE714688B1936C784C991C60AA208

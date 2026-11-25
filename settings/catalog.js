@@ -774,6 +774,15 @@ module.exports = {
         }
     ],
     api : {
+        // /services (REV-PLAT-005): erstes Pfadsegment -> Modul; 'dev' nur im Entwicklungsmodus
+        services : {
+            "/storage" : "core",
+            "/chrome" : [ "integration" ],
+            "/chrome-installer" : [ "integration" ],
+            "/get-printer-status" : [ "dev" ],
+            "/submit-print-job" : [ "dev" ],
+            "/resupply" : [ "dev" ]
+        },
         plm : {
             "/clear-cache": [
                 "admin"

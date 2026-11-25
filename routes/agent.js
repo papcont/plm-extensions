@@ -256,7 +256,12 @@ router.post('/chat', async function(req, res) {
                     return { type : 'tool_result', tool_use_id : use.id, content : JSON.stringify(tools.cap(result)) };
                 } catch(error) {
                     if(controller.signal.aborted) throw error;
-                    const text = error instanceof tools.ToolError ? error.message : 'FM-Fehler ' + (error.response?.status || error.code || '');
+                    // FM antwortet mit 403 auch, wenn ein Workspace einen Reiter gar nicht hat: das ist kein Rechteproblem
+                    const fmMessage = String((error.response && error.response.data && (error.response.data.message || error.response.data.errorMessage || JSON.stringify(error.response.data))) || '');
+                    const noTab = error.response?.status === 403 && /given tab|tab/i.test(fmMessage);
+                    const text = error instanceof tools.ToolError ? error.message
+                        : noTab ? 'Dieser Workspace hat den angefragten Reiter nicht (keine Frage der Berechtigung).'
+                        : 'FM-Fehler ' + (error.response?.status || error.code || '');
                     return { type : 'tool_result', tool_use_id : use.id, is_error : true, content : text };
                 }
             }));

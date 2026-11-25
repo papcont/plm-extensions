@@ -397,12 +397,17 @@ async function checkDataQuality(ctx, { link }) {
     // R6 Offene Change-Prozesse seit N Tagen ohne Workflow-Bewegung (FM liefert kein Erstelldatum, nur den letzten Workflow-Schritt)
     const days  = quality.openProcessDays || 30;
     const label = 'Offene Change-Prozesse über ' + days + ' Tage ohne Bewegung';
-    const cp    = await getChangeProcesses(ctx, { link });
-    const open  = cp.processes.filter(p => !/closed|complete|completed|abgeschlossen|released|freigegeben|cancel|rejected|abgelehnt/i.test(p.state));
-    const old   = open.filter(p => p.lastActivity && (Date.now() - Date.parse(p.lastActivity)) > days * 86400000);
-    if(old.length) add('R6', label, 'finding', 'medium', old.map(p => p.title + ' (' + p.state + ', letzte Bewegung ' + String(p.lastActivity).slice(0, 10) + ')').join(', '));
-    else if(open.some(p => !p.lastActivity)) add('R6', label, 'incomplete', 'info', 'für ' + open.filter(p => !p.lastActivity).length + ' Prozesse liefert FM keinen Workflow-Verlauf');
-    else add('R6', label, 'ok', 'info', cp.processes.length + ' Prozesse, ' + open.length + ' offen, keiner überfällig');
+    // nur wenn der Workspace den Reiter hat; sonst meldet FM 403 "no access to the given tab" (kein Rechteproblem)
+    const tabs  = await workspaceTabs(ctx, wsId);
+    if(tabs && !tabs.includes('WORKFLOW_REFERENCES')) skip('R6', label, 'Workspace hat keinen Reiter Change-Prozesse');
+    else {
+        const cp    = await getChangeProcesses(ctx, { link });
+        const open  = cp.processes.filter(p => !/closed|complete|completed|abgeschlossen|released|freigegeben|cancel|rejected|abgelehnt/i.test(p.state));
+        const old   = open.filter(p => p.lastActivity && (Date.now() - Date.parse(p.lastActivity)) > days * 86400000);
+        if(old.length) add('R6', label, 'finding', 'medium', old.map(p => p.title + ' (' + p.state + ', letzte Bewegung ' + String(p.lastActivity).slice(0, 10) + ')').join(', '));
+        else if(open.some(p => !p.lastActivity)) add('R6', label, 'incomplete', 'info', 'für ' + open.filter(p => !p.lastActivity).length + ' Prozesse liefert FM keinen Workflow-Verlauf');
+        else add('R6', label, 'ok', 'info', cp.processes.length + ' Prozesse, ' + open.length + ' offen, keiner überfällig');
+    }
 
     results.sort((a, b) => a.id.localeCompare(b.id));
     return { item : text(item.title), lifecycle, link, results };

@@ -515,8 +515,11 @@
     // Service-BOM parts of this asset; parts Intelligent Sourcing knows (matched by title) get a deep link.
     // Condition -> part -> sourcing is the Operate -> Source hand-off; nothing is written from here.
     function loadParts(ws, dms, desc) {
+        // Sourcing nur mit gebuchtem Modul supplier; ein Fehler wird angezeigt, nicht als leere Liste ausgegeben (REV-PLAT-004)
+        var sourcingOn = !(typeof shell !== 'undefined' && shell.modules && shell.modules.indexOf('supplier') < 0);
+        var sourcingFailed = false;
         $.when($.getJSON('/iot/asset-parts?wsId=' + encodeURIComponent(ws) + '&assetId=' + encodeURIComponent(dms)),
-               $.getJSON('/sourcing/items').then(function (r) { return r; }, function () { return $.Deferred().resolve({ data: [] }); }))
+               sourcingOn ? $.getJSON('/sourcing/items').then(function (r) { return r; }, function () { sourcingFailed = true; return $.Deferred().resolve({ data: [] }); }) : { data: [] })
             .done(function (p, s) {
                 var parts = (p[0].data && p[0].data.parts) || [], known = {};
                 ((s && (s.data || (s[0] && s[0].data))) || []).forEach(function (i) { known[String(i.title).toLowerCase()] = i.id; });
@@ -530,6 +533,7 @@
                         '<strong>' + (link || '') + '</strong></div>';
                 });
                 if (!rows.length) return;
+                if (sourcingFailed) rows.unshift('<div class="cm-case-row"><span>Beschaffungsdaten konnten nicht geladen werden.</span></div>');
                 $('#cm-parts-list').html(rows.join(''));
                 $('#cm-parts').show();
             });

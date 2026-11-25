@@ -100,6 +100,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     // Shell (public/javascripts/framework/shell.js): freigegebene Kontext-Apps mit den Workspace-IDs ihrer Rollen
     app.locals.shell = {
         home : platform.isAppEnabled('apps/home'),
+        modules : platform.compat ? null : platform.modules,
         start : (settings.common.startActions || [])
             .filter(function(a) { return platform.isModuleEnabled(a.module); })
             .map(function(a) { const ids = settings.common.workspaceIds || {}; return { title : a.title, field : a.field, toWsId : Number(ids[a.to]), wsIds : a.from.map(function(r) { return Number(ids[r]); }).filter(Boolean) }; })
@@ -153,7 +154,13 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     // last run (e.g. tunnel restarted) - never blocks server startup, just logs on failure.
     require('./services/erpWebhookManager').ensureWebhooksRegistered(app, platform.isModuleEnabled('integration'))
         .catch(function(error) { console.log(' ERP: webhook auto-registration failed - ' + error.message); });
-    if(platform.isModuleEnabled('integration')) for(const urn of require('./services/erpWebhookReplay').abandoned()) console.log(' WARNUNG ERP: Webhook-Verarbeitung abgebrochen (Absturz?), bitte Transfer prüfen: ' + urn);
+    if(platform.isModuleEnabled('integration')) {
+        const replay = require('./services/erpWebhookReplay');
+        for(const urn of replay.abandoned()) console.log(' WARNUNG ERP: Webhook-Verarbeitung abgebrochen (Absturz?), wird erneut versucht: ' + urn);
+        for(const urn of replay.exhausted()) console.log(' WARNUNG ERP: Webhook-Transfer nach allen Versuchen fehlgeschlagen, bitte prüfen: ' + urn);
+        // Warteschlange fehlgeschlagener Ereignisse (REV-PLAT-007): alle 5 Minuten fällige Wiederholungen verarbeiten
+        setInterval(function() { require('./routes/erp').retryFailedEvents(app).catch(function(e) { console.log(' ERP: Wiederholung fehlgeschlagen - ' + e.message); }); }, 5 * 60 * 1000).unref();
+    }
 
     // storage/zip-export and storage/excel-export are never cleared on write - sweep files older
     // than 48h on startup and every 6h after.
@@ -201,9 +208,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.use('/plm', modules.requireApiModule('plm'), plm);
     app.use('/vault', modules.requireModule('integration'), vault);
     app.use('/aps', modules.requireApiModule('aps'), aps);
-    app.use('/services/chrome', modules.requireModule('integration'));
-    app.use('/services/chrome-installer', modules.requireModule('integration'));   // Chrome-Konfiguration/Installer gehören zu integration (PLAT-017)
-    app.use('/services', services);
+    app.use('/services', modules.requireApiModule('services'), services);   // Endpunkt-Matrix im Katalog (PLAT-017, REV-PLAT-005)
     app.use('/erp', modules.requireModule('integration'), guards.requireSessionExcept(['/webhooks/lean-change-order']), erp);
     app.use('/iot', modules.requireModule('iot'), guards.requireSessionExcept(['/uplink']), iot);
     app.use('/sourcing', modules.requireModule('supplier'), landing.validatePLMSession, sourcing);

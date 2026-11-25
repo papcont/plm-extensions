@@ -36,6 +36,15 @@ test('jeder /plm- und /aps-Endpunkt ist klassifiziert, nur bekannte Module', () 
         for (const [ep, need] of Object.entries(matrix)) for (const m of [].concat(need)) assert.ok(known.has(m), area + ep + ' -> unbekanntes Modul ' + m);
     }
     for (const app of catalog.apps) assert.ok(known.has(app.module) || app.module === 'dev', app.id + ' -> ' + app.module);
+    // /services: jedes erste Pfadsegment klassifiziert (REV-PLAT-005)
+    const segments = [...new Set(endpoints('routes/services.js').map(e => '/' + e.split('/').filter(Boolean)[0]))];
+    const missingServices = segments.filter(s => !(s in catalog.api.services));
+    assert.deepEqual(missingServices, [], 'services ohne Klassifizierung: ' + missingServices.join(', '));
+    for (const need of Object.values(catalog.api.services)) for (const m of [].concat(need)) assert.ok(known.has(m) || m === 'dev', 'services -> unbekanntes Modul ' + m);
+    const coreOnly = modules.resolve(catalog, [], {});
+    assert.equal(coreOnly.isApiAllowed('services', '/storage/folders'), true);
+    assert.equal(coreOnly.isApiAllowed('services', '/chrome-installer'), false);
+    assert.equal(coreOnly.isApiAllowed('services', '/resupply'), false, 'Drucker-Simulation nur im Entwicklungsmodus');
 });
 
 test('Freigabe-Regeln: fehlt modules -> altes Verhalten, [] -> nur core, unbekannt -> Fehler, servicesEnabled schaltet nur ab', () => {

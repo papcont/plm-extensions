@@ -5,7 +5,7 @@
 
 let homeLink  = '';
 // Details sind anfangs aus und werden bei Bedarf über die Kopfleiste eingeblendet (Nutzer 25.11.2026)
-let homeParts = { list : true, details : false, viewer : true, bom : true, map : true, agent : true, lists : { recents : true, bookmarks : false, mow : false } };
+let homeParts = { list : true, details : false, viewer : true, bom : true, map : true, agent : true, lists : { recents : true, bookmarks : true, mow : true }, listExpanded : null };
 let homeAgentBusy = false;
 let homeDetailsFallback = false;   // ohne Viewer und Bilder stehen die Details in der Mitte, auch wenn der Schalter aus ist
 
@@ -26,18 +26,29 @@ $(document).ready(function() {
     try { Object.assign(homeParts, JSON.parse(localStorage.getItem(HOME_STORE) || '{}')); } catch(e) {}
 
     // gespeicherter Stand aus der Zeit, als mehrere Listen offen sein durften: nur die erste offene behalten
-    let firstOpen = Object.keys(homeParts.lists).find(function(key) { return homeParts.lists[key]; });
-    for(const key of Object.keys(homeParts.lists)) homeParts.lists[key] = (key === firstOpen);
 
-    // Listen links auf- und zuklappen (Klick auf die Kopfzeile), immer höchstens eine offen; anfangs "Zuletzt angesehen"
+    // Listen links: je höchstens 5 Zeilen sichtbar (Rest per Scrollen), Kopfzeile klappt auf/zu,
+    // "Alle" zeigt eine Liste in voller Höhe und klappt die anderen zu (Nutzer 25.11.2026)
+    $('#hm-list .hm-list-panel').each(function() {
+        const id = $(this).attr('id');
+        $('<button type="button" class="hm-link hm-list-all"></button>').prependTo($(this).find('.panel-controls').first())
+            .text('Alle').attr('aria-pressed', 'false')
+            .click(function(e) {
+                e.stopPropagation();
+                homeParts.listExpanded = (homeParts.listExpanded === id) ? null : id;
+                if(homeParts.listExpanded) homeParts.lists[id] = true;
+                try { localStorage.setItem(HOME_STORE, JSON.stringify(homeParts)); } catch(e) {}
+                homeApplyParts();
+            });
+    });
     $('#hm-list .panel-header').attr('role', 'button').attr('tabindex', '0').on('click keydown', function(e) {
         if($(e.target).closest('.button').length) return;
         if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
         const id = $(this).closest('.hm-list-panel').attr('id');
-        const open = !homeParts.lists[id];
-        for(const key of Object.keys(homeParts.lists)) homeParts.lists[key] = false;   // immer nur eine Liste offen
-        homeParts.lists[id] = open;
+        if(homeParts.listExpanded && homeParts.listExpanded !== id) homeParts.listExpanded = null;   // andere Liste öffnen beendet "Alle"
+        homeParts.lists[id] = !homeParts.lists[id];
+        if(!homeParts.lists[id] && homeParts.listExpanded === id) homeParts.listExpanded = null;
         try { localStorage.setItem(HOME_STORE, JSON.stringify(homeParts)); } catch(e) {}
         homeApplyParts();
     });
@@ -104,8 +115,12 @@ function homeApplyParts() {
 
     $('#hm-main').toggleClass('no-list', !homeParts.list).toggleClass('with-agent', homeParts.agent && $('body').hasClass('has-agent'));
     $('#hm-map').toggleClass('off', !homeParts.map);
+    $('#hm-list').toggleClass('has-expanded', !!homeParts.listExpanded);
     $('.hm-list-panel').each(function() {
-        const open = !!homeParts.lists[$(this).attr('id')];
+        const id       = $(this).attr('id');
+        const expanded = homeParts.listExpanded === id;
+        const open     = expanded || (!homeParts.listExpanded && !!homeParts.lists[id]);
+        $(this).toggleClass('expanded', expanded).find('.hm-list-all').attr('aria-pressed', String(expanded)).text(expanded ? 'Weniger' : 'Alle');
         $(this).toggleClass('collapsed', !open).children('.panel-header').attr('aria-expanded', String(open));
     });
 

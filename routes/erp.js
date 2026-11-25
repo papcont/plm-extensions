@@ -226,7 +226,6 @@ async function notifyTransferFailure(req, changeOrder, changeOrderData, failedIt
 
 router.post('/webhooks/lean-change-order', async function(req, res) {
 
-    const config    = (req.app.locals.applications.erp && req.app.locals.applications.erp.leanChangeOrderWebhook) || {};
     const signature = req.headers['x-adsk-signature'];
 
     if (!webhookManager.verifySignature(webhookManager.getWebhookSecret(), req.rawBody, signature)) {
@@ -250,6 +249,18 @@ router.post('/webhooks/lean-change-order', async function(req, res) {
     // the BOM, ensuring products/lines in Dolibarr) can take a while and runs after this.
     res.status(200).json({ success: true, message: 'Webhook received' });
 
+    processLeanChangeOrderEvent(req.app, req.body, req.rawBody);
+
+});
+
+// Verarbeitung eines Lean-Change-Order-Ereignisses, auch für Wiederholungen aus der Warteschlange (REV-PLAT-007).
+// Arbeitet mit einem eigenen Objekt { app, body, session } statt der HTTP-Anfrage: das Dienstkonto-Token landet so
+// nie in einer Browser-Session (REV-PLAT-002).
+async function processLeanChangeOrderEvent(app, body, rawBody) {
+
+    const config = (app.locals.applications.erp && app.locals.applications.erp.leanChangeOrderWebhook) || {};
+    const req    = { app, body, session : {}, headers : {} };
+
     let processed = false;
     try {
 
@@ -262,7 +273,7 @@ router.post('/webhooks/lean-change-order', async function(req, res) {
 
         const changeOrder = parseItemUrn(resourceUrn);
 
-        req.session.headers = await webhookManager.getServiceHeaders(req);
+        req.session.headers = await webhookManager.getServiceHeaders(req);   // nur im Arbeitsobjekt
 
         // `.lifecycle` is the item's REVISION lifecycle (Unreleased/Released) - a different axis
         // entirely from the workflow step. The actual workflow state (Creation/Review/Approved/...)
@@ -327,9 +338,18 @@ router.post('/webhooks/lean-change-order', async function(req, res) {
     } catch (error) {
         console.log(' /erp/webhooks/lean-change-order - error: ' + (error.response ? JSON.stringify(error.response.data) : error.message));
     } finally {
-        replay.finish(req.body, req.rawBody, processed);
+        replay.finish(body, rawBody, processed);
     }
+}
 
-});
+// Fehlgeschlagene Ereignisse aus der Warteschlange erneut verarbeiten (begrenzte Versuche, wachsende Abstände)
+async function retryFailedEvents(app) {
+    for (const event of replay.dueRetries()) {
+        if (replay.claim(event.body, event.rawBody) !== 'new') continue;
+        console.log(' ERP: Webhook-Ereignis wird erneut verarbeitet (Versuch ' + (event.attempts + 1) + '): ' + (event.body && event.body.resourceUrn));
+        await processLeanChangeOrderEvent(app, event.body, event.rawBody);
+    }
+}
 
 module.exports = router;
+module.exports.retryFailedEvents = retryFailedEvents;
