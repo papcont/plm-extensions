@@ -128,7 +128,7 @@ function setUIEvents() {
                 link      : workspace.link,
                 name      : workspace.label,
                 color     : colors.list[workspace.colorIndex].split('#')[1],
-                fieldsIn  : workspace.fieldsIn || [],
+                fieldsIn  : workspace.exportFieldsIn || workspace.fieldsIn || [],
                 fieldsEx  : workspace.fieldsEx || [],
                 colWidths : []
             });
@@ -139,8 +139,11 @@ function setUIEvents() {
             sheets     : sheets
         }, function(response) {
             $('#overlay').hide();
-            let url = document.location.href.split('/instances')[0] + '/' + response.data.fileUrl;
-            document.getElementById('frame-download').src = url;
+            if(response.error) { showErrorMessage('Excel Export', 'The export failed: ' + (response.message || 'please reload the page and sign in again.')); return; }
+            document.getElementById('frame-download').src = document.location.origin + '/' + response.data.fileUrl;
+        }).fail(function() {
+            $('#overlay').hide();
+            showErrorMessage('Excel Export', 'The export failed, please reload the page and sign in again.');
         });
         
     });
