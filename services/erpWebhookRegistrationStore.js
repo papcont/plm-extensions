@@ -1,30 +1,38 @@
-// Persists which Lean Change Order webhook hookIds are currently registered at Autodesk for
-// which callbackUrl - lets the server tell "still valid, nothing to do" apart from "callback URL
-// changed (e.g. tunnel restarted), re-register" on every startup. File-backed for the same reason
-// as erpHistoryStore.js/erpServiceAccountStore.js.
+// Welche Lean-Change-Order-Webhooks bei Autodesk registriert sind, mit vollständigem Fingerabdruck der Konfiguration
+// (Tenant, Workspace, Workflow, sortierte Transition-IDs, Callback-URL), damit jede Abweichung neu registriert (PLAT-031).
+// Dazu die ausstehenden Abmeldungen, die ohne Dienstkonto-Token nicht sofort möglich waren (PLAT-032).
+// Ablage: data/<tenant>/erp/ (PLAT-021/024).
 
-const fs   = require('fs');
-const path = 'storage/erp';
-const file = path + '/webhook-registration.json';
+const dataStore = require('../lib/data-store');
 
-function ensureFolder() {
-    if (!fs.existsSync(path)) fs.mkdirSync(path, { recursive: true });
-}
-
+// { fingerprint, callbackUrl, registrations : [{ transitionId, hookId }], updatedAt } oder null
 function get() {
-    ensureFolder();
-    if (!fs.existsSync(file)) return null;
-    try {
-        return JSON.parse(fs.readFileSync(file, 'utf8'));
-    } catch (error) {
-        return null;
-    }
+    const stored = dataStore.readJson('erp', 'webhook-registration.json', null, 'storage/erp/webhook-registration.json');
+    return stored && Array.isArray(stored.registrations) ? stored : null;
 }
 
-// registrations: [{ transitionId, hookId }]
-function save(callbackUrl, registrations) {
-    ensureFolder();
-    fs.writeFileSync(file, JSON.stringify({ callbackUrl: callbackUrl, registrations: registrations, updatedAt: new Date().toISOString() }, null, 2));
+function save(fingerprint, callbackUrl, registrations) {
+    dataStore.writeJson('erp', 'webhook-registration.json', { fingerprint : fingerprint, callbackUrl : callbackUrl, registrations : registrations, updatedAt : new Date().toISOString() });
 }
 
-module.exports = { get, save };
+function clear() {
+    dataStore.writeJson('erp', 'webhook-registration.json', null);
+}
+
+// ---------- ausstehende Abmeldungen ----------
+
+function getCleanup() {
+    return dataStore.readJson('erp', 'cleanup.json', [], null);
+}
+
+function addCleanup(hookIds, reason) {
+    const pending = getCleanup();
+    for(const hookId of hookIds) if(hookId && !pending.some(function(p) { return p.hookId === hookId; })) pending.push({ hookId : hookId, reason : reason, attempts : 0, since : new Date().toISOString() });
+    dataStore.writeJson('erp', 'cleanup.json', pending);
+}
+
+function setCleanup(pending) {
+    dataStore.writeJson('erp', 'cleanup.json', pending);
+}
+
+module.exports = { get, save, clear, getCleanup, addCleanup, setCleanup };

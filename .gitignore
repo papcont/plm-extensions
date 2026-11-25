@@ -39,3 +39,9 @@ mebom-*.png
 ux-*.png
 # local research material incl. a code-signing certificate (.pfx): never commit
 knowledge/
+
+# interne Zustandsdateien je Tenant (Plan Phase 0 Schritt 7b)
+/data/
+# lokale Schlüssel
+/keys/*.txt
+/keys/*.key

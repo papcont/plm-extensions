@@ -1,37 +1,41 @@
-// Persists the refresh token of whichever user is designated as the "service account" for
-// unattended work (currently the Lean Change Order webhook - see erpWebhookManager.js). Captured
-// automatically the next time that person logs into the app normally (routes/landing.js), no
-// separate login flow needed. File-backed for the same reason as erpHistoryStore.js - avoids a
-// native DB dependency for a single small piece of state that must survive server restarts.
+// Refresh-Token des Dienstkontos für unbeaufsichtigte Arbeit (Lean-Change-Order-Webhook, siehe erpWebhookManager.js).
+// Gespeichert wird nur der Token des konfigurierten Dienstkontos (erpServiceAccountEmail), nie der anderer Nutzer
+// (Plan PLAT-023). Ablage: data/<tenant>/erp/service-tokens.json (nicht ausgeliefert, PLAT-021).
 
-const fs   = require('fs');
-const path = 'storage/erp';
-const file = path + '/service-tokens.json';
+const dataStore = require('../lib/data-store');
 
-function ensureFolder() {
-    if (!fs.existsSync(path)) fs.mkdirSync(path, { recursive: true });
+const LEGACY = 'storage/erp/service-tokens.json';
+
+function same(a, b) {
+    return typeof a === 'string' && typeof b === 'string' && a.length > 0 && a.toLowerCase() === b.toLowerCase();
 }
 
 function readAll() {
-    ensureFolder();
-    if (!fs.existsSync(file)) return {};
-    try {
-        return JSON.parse(fs.readFileSync(file, 'utf8'));
-    } catch (error) {
-        return {};
-    }
+    return dataStore.readJson('erp', 'service-tokens.json', {}, LEGACY);
 }
 
-function saveRefreshToken(email, refreshToken) {
-    const tokens = readAll();
-    tokens[email] = { refreshToken: refreshToken, updatedAt: new Date().toISOString() };
-    ensureFolder();
-    fs.writeFileSync(file, JSON.stringify(tokens, null, 2));
+// Speichert nur, wenn email dem Dienstkonto entspricht; alle anderen Einträge werden dabei verworfen
+function saveRefreshToken(email, refreshToken, serviceAccountEmail) {
+    if(!same(email, serviceAccountEmail) || !refreshToken) return false;
+    dataStore.writeJson('erp', 'service-tokens.json', { [serviceAccountEmail.toLowerCase()] : { refreshToken : refreshToken, updatedAt : new Date().toISOString() } });
+    return true;
 }
 
 function getRefreshToken(email) {
-    const entry = readAll()[email];
-    return entry ? entry.refreshToken : null;
+    const all = readAll();
+    const key = Object.keys(all).find(function(k) { return same(k, email); });
+    return key ? all[key].refreshToken : null;
 }
 
-module.exports = { saveRefreshToken, getRefreshToken };
+// Beim Start: fremde Einträge aus der alten Datei entfernen
+function prune(serviceAccountEmail) {
+    const all  = readAll();
+    const keep = Object.keys(all).filter(function(k) { return same(k, serviceAccountEmail); });
+    if(keep.length === Object.keys(all).length) return 0;
+    const next = {};
+    for(const k of keep) next[k.toLowerCase()] = all[k];
+    dataStore.writeJson('erp', 'service-tokens.json', next);
+    return Object.keys(all).length - keep.length;
+}
+
+module.exports = { saveRefreshToken, getRefreshToken, prune };

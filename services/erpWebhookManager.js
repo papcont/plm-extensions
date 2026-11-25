@@ -80,7 +80,7 @@ async function getServiceHeaders(req) {
 
     // Refresh tokens rotate on use - the one just spent is now invalid, so the new one must be
     // saved immediately or the next webhook call would fail.
-    serviceAccount.saveRefreshToken(email, response.data.refresh_token);
+    serviceAccount.saveRefreshToken(email, response.data.refresh_token, email);
 
     return {
         'Content-Type' : 'application/json',
@@ -110,36 +110,85 @@ function verifySignature(secret, rawBody, signatureHeader) {
 // uses the service account's own refresh token (getServiceHeaders) instead of an interactive
 // req.session, since there is no logged-in admin at boot. No-ops quietly if the feature isn't
 // configured or the service account hasn't logged in yet (same as any other unattended path here).
-async function ensureWebhooksRegistered(app) {
+// Fingerabdruck der gewünschten Registrierung: jede Abweichung (auch andere Transition-IDs gleicher Anzahl) -> neu registrieren (PLAT-031)
+function fingerprint(app, config) {
+    return JSON.stringify([String(app.locals.tenant).toLowerCase(), config.workspaceId, config.workflowId,
+        (config.transitionIds || []).map(String).sort(), config.callbackUrl]);
+}
 
-    const config = app.locals.applications.erp && app.locals.applications.erp.leanChangeOrderWebhook;
-    if (!config || !Array.isArray(config.transitionIds) || config.transitionIds.length === 0 || !config.callbackUrl) return;
-    if (!getWebhookSecret()) { console.log(' ERP: LEAN_CO_WEBHOOK_SECRET not set - Lean Change Order webhooks are not registered'); return; }
+async function hookExists(fakeReq, hookId) {
+    const headers = Object.assign({}, fakeReq.session.headers, { 'X-Tenant': fakeReq.app.locals.tenant.toUpperCase() });
+    try { await axios.get(WEBHOOKS_URL + '/' + hookId, { headers: headers }); return true; }
+    catch (error) { if (error.response && error.response.status === 404) return false; throw error; }
+}
 
-    const stored = registrations.get();
-
-    if (stored && stored.callbackUrl === config.callbackUrl && stored.registrations.length === config.transitionIds.length) {
-        console.log(' ERP: Lean Change Order webhooks already registered for ' + config.callbackUrl);
-        return;
+// Ausstehende Abmeldungen abarbeiten (beim Start und nach Login des Dienstkontos). Ohne Dienstkonto-Token bleiben sie
+// „ausstehend“ und werden als Warnung gemeldet; „erledigt“ erst, wenn alle bekannten Hooks weg sind (PLAT-032).
+async function runCleanup(app) {
+    const pending = registrations.getCleanup();
+    if (!pending.length) return { done: true, pending: 0 };
+    let headers;
+    try { headers = await getServiceHeaders({ app: app }); }
+    catch (error) {
+        console.log(' WARNUNG ERP: ' + pending.length + ' Webhook-Abmeldung(en) ausstehend, kein Dienstkonto-Token (' + error.message + ')');
+        return { done: false, pending: pending.length };
     }
-
-    const headers = await getServiceHeaders({ app: app });
     const fakeReq = { app: app, session: { headers: headers } };
-
-    if (stored && Array.isArray(stored.registrations)) {
-        for (const registration of stored.registrations) {
-            try { await unregisterWebhook(fakeReq, registration.hookId); } catch (error) { /* best-effort - hook may already be gone */ }
+    const left = [];
+    for (const entry of pending) {
+        try { await unregisterWebhook(fakeReq, entry.hookId); }
+        catch (error) {
+            if (error.response && error.response.status === 404) continue;   // schon weg
+            left.push(Object.assign({}, entry, { attempts: (entry.attempts || 0) + 1, lastError: String(error.message || error) }));
         }
     }
+    registrations.setCleanup(left);
+    if (left.length) console.log(' WARNUNG ERP: ' + left.length + ' Webhook-Abmeldung(en) weiterhin ausstehend');
+    else console.log(' ERP: alle ausstehenden Webhook-Abmeldungen erledigt');
+    return { done: left.length === 0, pending: left.length };
+}
 
-    const results       = await registerTransitionWebhooks(fakeReq, config);
-    const successful     = results.filter(function(r) { return r.success; });
-    const failed         = results.filter(function(r) { return !r.success; });
+// Beim Serverstart (app.js): Registrierung mit der Konfiguration abgleichen. enabled=false (Modul integration aus oder
+// kein Secret) -> vorhandene Hooks abmelden. Sonst bei jeder Abweichung oder fehlendem Hook alt abmelden, neu registrieren.
+async function ensureWebhooksRegistered(app, enabled) {
 
-    registrations.save(config.callbackUrl, successful.map(function(r) { return { transitionId: r.transitionId, hookId: r.hookId }; }));
+    const config = app.locals.applications.erp && app.locals.applications.erp.leanChangeOrderWebhook;
+    const stored = registrations.get();
+    const configured = config && Array.isArray(config.transitionIds) && config.transitionIds.length > 0 && config.callbackUrl;
+    const active = enabled !== false && configured && !!getWebhookSecret();
+
+    if (!active) {
+        if (!getWebhookSecret() && configured) console.log(' ERP: LEAN_CO_WEBHOOK_SECRET not set - Lean Change Order webhooks are not registered');
+        if (stored && stored.registrations.length) {
+            registrations.addCleanup(stored.registrations.map(function(r) { return r.hookId; }), enabled === false ? 'module disabled' : 'not configured');
+            registrations.clear();
+        }
+        return runCleanup(app);
+    }
+
+    let headers;
+    try { headers = await getServiceHeaders({ app: app }); }
+    catch (error) { console.log(' ERP: webhook check skipped - ' + error.message); return; }
+    const fakeReq = { app: app, session: { headers: headers } };
+
+    const want = fingerprint(app, config);
+    if (stored && stored.fingerprint === want && stored.registrations.length === config.transitionIds.length) {
+        let allThere = true;
+        for (const r of stored.registrations) { if (!(await hookExists(fakeReq, r.hookId))) { allThere = false; break; } }
+        if (allThere) { console.log(' ERP: Lean Change Order webhooks up to date for ' + config.callbackUrl); return runCleanup(app); }
+    }
+
+    if (stored && stored.registrations.length) registrations.addCleanup(stored.registrations.map(function(r) { return r.hookId; }), 'replaced');
+    await runCleanup(app);
+
+    const results    = await registerTransitionWebhooks(fakeReq, config);
+    const successful = results.filter(function(r) { return r.success; });
+    const failed     = results.filter(function(r) { return !r.success; });
+
+    registrations.save(want, config.callbackUrl, successful.map(function(r) { return { transitionId: r.transitionId, hookId: r.hookId }; }));
 
     if (failed.length > 0) console.log(' ERP: some Lean Change Order webhook registrations failed - ' + JSON.stringify(failed));
-    console.log(' ERP: Lean Change Order webhooks auto-registered for ' + config.callbackUrl + ' (' + successful.length + '/' + config.transitionIds.length + ')');
+    console.log(' ERP: Lean Change Order webhooks registered for ' + config.callbackUrl + ' (' + successful.length + '/' + config.transitionIds.length + ')');
 
 }
 
@@ -149,4 +198,4 @@ function getWebhookSecret() {
     return typeof process.env.LEAN_CO_WEBHOOK_SECRET === 'string' ? process.env.LEAN_CO_WEBHOOK_SECRET : '';
 }
 
-module.exports = { registerTransitionWebhooks, unregisterWebhook, getServiceHeaders, verifySignature, ensureWebhooksRegistered, getWebhookSecret };
+module.exports = { registerTransitionWebhooks, unregisterWebhook, getServiceHeaders, verifySignature, ensureWebhooksRegistered, getWebhookSecret, fingerprint, runCleanup };

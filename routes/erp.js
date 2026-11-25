@@ -6,6 +6,7 @@ const history         = require('../services/erpHistoryStore');
 const progress        = require('../services/erpProgressStore');
 const webhookManager  = require('../services/erpWebhookManager');
 const webhookRegistrations = require('../services/erpWebhookRegistrationStore');
+const replay          = require('../services/erpWebhookReplay');
 const bomTransformer  = require('../services/erpBomTransformer');
 
 router.get('/config', function(req, res) {
@@ -111,7 +112,7 @@ router.post('/webhooks/register', async function(req, res) {
     try {
         const results = await webhookManager.registerTransitionWebhooks(req, config);
         const successful = results.filter(function(r) { return r.success; });
-        webhookRegistrations.save(config.callbackUrl, successful.map(function(r) { return { transitionId: r.transitionId, hookId: r.hookId }; }));
+        webhookRegistrations.save(webhookManager.fingerprint(req.app, config), config.callbackUrl, successful.map(function(r) { return { transitionId: r.transitionId, hookId: r.hookId }; }));
         res.json({ success: true, data: { results } });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
@@ -225,6 +226,13 @@ router.post('/webhooks/lean-change-order', async function(req, res) {
     if (!webhookManager.verifySignature(webhookManager.getWebhookSecret(), req.rawBody, signature)) {
         console.log(' /erp/webhooks/lean-change-order - rejected: invalid signature');
         return res.status(401).json({ success: false, message: 'Invalid signature' });
+    }
+
+    // Wiederholungen derselben signierten Nachricht lösen keinen zweiten Transfer aus (Plan PLAT-034)
+    if (replay.tooOld(req.body)) return res.status(400).json({ success: false, message: 'Event too old' });
+    if (!replay.claim(req.body, req.rawBody)) {
+        console.log(' /erp/webhooks/lean-change-order - duplicate delivery ignored');
+        return res.status(200).json({ success: true, message: 'Already processed' });
     }
 
     // Acknowledge immediately - Autodesk expects a fast response; the actual transfer (fetching

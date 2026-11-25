@@ -101,6 +101,16 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.locals.chrome       = settings.chrome;
     app.locals.colors       = settings.colors;
 
+    // Anthropic-Key aus Umgebung oder keys/ (nur Quelle wird gemeldet, nie der Wert)
+    let keySource = require('./lib/load-keys').loadAnthropicKey();
+    console.log(' AI: Anthropic key ' + (keySource ? 'loaded from ' + keySource : 'not configured'));
+
+    // Interne Zustandsdateien je Tenant unter data/<tenant>/ (Plan Phase 0 Schritt 7b); alte storage/erp-Dateien
+    // werden beim ersten Zugriff übernommen, fremde Refresh-Tokens entfernt (PLAT-023).
+    require('./lib/data-store').setTenant(app.locals.tenant);
+    let prunedTokens = require('./services/erpServiceAccountStore').prune(app.locals.erpServiceAccountEmail);
+    if(prunedTokens) console.log(' ERP: ' + prunedTokens + ' fremde Refresh-Token(s) aus der Token-Datei entfernt');
+
     // IoT: fold per-deployment settings (admin creds, tenant link, `exports.iot` block) into the IoT
     // config singleton, then start the optional unattended server ticker (off unless serverTickMs set).
     require('./services/iot/config').applyDeployment(environment);

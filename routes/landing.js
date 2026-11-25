@@ -468,9 +468,11 @@ function getToken(req, code, res, callback) {
             // can act without an interactive session. Never blocks or affects the login itself -
             // whichever email is configured as erpServiceAccountEmail in environment.js just
             // needs to have logged in at least once for its refresh token to be on file.
-            axios.get(req.app.locals.tenantLink + '/api/v3/users/@me', { headers: req.session.headers })
+            // Nur das konfigurierte Dienstkonto, nie andere Nutzer (Plan PLAT-023); danach ausstehende Abmeldungen nachholen.
+            if(req.app.locals.erpServiceAccountEmail) axios.get(req.app.locals.tenantLink + '/api/v3/users/@me', { headers: req.session.headers })
                 .then(function(meResponse) {
-                    require('../services/erpServiceAccountStore').saveRefreshToken(meResponse.data.email, response.data.refresh_token);
+                    let saved = require('../services/erpServiceAccountStore').saveRefreshToken(meResponse.data.email, response.data.refresh_token, req.app.locals.erpServiceAccountEmail);
+                    if(saved) require('../services/erpWebhookManager').runCleanup(req.app).catch(function() {});
                 })
                 .catch(function() {});
 

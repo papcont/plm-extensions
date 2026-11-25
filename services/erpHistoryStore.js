@@ -1,28 +1,17 @@
 // JSON-file backed transfer history (storage/erp/transfer-history.json).
 // Avoids a native DB dependency for what is a small, append-mostly log.
 
-const fs   = require('fs');
-const path = 'storage/erp';
-const file = path + '/transfer-history.json';
+// Ablage: data/<tenant>/erp/transfer-history.json (nicht ausgeliefert, Plan PLAT-021/024)
+const dataStore  = require('../lib/data-store');
 const maxEntries = 500;
 
-function ensureFolder() {
-    if (!fs.existsSync(path)) fs.mkdirSync(path, { recursive: true });
-}
-
 function readAll() {
-    ensureFolder();
-    if (!fs.existsSync(file)) return [];
-    try {
-        return JSON.parse(fs.readFileSync(file, 'utf8'));
-    } catch (error) {
-        return [];
-    }
+    const records = dataStore.readJson('erp', 'transfer-history.json', [], 'storage/erp/transfer-history.json');
+    return Array.isArray(records) ? records : [];
 }
 
 function writeAll(records) {
-    ensureFolder();
-    fs.writeFileSync(file, JSON.stringify(records.slice(0, maxEntries), null, 2));
+    dataStore.writeJson('erp', 'transfer-history.json', records.slice(0, maxEntries));
 }
 
 function logTransfer(entry) {
