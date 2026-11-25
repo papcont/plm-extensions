@@ -5,7 +5,7 @@
 
 let homeLink  = '';
 // Details sind anfangs aus und werden bei Bedarf über die Kopfleiste eingeblendet (Nutzer 25.11.2026)
-let homeParts = { list : true, details : false, viewer : true, bom : true, map : true, agent : true };
+let homeParts = { list : true, details : false, viewer : true, bom : true, map : true, agent : true, lists : { recents : true, bookmarks : false, mow : false } };
 let homeAgentBusy = false;
 
 const HOME_STORE       = 'shell:' + tenant + ':home:v1';
@@ -23,6 +23,23 @@ $(document).ready(function() {
     insertMOW        ({ id : 'mow'      , headerLabel : 'Meine Aufgaben'   , contentSize : 'xs', layout : 'list', tileIcon : 'icon-problem', reload : true, timeout : 30000, onClickItem : open });
 
     try { Object.assign(homeParts, JSON.parse(localStorage.getItem(HOME_STORE) || '{}')); } catch(e) {}
+
+    // gespeicherter Stand aus der Zeit, als mehrere Listen offen sein durften: nur die erste offene behalten
+    let firstOpen = Object.keys(homeParts.lists).find(function(key) { return homeParts.lists[key]; });
+    for(const key of Object.keys(homeParts.lists)) homeParts.lists[key] = (key === firstOpen);
+
+    // Listen links auf- und zuklappen (Klick auf die Kopfzeile), immer höchstens eine offen; anfangs "Zuletzt angesehen"
+    $('#hm-list .panel-header').attr('role', 'button').attr('tabindex', '0').on('click keydown', function(e) {
+        if($(e.target).closest('.button').length) return;
+        if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        const id = $(this).closest('.hm-list-panel').attr('id');
+        const open = !homeParts.lists[id];
+        for(const key of Object.keys(homeParts.lists)) homeParts.lists[key] = false;   // immer nur eine Liste offen
+        homeParts.lists[id] = open;
+        try { localStorage.setItem(HOME_STORE, JSON.stringify(homeParts)); } catch(e) {}
+        homeApplyParts();
+    });
 
     $('.hm-toggle').on('click keydown', function(e) {
         if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
@@ -71,6 +88,10 @@ function homeApplyParts() {
 
     $('#hm-main').toggleClass('no-list', !homeParts.list).toggleClass('with-agent', homeParts.agent && $('body').hasClass('has-agent'));
     $('#hm-map').toggleClass('off', !homeParts.map);
+    $('.hm-list-panel').each(function() {
+        const open = !!homeParts.lists[$(this).attr('id')];
+        $(this).toggleClass('collapsed', !open).children('.panel-header').attr('aria-expanded', String(open));
+    });
 
     // Spalten: nur sichtbare bekommen Platz, der Viewer etwas mehr
     const columns = [];

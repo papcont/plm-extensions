@@ -186,3 +186,20 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 /* Listen links untereinander, durch Linien getrennt */
 #hm-list { background : var(--c-line); gap : 1px; }
 .hm-list-panel { background : var(--c-paper); }
+
+/* Listen links ruhig: flache Zeilen ohne Bild- und Symbolspalte, zuklappbar */
+#hm-list .panel-header { cursor : pointer; }
+#hm-list .panel-title-main::before { content : "\25BE"; display : inline-block; margin-right : 6px; width : 10px; }
+#hm-list .collapsed .panel-title-main::before { content : "\25B8"; }
+#hm-list .hm-list-panel.collapsed { flex : none; height : 34px; }
+#hm-list .hm-list-panel.collapsed .panel-content, #hm-list .hm-list-panel.collapsed .panel-controls,
+#hm-list .hm-list-panel.collapsed .processing, #hm-list .hm-list-panel.collapsed .no-data { display : none !important; }
+#hm-list .tile { background : transparent; border-radius : 0; margin : 0; min-height : 0; }
+#hm-list .tile-image { display : none; }
+#hm-list .tile-details { padding : 0 10px 0 26px; }
+#hm-list .tile-title { font-size : 13px; line-height : 28px; }
+#hm-list .tile-subtitle { display : none; }
+#hm-list .tile:hover { background : var(--c-accent-bg); }
+#hm-list .panel-content { gap : 0; padding : 2px 0; }
+#hm-list .panel-content .tile { height : 28px; }
+#hm-list .panel-content .tile-details { height : 28px; }
