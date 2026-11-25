@@ -758,6 +758,8 @@ function afterViewerCompletion(id) {
 
     completionEvents.viewer = true;
 
+    viewerResize(500);   // the canvas is sized while the panels still move into place: without this it stays too wide and the model sits off center
+
     enableControlsUponCompletion();
 
 }

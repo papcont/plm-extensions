@@ -52,7 +52,7 @@
 }
 /* viewer tools as one row in a band below the model instead of two rows on top of it: the 3D view ends 40px higher
    (the viewer reads its container size), the toolbar sits in the free band */
-#viewer .adsk-viewing-viewer { height : calc(100% - 40px) !important; overflow : visible !important; }
+#viewer .adsk-viewing-viewer { height : calc(100% - 40px) !important; overflow : visible !important; clip-path : inset(0px 0px -40px 0px); }   /* open only downwards for the toolbar, a too wide canvas must not cover the side panels */
 #viewer #guiviewer3d-toolbar {
     align-items     : center;
     bottom          : -37px !important;
