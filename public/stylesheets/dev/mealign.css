@@ -323,7 +323,7 @@ tr.highlighted > td.content-item-check-box {
 /* rows filtered by a selection in the M-BOM (not .hidden, which the framework saves as deleted) */
 #grids .mcad-filtered { display : none !important; }
 #grids .panel-actions {
-    justify-content : end;
+    justify-content : flex-start;   /* like all panel toolbars; "end" cut off the first buttons when space was short */
 }
 #grids .field-id-SOURCE {
     max-width : 20px;
