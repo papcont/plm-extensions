@@ -15,7 +15,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",
     "agentkeepalive": "*",
-    "archiver": "*",
+    "archiver": "^7.0.1",
     "axios": "*",
     "body-parser": "*",
     "exceljs": "^3.4.0",
