@@ -439,6 +439,7 @@ function getToken(req, code, res, callback) {
             console.log();
 
             req.session.loginType = '3-legged';
+            require('../lib/admin-auth').resetSessionUser(req);
 
             updateSessionHeaders(req, response.data).then(function() { callback(); }, function() { callback(); });
 

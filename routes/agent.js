@@ -54,12 +54,46 @@ router.use(function(err, req, res, next) {                // Parser-Fehler (413/
     res.status(err.status || 400).json({ error : err.type === 'entity.too.large' ? 'Anfrage zu groß' : 'Ungültige Anfrage' });
 });
 
+// Werkzeuge je Anfrage nach gebuchten Modulen (PLAT-REV-011): Lieferanten-Reiter nur mit Modul supplier
+const TOOL_MODULES = { get_sourcing : 'supplier' };
+function allowedTools(req) {
+    const platform = req.app.locals.platform;
+    return tools.TOOLS.filter(t => !TOOL_MODULES[t.name] || !platform || platform.isModuleEnabled(TOOL_MODULES[t.name]));
+}
+
 function config(req) { return req.app.locals.agent || { enabled : false }; }
+
+// Rollen-Schlüssel (z. B. 'items') auf Workspace-IDs des Mandanten abbilden (PLAT-REV-017);
+// numerische Schlüssel bleiben, Einträge derselben ID werden zusammengeführt (Rolle zuerst, ID überschreibt).
+function byWorkspaceId(map, workspaceIds) {
+    const out = {};
+    const entries = Object.entries(map || {});
+    for(const pass of [false, true]) for(const [key, value] of entries) {
+        const numeric = /^\d+$/.test(key);
+        if(numeric !== pass) continue;
+        const id = numeric ? key : workspaceIds[key];
+        if(!id) continue;
+        out[id] = (Array.isArray(value) || typeof value !== 'object') ? value : Object.assign({}, out[id], value);
+    }
+    return out;
+}
+
+let resolvedCfg = null;
+function homeConfig(req) {
+    if(resolvedCfg) return resolvedCfg;
+    const home = req.app.locals.applications.home || {};
+    const ids  = (req.app.locals.common && req.app.locals.common.workspaceIds) || {};
+    resolvedCfg = Object.assign({}, home, {
+        quality : Object.assign({}, home.quality, { workspaces : byWorkspaceId((home.quality || {}).workspaces, ids) }),
+        agent   : Object.assign({}, home.agent, { editableFields : byWorkspaceId((home.agent || {}).editableFields, ids) })
+    });
+    return resolvedCfg;
+}
 
 function context(req, signal) {
     return {
         req, signal,
-        cfg   : req.app.locals.applications.home || {},
+        cfg   : homeConfig(req),
         fresh : async function(force) {
             if(force && req.session.headers) req.session.headers.expires = 0;
             return ensureFreshToken(req);
@@ -168,7 +202,11 @@ router.post('/chat', async function(req, res) {
 
     try {
 
-        if(!st.userId) st.userId = await currentUserId(ctx);
+        // Jede Frage an den aktuellen Nutzer binden: anderer Nutzer in derselben Session -> Verlauf und Vorschläge verwerfen
+        const userId = await currentUserId(ctx);
+        if(!userId) throw new Error('Nutzer nicht ermittelbar');
+        if(st.userId && st.userId !== userId) { st.history = []; st.proposals.clear(); }
+        st.userId = userId;
 
         const intro = link ? 'Aktuell geöffnetes Item: ' + link + '\n\n' : '';
         round.push({ role : 'user', content : [{ type : 'text', text : intro + message.trim() }] });
@@ -187,7 +225,7 @@ router.post('/chat', async function(req, res) {
             send('step', { label : turns === 1 ? 'Frage wird ausgewertet' : 'Ergebnisse werden ausgewertet' });
 
             const msg = await llm.chat({ model : cfg.model, effort : deep ? (cfg.effortDeep || 'high') : (cfg.effort || 'medium'),
-                                         system : SYSTEM, tools : tools.TOOLS, messages, signal : controller.signal });
+                                         system : SYSTEM, tools : allowedTools(req), messages, signal : controller.signal });
 
             usage.input     += msg.usage?.input_tokens || 0;
             usage.output    += msg.usage?.output_tokens || 0;
@@ -206,6 +244,7 @@ router.post('/chat', async function(req, res) {
                 used.push(use.name);
                 send('step', { label : stepLabel(use.name), tool : use.name });
                 try {
+                    if(!allowedTools(req).some(t => t.name === use.name)) throw new tools.ToolError('Werkzeug nicht freigegeben: ' + use.name);
                     const result = await tools.runTool(ctx, use.name, use.input);
                     if(use.name === 'check_data_quality') send('findings', result);
                     if(use.name === 'propose_change') {
@@ -308,4 +347,4 @@ function stepLabel(name) {
 }
 
 module.exports = router;
-module.exports._internal = { trimRounds, isValid };
+module.exports._internal = { trimRounds, isValid, byWorkspaceId };

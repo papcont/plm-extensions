@@ -16,8 +16,10 @@ block body
             #header-toolbar
                 .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='list') Liste
                 .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='details') Details
-                .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='viewer') Viewer
-                .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='bom') Stückliste
+                .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='viewer')
+                    span.hm-label Viewer
+                .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='bom')
+                    span.hm-label Stückliste
                 .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='map') Verknüpft
                 .button.with-toggle.toggle-on.hm-toggle.hm-agent-only(role='button' tabindex='0' aria-pressed='true' data-part='agent') Assistent
                 #header-avatar
@@ -56,10 +58,13 @@ block body
 
                     #hm-cols
                         .hm-col.surface-level-1#details(data-part='details')
-                        .hm-col.surface-level-1.viewer#viewer(data-part='viewer')
+                        //- Zelle um den Viewer: das Framework legt Lade- und Fehlermeldungen neben #viewer an, sie bleiben so in dieser Spalte
+                        .hm-col.surface-level-1.hm-unused#hm-viewer-cell(data-part='viewer')
+                            .viewer#viewer
                         .hm-col.surface-level-1.hm-unused#images(data-part='viewer')
-                        .hm-col.surface-level-1#bom(data-part='bom')
+                        .hm-col.surface-level-1.hm-unused#bom(data-part='bom')
                         .hm-col.surface-level-1.hm-unused#managed-items(data-part='bom')
+                        .hm-col.surface-level-1.hm-unused#attachments(data-part='bom')
 
                     section#hm-map(aria-label='Verknüpft')
 

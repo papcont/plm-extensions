@@ -52,6 +52,7 @@ test('Freigabe-Regeln: fehlt modules -> altes Verhalten, [] -> nur core, unbekan
     assert.equal(coreOnly.isAppEnabled('admin/insights'), false);
     assert.equal(coreOnly.isApiAllowed('plm', '/bom-update'), false, 'nur core -> /plm/bom-update gesperrt');
     assert.equal(coreOnly.isApiAllowed('plm', '/details'), true);
+    for(const ep of ['/bom-add', '/bom-remove', '/bom-update', '/users', '/login-admin']) assert.equal(coreOnly.isApiAllowed('plm', ep), false, 'nur core -> /plm' + ep + ' gesperrt (PLAT-REV-005)');
     assert.equal(coreOnly.isApiAllowed('plm', '/upload/57/1'), true, 'Endpunkt mit Parametern');
     assert.equal(coreOnly.isApiAllowed('plm', '/gibt-es-nicht'), false, 'unbekannt im Modulmodus gesperrt');
     assert.equal(coreOnly.isModuleEnabled('iot'), false);
@@ -79,4 +80,10 @@ test('Rollen der Kontext-Apps lösen sich in den Settings auf', () => {
     const s = require('../../settings.js'), c = require('../../settings/custom.js');
     const ids = Object.assign({}, s.common.workspaceIds, c.common && c.common.workspaceIds);
     for (const app of catalog.apps.filter(a => a.context)) for (const role of app.context.roles) assert.ok(ids[role], app.id + ': Rolle ' + role + ' fehlt in common.workspaceIds');
+});
+
+test('Assistent-Einstellungen: Rollen werden zu Workspace-IDs, IDs überschreiben Rollen (PLAT-REV-017)', () => {
+    const { byWorkspaceId } = require('../../routes/agent')._internal;
+    assert.deepEqual(byWorkspaceId({ items : { a : 1, b : 2 }, 57 : { b : 3 }, products : { c : 1 } }, { items : 57 }), { 57 : { a : 1, b : 3 } }, 'unbekannte Rolle fällt weg');
+    assert.deepEqual(byWorkspaceId({ items : ['X'] }, { items : 900 }), { 900 : ['X'] });
 });

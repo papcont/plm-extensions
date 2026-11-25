@@ -761,16 +761,7 @@ async function prepareRequest(req, res) {
 
     if(notCached(req, res)) {
 
-        let tenant = req.app.locals.tenant;
-
-        if(typeof req.body !== 'undefined') {
-            if(typeof req.body.tenant !== 'undefined') tenant = req.body.tenant;
-        }
-        if(typeof req.query !== 'undefined') {
-            if(typeof req.query.tenant !== 'undefined') tenant = req.query.tenant;
-        }
-
-        const tenantLink = 'https://' + tenant + '.autodeskplm360.net';
+        const tenantLink = getTenantLink(req);   // prüft einen übergebenen Tenant-Namen (PLAT-REV-002)
 
         let headers = {
             'Content-Type'  : 'application/json',
@@ -5251,7 +5242,7 @@ router.get('/mow', function(req, res, next) {
 
     if(typeof req.query.userId !== 'undefined') {
         if(req.query.userId !== '') {
-            headers['Authorization'] = req.session.admin;
+            headers['Authorization'] = (req.session.systemAdmin && req.session.systemAdmin.value) ? req.session.admin : req.session.headers.Authorization;
             headers['X-user-id']     = req.query.userId;
         }
     }
@@ -6148,7 +6139,7 @@ router.get('/tableaus', function(req, res, next) {
         let headers = getCustomHeaders(req);
 
         if(typeof req.query.user !== 'undefined') {
-            headers['Authorization'] = req.session.admin;
+            headers['Authorization'] = (req.session.systemAdmin && req.session.systemAdmin.value) ? req.session.admin : req.session.headers.Authorization;
             headers['X-user-id']     = req.query.user;
         }
 
@@ -6181,7 +6172,7 @@ router.post('/tableau-init', function(req, res, next) {
     let headers = getCustomHeaders(req);
 
     if(typeof req.body.user !== 'undefined') {
-        headers['Authorization'] = req.session.admin;
+        headers['Authorization'] = (req.session.systemAdmin && req.session.systemAdmin.value) ? req.session.admin : req.session.headers.Authorization;
         headers['X-user-id']     = req.body.user;
     }    
     
@@ -6235,7 +6226,7 @@ router.post('/tableau-add', function(req, res, next) {
     } else {
 
         if(typeof req.body.user !== 'undefined') {
-            headers['Authorization'] = req.session.admin;
+            headers['Authorization'] = (req.session.systemAdmin && req.session.systemAdmin.value) ? req.session.admin : req.session.headers.Authorization;
             headers['X-user-id']     = req.body.user;
         }
 
@@ -6431,7 +6422,7 @@ router.post('/tableau-clone', function(req, res, next) {
     };
 
     if(typeof req.body.user !== 'undefined') {
-        headers['Authorization'] = req.session.admin;
+        headers['Authorization'] = (req.session.systemAdmin && req.session.systemAdmin.value) ? req.session.admin : req.session.headers.Authorization;
         headers['X-user-id']     = req.body.user;
     }
 
@@ -6477,7 +6468,7 @@ router.post('/tableau-update', function(req, res, next) {
     };
 
     if(typeof req.body.user !== 'undefined') {
-        headers['Authorization'] = req.session.admin;
+        headers['Authorization'] = (req.session.systemAdmin && req.session.systemAdmin.value) ? req.session.admin : req.session.headers.Authorization;
         headers['X-user-id']     = req.body.user;
     }
     
@@ -6514,7 +6505,7 @@ router.post('/tableau-delete', function(req, res, next) {
     let headers = getCustomHeaders(req);
 
     if(typeof req.body.user !== 'undefined') {
-        headers['Authorization'] = req.session.admin;
+        headers['Authorization'] = (req.session.systemAdmin && req.session.systemAdmin.value) ? req.session.admin : req.session.headers.Authorization;
         headers['X-user-id']     = req.body.user;
     }
 
@@ -6673,7 +6664,7 @@ router.get('/chart-set', function(req, res, next) {
     let params  = (typeof req.query.link === 'undefined') ? {} : { chart : { link : req.query.link } };
 
     if(typeof req.query.userId !== 'undefined') {
-        headers['Authorization'] = req.session.admin;
+        headers['Authorization'] = (req.session.systemAdmin && req.session.systemAdmin.value) ? req.session.admin : req.session.headers.Authorization;
         headers['X-user-id']     = req.query.eMail;
     }
 
@@ -6704,7 +6695,7 @@ router.get('/charts-pinned', function(req, res, next) {
     let url     = getTenantLink(req) + '/api/rest/v1/reports/dashboard';
 
     if(typeof req.query.user !== 'undefined') {
-        headers['Authorization'] = req.session.admin;
+        headers['Authorization'] = (req.session.systemAdmin && req.session.systemAdmin.value) ? req.session.admin : req.session.headers.Authorization;
         headers['X-user-id'] = req.query.user;
     }
 
@@ -6721,7 +6712,7 @@ router.get('/charts-pinned', function(req, res, next) {
 
 
 /* ----- LOGIN SYSTEM ADMIN ----- */
-router.get('/login-admin', function(req, res, next) {
+router.post('/login-admin', require('../lib/admin-auth').requireSystemAdmin, function(req, res, next) {
     
     console.log(' ');
     console.log('  /login-admin');
@@ -7494,7 +7485,7 @@ router.get('/preference', function(req, res, next) {
     }   
 
     if(typeof req.query.user !== 'undefined') {
-        headers['Authorization'] = req.session.admin;
+        headers['Authorization'] = (req.session.systemAdmin && req.session.systemAdmin.value) ? req.session.admin : req.session.headers.Authorization;
         headers['X-user-id']     = req.query.user;
     }
 

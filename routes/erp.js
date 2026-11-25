@@ -98,7 +98,7 @@ router.get('/transfer-item/:wsId/:dmsId', function(req, res) {
 // why 3 - Autodesk scopes a webhook per transition, not per state). Requires
 // applications.erp.leanChangeOrderWebhook to be configured (settings/custom.js); unset by
 // default, so this never runs against the Dolibarr demo unless deliberately turned on.
-router.post('/webhooks/register', async function(req, res) {
+router.post('/webhooks/register', require('../lib/admin-auth').requireSystemAdmin, async function(req, res) {
 
     const config = (req.app.locals.applications.erp && req.app.locals.applications.erp.leanChangeOrderWebhook) || {};
 
@@ -120,7 +120,13 @@ router.post('/webhooks/register', async function(req, res) {
 
 });
 
-router.post('/webhooks/unregister/:hookId', async function(req, res) {
+// Ausstehende Webhook-Abmeldungen (PLAT-032, PLAT-REV-014): nur für Systemadministratoren, ohne Fehlertexte von Autodesk
+router.get('/webhooks/cleanup-status', require('../lib/admin-auth').requireSystemAdmin, function(req, res) {
+    const pending = webhookRegistrations.getCleanup();
+    res.json({ success: true, data: { pending: pending.length, entries: pending.map(function(p) { return { hookId: p.hookId, reason: p.reason || '', attempts: p.attempts || 0, since: p.since || null }; }) } });
+});
+
+router.post('/webhooks/unregister/:hookId', require('../lib/admin-auth').requireSystemAdmin, async function(req, res) {
     try {
         await webhookManager.unregisterWebhook(req, req.params.hookId);
         res.json({ success: true });
@@ -230,20 +236,27 @@ router.post('/webhooks/lean-change-order', async function(req, res) {
 
     // Wiederholungen derselben signierten Nachricht lösen keinen zweiten Transfer aus (Plan PLAT-034)
     if (replay.tooOld(req.body)) return res.status(400).json({ success: false, message: 'Event too old' });
-    if (!replay.claim(req.body, req.rawBody)) {
+    const claimed = replay.claim(req.body, req.rawBody);
+    if (claimed === 'duplicate') {
         console.log(' /erp/webhooks/lean-change-order - duplicate delivery ignored');
         return res.status(200).json({ success: true, message: 'Already processed' });
+    }
+    if (claimed === 'busy') {
+        // Gleiche Nachricht wird gerade verarbeitet: kein 2xx, damit Autodesk später erneut zustellt (PLAT-REV-009)
+        return res.status(409).json({ success: false, message: 'Processing in progress' });
     }
 
     // Acknowledge immediately - Autodesk expects a fast response; the actual transfer (fetching
     // the BOM, ensuring products/lines in Dolibarr) can take a while and runs after this.
     res.status(200).json({ success: true, message: 'Webhook received' });
 
+    let processed = false;
     try {
 
         const resourceUrn = req.body && req.body.resourceUrn;
         if (!resourceUrn) {
             console.log(' /erp/webhooks/lean-change-order - no resourceUrn in payload');
+            processed = true;
             return;
         }
 
@@ -275,6 +288,7 @@ router.post('/webhooks/lean-change-order', async function(req, res) {
 
         if (affectedItems.length === 0) {
             console.log(' /erp/webhooks/lean-change-order - ' + changeOrder.wsId + '/' + changeOrder.dmsId + ' has no managed items, nothing to transfer');
+            processed = true;
             return;
         }
 
@@ -308,8 +322,12 @@ router.post('/webhooks/lean-change-order', async function(req, res) {
 
         }));
 
+        processed = true;   // Fehler einzelner Transfers sind gemeldet (notifyTransferFailure); erneutes Auslösen würde erfolgreiche wiederholen
+
     } catch (error) {
         console.log(' /erp/webhooks/lean-change-order - error: ' + (error.response ? JSON.stringify(error.response.data) : error.message));
+    } finally {
+        replay.finish(req.body, req.rawBody, processed);
     }
 
 });

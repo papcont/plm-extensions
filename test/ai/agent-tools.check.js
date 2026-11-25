@@ -282,6 +282,16 @@ async function check(name, fn) { await fn(); passed++; console.log('ok  ' + name
         assert.ok(rounds.every(r => r.every(m => !m.content.some(b => b.type === 'thinking'))));
     });
 
+    await check('Reiter fehlt im Workspace: Hinweis statt FM-Aufruf (Suppliers ohne Betroffene Items)', async function() {
+        const calls = [];
+        const ctx = { stub : async (path) => { calls.push(path); return path.endsWith('/tabs') ? [{ workspaceTabName : 'ITEM_DETAILS' }, { workspaceTabName : 'WORKFLOW_ACTIONS' }] : { affectedItems : [] }; } };
+        tools._tabCache.clear();
+        const result = await tools.runTool(ctx, 'get_affected_items', { link : '/api/v3/workspaces/14/items/34012' });
+        assert.ok(/keinen Reiter "Betroffene Items"/.test(result.hinweis));
+        assert.deepEqual(calls, ['/api/v3/workspaces/14/tabs'], 'kein Aufruf von /views/11');
+        tools._tabCache.clear();
+    });
+
     console.log('\n' + passed + ' Prüfungen bestanden');
     process.exit(0);
 

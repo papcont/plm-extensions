@@ -1077,12 +1077,12 @@ exports.applications = {
         quality : {
             openProcessDays : 30, maxBomItems : 2000, fmFlatBomLimit : null, unconfirmedFrom : 1000,
             releasedStates  : ['Production', 'Released', 'Freigegeben'],
-            workspaces : {
-                57 : { numberField : 'NUMBER', descriptionField : 'DESCRIPTION', makeBuyField : 'MAKE_OR_BUY', buyValues : ['Buy', 'Kaufteil', 'Purchase'],
+            workspaces : {   // Schlüssel: Rolle aus common.workspaceIds (oder Workspace-ID); gleiche Workspaces werden zusammengeführt
+                items : { numberField : 'NUMBER', descriptionField : 'DESCRIPTION', makeBuyField : 'MAKE_OR_BUY', buyValues : ['Buy', 'Kaufteil', 'Purchase'],
                        mpnField : 'MANUFACTURER_PN', supplierField : 'VENDOR', supplierSource : 'SOURCING', classField : 'CLASS_NAME', classification : true, revisionBias : 'release' }
             }
         },
-        agent : { editableFields : { 57 : ['DESCRIPTION', 'MATERIAL', 'MANUFACTURER_PN', 'ITEM_WEIGHT'] } }
+        agent : { editableFields : { items : ['DESCRIPTION', 'MATERIAL', 'MANUFACTURER_PN', 'ITEM_WEIGHT'] } }
     },
     portal : {
         workspaceId      : null,  // uses common.workspaceIds.items per default

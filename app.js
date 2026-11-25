@@ -106,7 +106,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
             .filter(function(a) { return a.toWsId; }),
         apps : require('./settings/catalog').apps
             .filter(function(a) { return a.context && a.context.roles.length && platform.enabledApps.has(a.id); })
-            .map(function(a) { return { route : a.route, title : a.title, wsIds : a.context.roles.map(function(r) { return Number((settings.common.workspaceIds || {})[r]); }).filter(Boolean) }; })
+            .map(function(a) { return { route : a.route, title : a.title, tabs : a.context.tabs || [], wsIds : a.context.roles.map(function(r) { return Number((settings.common.workspaceIds || {})[r]); }).filter(Boolean) }; })
     };
     console.log(' Platform: ' + (platform.compat ? 'Kompatibilitätsmodus (keine exports.modules)' : 'Module ' + platform.modules.join(', ')) + ' - ' + platform.enabledApps.size + ' Apps frei');
 
@@ -153,6 +153,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     // last run (e.g. tunnel restarted) - never blocks server startup, just logs on failure.
     require('./services/erpWebhookManager').ensureWebhooksRegistered(app, platform.isModuleEnabled('integration'))
         .catch(function(error) { console.log(' ERP: webhook auto-registration failed - ' + error.message); });
+    if(platform.isModuleEnabled('integration')) for(const urn of require('./services/erpWebhookReplay').abandoned()) console.log(' WARNUNG ERP: Webhook-Verarbeitung abgebrochen (Absturz?), bitte Transfer prüfen: ' + urn);
 
     // storage/zip-export and storage/excel-export are never cleared on write - sweep files older
     // than 48h on startup and every 6h after.
@@ -200,12 +201,15 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.use('/plm', modules.requireApiModule('plm'), plm);
     app.use('/vault', modules.requireModule('integration'), vault);
     app.use('/aps', modules.requireApiModule('aps'), aps);
-    app.use('/services/chrome', modules.requireModule('integration'));   // Chrome-Konfiguration/Installer gehören zu integration (PLAT-017)
+    app.use('/services/chrome', modules.requireModule('integration'));
+    app.use('/services/chrome-installer', modules.requireModule('integration'));   // Chrome-Konfiguration/Installer gehören zu integration (PLAT-017)
     app.use('/services', services);
     app.use('/erp', modules.requireModule('integration'), guards.requireSessionExcept(['/webhooks/lean-change-order']), erp);
     app.use('/iot', modules.requireModule('iot'), guards.requireSessionExcept(['/uplink']), iot);
     app.use('/sourcing', modules.requireModule('supplier'), landing.validatePLMSession, sourcing);
     // Storage nur mit Session, ohne Verzeichnis-Listing; Exporte nur für die erzeugende Session (Plan Phase 0 Schritt 5)
+    // Datei-Exporte und Download-Ordner sind gemeinsame Ablagen (Data Manager, BOM-Dateidownload): lesen nur Systemadministratoren (PLAT-REV-008)
+    app.use(['/storage/exports', '/storage/downloads'], landing.validatePLMSession, require('./lib/admin-auth').requireSystemAdmin);
     app.use('/storage', landing.validatePLMSession, require('./lib/storage-paths').exportOwnerOnly, express.static(__dirname + '/storage', { index : false }));
 
 

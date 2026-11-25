@@ -99,16 +99,29 @@ function shellSetContext(link) {
 
     const elemMenu = $('#shell-open-menu').empty().hide();
     const split    = shellContext.split('/');
-    const apps     = !shellContext ? [] : (shell.apps || []).filter(function(app) {
+    const current  = shellContext;
+    const candidates = !shellContext ? [] : (shell.apps || []).filter(function(app) {
         return app.wsIds.includes(Number(split[4])) && app.route !== document.location.pathname;
     });
 
-    $('#shell-open').toggleClass('disabled', apps.length === 0).attr('aria-disabled', apps.length === 0)
-        .attr('title', apps.length ? 'Dieses Item in einer anderen Anwendung öffnen' : 'Keine passende Anwendung für das aktuelle Item');
+    const render = function(tabs) {
+        if(current !== shellContext) return;   // inzwischen anderes Item
+        // Apps, die einen Reiter brauchen (z. B. Stückliste), nur anbieten, wenn der Workspace ihn hat
+        const apps = candidates.filter(function(app) { return !app.tabs.length || (tabs && app.tabs.every(function(tab) { return tabs.includes(tab); })); });
+        elemMenu.empty();
+        $('#shell-open').toggleClass('disabled', apps.length === 0).attr('aria-disabled', apps.length === 0)
+            .attr('title', apps.length ? 'Dieses Item in einer anderen Anwendung öffnen' : 'Keine passende Anwendung für das aktuelle Item');
+        for(const app of apps) {
+            $('<a role="menuitem"></a>').appendTo(elemMenu).text(app.title)
+                .attr('href', app.route + '?wsId=' + split[4] + '&dmsId=' + split[6] + '&theme=' + theme);
+        }
+    };
 
-    for(const app of apps) {
-        $('<a role="menuitem"></a>').appendTo(elemMenu).text(app.title)
-            .attr('href', app.route + '?wsId=' + split[4] + '&dmsId=' + split[6] + '&theme=' + theme);
+    render(null);
+    if(candidates.some(function(app) { return app.tabs.length; })) {
+        $.get('/plm/tabs', { wsId : split[4], useCache : true }, function(response) {
+            render(((response && response.data) || []).map(function(tab) { return tab.workspaceTabName; }));
+        });
     }
 
     // "Starten …": Aktionen, deren Ausgangs-Workspace zum aktuellen Datensatz passt

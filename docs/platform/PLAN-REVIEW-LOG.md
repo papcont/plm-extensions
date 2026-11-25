@@ -90,3 +90,32 @@ Dies ist die letzte vorgesehene Runde (5/5). Bitte nur noch materielle Defekte m
 - Nutzerentscheidung 'Runde 6, dann bauen': Bau startet als NICHT unabhängig freigegebener Stand; Codex-Inspektion des Codes bleibt Pflicht.
 - Upstream-Befund: main und upstream/main ohne gemeinsame Historie; Auth-Umbau war bei Übernahme 10/2026 zurückgestellt (30507a4f) -> Phase 0 Schritt 3 als Datei-Übernahme.
 
+
+## Code-Inspektion 1 (Codex, frische Sitzung, 25.11.2026)
+
+- Basis `8c812c3e`, Stand `51c41fd2`, Ergebnis-Datei `scratchpad/claudex-inspect/claudex-5wjwdjvb/result.json`, Modell laut CLI gpt-5.6-luna (effort high), 616 s.
+- Urteil **REVISE**, 17 Befunde. Jeder Befund vom Host im Code nachgeprüft.
+
+| Befund | Einordnung | Umsetzung |
+|---|---|---|
+| PLAT-REV-001 „Starten …“ ohne Server-Endpunkt | bestätigt, Abweichung vom Plan §7 | offen: Entscheidung des Nutzers (Dialog des Frameworks behalten oder Server-Endpunkt mit operationId bauen) |
+| PLAT-REV-002 Tenant-Override in `prepareRequest` | bestätigt, hoch | über `getTenantLink` (geprüfter Name) |
+| PLAT-REV-003 `/plm/login-admin` für alle | bestätigt, hoch (Impersonation über `/mow?userId=`) | `lib/admin-auth.js`: POST + Systemadmin-Prüfung; Admin-Token nur mit geprüfter Admin-Session; Reset bei Login |
+| PLAT-REV-004 Webhook-Verwaltung ohne Admin | bestätigt | `requireSystemAdmin` auf register/unregister |
+| PLAT-REV-005 BOM-/Admin-Endpunkte als core | teils | `/bom-add`, `/bom-remove` → bom, service; `/users`, `/login-admin` → admin; **abgelehnt:** `/groups-assigned` (eigene Gruppen, Menü), `/workspace-workflow-transitions` (lesend, von insertCreate/Navigation gebraucht) |
+| PLAT-REV-006 `/services` | bestätigt | Drucker-Simulation nur mit Session, Zustandswechsel in `MUTATING_GETS`; `/services/chrome-installer` → integration |
+| PLAT-REV-007 mutierende GETs | bestätigt | Plan angepasst (XHR-Header statt 404/405, Umstellung auf POST Folgearbeit) |
+| PLAT-REV-008 gemeinsame Export-Ordner | bestätigt | `/storage/exports`, `/storage/downloads` nur für Systemadministratoren |
+| PLAT-REV-009 Wiederholungssperre vor Verarbeitung | bestätigt | Zustände processing/done/failed mit Frist, 409 bei laufender Verarbeitung, Meldung abgebrochener Ereignisse beim Start |
+| PLAT-REV-010 Assistent nach Nutzerwechsel | bestätigt | jede Frage an aktuellen Nutzer gebunden, Reset bei Login |
+| PLAT-REV-011 `get_sourcing` immer | teils (liest FM-Reiter mit Nutzertoken, kein Servicekonto) | trotzdem nur mit Modul supplier, auch serverseitig beim Ausführen |
+| PLAT-REV-012 `dataSource` ungeprüft | bestätigt | Start bricht bei unbekanntem Wert ab |
+| PLAT-REV-013 Provider-Signaturen IoT | Plan angepasst | nur Secret-Header (TTN/ChirpStack senden ihn als Webhook-Header) |
+| PLAT-REV-014 Abmelde-Status im Admin-Bereich | teils | `GET /erp/webhooks/cleanup-status` (Admin); Oberfläche Folgearbeit, Plan angepasst |
+| PLAT-REV-015 zweite Anthropic-Schicht | bestätigt | Plan angepasst, Zusammenführen Folgearbeit |
+| PLAT-REV-016 Token-Rennen | bestätigt | ein Austausch zur Zeit, Access-Token wiederverwendet, Test |
+| PLAT-REV-017 feste ID 57 | bestätigt | Rollen-Schlüssel (`items`), Auflösung in `routes/agent.js`, Test |
+
+Zusätzlich (Host, Befund des Nutzers „No Permission … workspace 14“): `/home`, „Öffnen in …“ und Assistent fragen nur Reiter ab, die der Workspace hat (90 Workspaces auf contelosuxdemo ausgewertet).
+
+Plan-SHA256 nach Anpassung: 4505CA287E8809DE3797A2D61158E01CDB7877DBE9069CB41E79577428F3FA05

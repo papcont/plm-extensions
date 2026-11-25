@@ -65,28 +65,38 @@ async function unregisterWebhook(req, hookId) {
 // session (erpServiceAccountEmail in environment.js), the same grant every normal login uses
 // minus the interactive step. That account just needs to have logged into the app once - see
 // routes/landing.js, which captures the refresh token automatically on every login.
+// Ein Austausch des rotierenden Refresh-Tokens zur Zeit (PLAT-REV-016): gleichzeitige Transfers warten auf denselben
+// Austausch und nutzen das Access-Token, solange es gilt. Gespeichert wird nur nach erfolgreichem Austausch.
+let serviceToken  = null;   // { email, authorization, until }
+let serviceExchange = null; // laufender Austausch (Promise)
+
 async function getServiceHeaders(req) {
 
     const email = req.app.locals.erpServiceAccountEmail;
     if (!email) throw new Error('applications.erp erpServiceAccountEmail is not configured in environment.js');
 
-    const refreshToken = serviceAccount.getRefreshToken(email);
-    if (!refreshToken) throw new Error('No refresh token on file for ' + email + ' - that account needs to log into the app at least once');
-
-    const response = await axios.post(AUTH_URL,
-        new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken, client_id: req.app.locals.clientId }),
-        { headers: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' } }
-    );
-
-    // Refresh tokens rotate on use - the one just spent is now invalid, so the new one must be
-    // saved immediately or the next webhook call would fail.
-    serviceAccount.saveRefreshToken(email, response.data.refresh_token, email);
+    if (!(serviceToken && serviceToken.email === email && serviceToken.until > Date.now() + 60000)) {
+        if (!serviceExchange) {
+            serviceExchange = (async function() {
+                const refreshToken = serviceAccount.getRefreshToken(email);
+                if (!refreshToken) throw new Error('No refresh token on file for ' + email + ' - that account needs to log into the app at least once');
+                const response = await axios.post(AUTH_URL,
+                    new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken, client_id: req.app.locals.clientId }),
+                    { headers: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' } }
+                );
+                // Refresh tokens rotate on use - the one just spent is now invalid, so the new one must be saved immediately.
+                serviceAccount.saveRefreshToken(email, response.data.refresh_token, email);
+                serviceToken = { email, authorization: 'Bearer ' + response.data.access_token, until: Date.now() + (Number(response.data.expires_in) || 3000) * 1000 };
+            })().finally(function() { serviceExchange = null; });
+        }
+        await serviceExchange;
+    }
 
     return {
         'Content-Type' : 'application/json',
         Accept         : 'application/json',
         'X-Tenant'     : req.app.locals.tenant,
-        Authorization  : 'Bearer ' + response.data.access_token
+        Authorization  : serviceToken.authorization
     };
 }
 
@@ -199,3 +209,5 @@ function getWebhookSecret() {
 }
 
 module.exports = { registerTransitionWebhooks, unregisterWebhook, getServiceHeaders, verifySignature, ensureWebhooksRegistered, getWebhookSecret, fingerprint, runCleanup };
+module.exports._http = axios;   // Test-Naht (test/platform/erp-state.test.js)
+module.exports._resetServiceToken = function() { serviceToken = null; serviceExchange = null; };

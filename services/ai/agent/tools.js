@@ -492,9 +492,31 @@ const RUN = {
     get_sourcing : getSourcing, check_data_quality : checkDataQuality, propose_change : proposeChange
 };
 
+// Werkzeuge, die einen Reiter des Workspaces lesen: fehlt der Reiter, Hinweis statt FM-Fehler (403 "no access to the given tab")
+const TAB_OF = {
+    get_bom : ['BOM_LIST', 'Stückliste'], get_where_used : ['BOM_WHERE_USED', 'Verwendet in'], get_change_processes : ['WORKFLOW_REFERENCES', 'Change-Prozesse'],
+    get_affected_items : ['LINKEDITEMS', 'Betroffene Items'], get_relationships : ['RELATIONSHIPS', 'Beziehungen'], get_sourcing : ['SOURCING', 'Lieferanten']
+};
+const tabCache = new Map();   // wsId -> { tabs, until }
+
+async function workspaceTabs(ctx, wsId) {
+    const hit = tabCache.get(wsId);
+    if(hit && hit.until > Date.now()) return hit.tabs;
+    let tabs = null;
+    try { const data = await fm(ctx, '/api/v3/workspaces/' + wsId + '/tabs'); if(Array.isArray(data)) tabs = data.map(tab => tab.workspaceTabName); }
+    catch(e) { tabs = null; }   // nicht ermittelbar: Werkzeug wie bisher ausführen
+    if(tabs) tabCache.set(wsId, { tabs, until : Date.now() + 10 * 60 * 1000 });
+    return tabs;
+}
+
 async function runTool(ctx, name, input) {
     checkArgs(name, input);
+    if(TAB_OF[name] && input && input.link) {
+        const { wsId } = parseLink(input.link);
+        const tabs = await workspaceTabs(ctx, wsId);
+        if(tabs && !tabs.includes(TAB_OF[name][0])) return { hinweis : 'Dieser Workspace hat keinen Reiter "' + TAB_OF[name][1] + '". Dazu gibt es keine Daten.' };
+    }
     return RUN[name](ctx, input);
 }
 
-module.exports = { TOOLS, runTool, checkArgs, parseLink, isFieldRequired, applyProposal, probeProposal, ToolError, text, cap, _fm : fm };
+module.exports = { TOOLS, runTool, _tabCache : tabCache, checkArgs, parseLink, isFieldRequired, applyProposal, probeProposal, ToolError, text, cap, _fm : fm };

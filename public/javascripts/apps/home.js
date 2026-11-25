@@ -7,6 +7,7 @@ let homeLink  = '';
 // Details sind anfangs aus und werden bei Bedarf über die Kopfleiste eingeblendet (Nutzer 25.11.2026)
 let homeParts = { list : true, details : false, viewer : true, bom : true, map : true, agent : true, lists : { recents : true, bookmarks : false, mow : false } };
 let homeAgentBusy = false;
+let homeDetailsFallback = false;   // ohne Viewer und Bilder stehen die Details in der Mitte, auch wenn der Schalter aus ist
 
 const HOME_STORE       = 'shell:' + tenant + ':home:v1';
 const HOME_DESTRUCTIVE = /cancel|abort|reject|delete|withdraw|storn|abbrech|ablehn/i;
@@ -44,6 +45,7 @@ $(document).ready(function() {
     $('.hm-toggle').on('click keydown', function(e) {
         if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
+        if($(this).hasClass('hm-na')) return;
         const part = $(this).attr('data-part');
         homeParts[part] = !homeParts[part];
         try { localStorage.setItem(HOME_STORE, JSON.stringify(homeParts)); } catch(e) {}
@@ -96,7 +98,7 @@ function homeHideHistory() {
 function homeApplyParts() {
 
     $('.hm-toggle').each(function() {
-        const on = homeParts[$(this).attr('data-part')];
+        const on = homeParts[$(this).attr('data-part')] && !$(this).hasClass('hm-na');
         $(this).toggleClass('toggle-on', on).toggleClass('toggle-off', !on).attr('aria-pressed', String(on));
     });
 
@@ -111,9 +113,9 @@ function homeApplyParts() {
     const columns = [];
     $('#hm-cols').children('[data-part]').each(function() {   // der Viewer legt eigene Geschwister an, die zählen nicht
         const part = $(this).attr('data-part');
-        const on   = homeParts[part] && !$(this).hasClass('hm-unused');   // nicht 'hidden': das setzt der Viewer beim Laden selbst
+        const on   = (homeParts[part] || (part === 'details' && homeDetailsFallback)) && !$(this).hasClass('hm-unused');   // nicht 'hidden': das setzt der Viewer beim Laden selbst
         $(this).toggleClass('off', !on);
-        if(on) columns.push($(this).attr('id') === 'viewer' ? 'minmax(0, 1.4fr)' : 'minmax(0, 1fr)');
+        if(on) columns.push($(this).attr('id') === 'hm-viewer-cell' ? 'minmax(0, 1.4fr)' : 'minmax(0, 1fr)');
     });
     $('#hm-cols').css('grid-template-columns', columns.join(' ')).toggleClass('off', columns.length === 0);
 
@@ -133,7 +135,7 @@ function homeOpenItem(link) {
     const split     = link.split('/');
     const itemWsId  = split[4];
     const itemDmsId = split[6];
-    const geometry  = (config.viewerRoles || []).some(function(role) { return String(common.workspaceIds[role]) === itemWsId; });
+    const geometryRole = (config.viewerRoles || []).some(function(role) { return String(common.workspaceIds[role]) === itemWsId; });
 
     window.history.replaceState(null, '', '/home?wsId=' + itemWsId + '&dmsId=' + itemDmsId + '&theme=' + theme);
     shellSetContext(link);
@@ -161,50 +163,89 @@ function homeOpenItem(link) {
     const oldActions = $('#hm-workflow-actions');
     oldActions.replaceWith(oldActions.clone(false).empty().removeAttr('data-link').hide());
 
-    $('#viewer, #bom').toggleClass('hm-unused', !geometry);
-    $('#images, #managed-items').toggleClass('hm-unused', geometry);
+    $('#hm-viewer-cell, #images, #bom, #managed-items, #attachments').addClass('hm-unused');
     homeApplyParts();
 
     homeInsertDetails(link);
 
-    if(geometry) {
-        insertViewer(link, { id : 'viewer', features : homeViewerFeatures() });
-        insertBOM(link, { id : 'bom', headerLabel : 'Stückliste', contentSize : 'xs', bomViewName : config.bomViewName || 'Tree Navigator', search : true, toggles : true, openInPLM : false });
-    } else {
-        insertImages(link, { id : 'images', headerLabel : 'Bilder', contentSize : 'xl', editable : false });
-        insertManagedItems(link, { id : 'managed-items', headerLabel : 'Betroffene Items', contentSize : 'xs', editable : false,
-            onClickItem : function(elem) { homeOpenItem(elem.attr('data-link')); } });
-    }
-
     const failed = function() { if(homeLink === link) { $('#hm-title').text('Dieses Item konnte nicht geladen werden.'); } };
 
-    $.get('/plm/details', { link : link }, function(response) {
+    // Erst Reiter des Workspaces und Details, dann nur die Bereiche laden, die es dort gibt (keine Abfragen ins Leere)
+    $.when($.get('/plm/tabs', { wsId : itemWsId, useCache : true }), $.get('/plm/details', { link : link })).done(function(tabsResponse, detailsResponse) {
+
         if(homeLink !== link) return;
-        if(response.error || !response.data) return failed();
-        const item   = response.data;
+
+        const details = detailsResponse[0] || {};
+        if(details.error || !details.data) return failed();
+
+        const item = details.data;
+        const tabs = ((tabsResponse[0] || {}).data || []).map(function(tab) { return tab.workspaceTabName; });
+        const has  = function(name) { return tabs.includes(name); };
+
         const status = item.currentState ? item.currentState.title : (item.lifecycle ? item.lifecycle.title : '');
         $('#hm-title').text(item.title || '').attr('title', item.title || '');
         $('#hm-workspace').text(item.workspace ? item.workspace.title : '');
         $('#hm-status').text(status).toggleClass('hidden', !status);
-        $('#header-subtitle').text(item.title || '').show();
         document.title = item.title || documentTitle;
-        homeInsertMap(link, item, geometry);
-    }).fail(failed);
 
-    // Workflow nur bei Workspaces mit Workflow: sonst liefert /plm/transitions kein Array
-    $.get('/plm/tabs', { wsId : itemWsId, useCache : true }, function(response) {
-        if(homeLink !== link) return;
-        const workflow = (response.data || []).some(function(tab) { return tab.workspaceTabName === 'WORKFLOW_ACTIONS'; });
-        $('#hm-history-toggle').toggleClass('hidden', !workflow);
-        if(!workflow) { $('#hm-todo-hint').text('Kein Workflow. Änderungen laufen über Change-Prozesse.'); return; }
+        const hasImages = (item.sections || []).some(function(section) {
+            return (section.fields || []).some(function(field) { return field.value && typeof field.value === 'object' && /\/image\//.test(field.value.link || ''); });
+        });
+
+        // Mitte: Viewer (Teile mit Dateien) oder Bilder; rechts: Stückliste, betroffene Items oder Dateien
+        const middle = (geometryRole && has('PART_ATTACHMENTS')) ? 'viewer' : (hasImages ? 'images' : null);
+        const right  = has('BOM_LIST') ? 'bom' : (has('LINKEDITEMS') ? 'managed-items' : (has('PART_ATTACHMENTS') ? 'attachments' : null));
+        const labels = { viewer : 'Viewer', images : 'Bilder', bom : 'Stückliste', 'managed-items' : 'Betroffene', attachments : 'Dateien' };
+
+        homeDetailsFallback = !middle;
+        if(middle) $(middle === 'viewer' ? '#hm-viewer-cell' : '#' + middle).removeClass('hm-unused');
+        if(right)  $('#' + right).removeClass('hm-unused');
+        $('.hm-toggle[data-part="viewer"]').toggleClass('hm-na', !middle).attr('aria-disabled', String(!middle)).removeAttr('title').find('.hm-label').text(labels[middle] || 'Viewer');
+        $('.hm-toggle[data-part="bom"]').toggleClass('hm-na', !right).attr('aria-disabled', String(!right)).find('.hm-label').text(labels[right] || 'Stückliste');
+        homeApplyParts();
+
+        const open = function(elem) { homeOpenItem(elem.attr('data-link')); };
+        if(middle === 'viewer') {
+            insertViewer(link, { id : 'viewer', features : homeViewerFeatures() });
+            homeWatchNoViewable(link);
+        }
+        if(middle === 'images') insertImages(link, { id : 'images', headerLabel : 'Bilder', contentSize : 'xl', editable : false });
+        if(right === 'bom') insertBOM(link, { id : 'bom', headerLabel : 'Stückliste', contentSize : 'xs', bomViewName : config.bomViewName || 'Tree Navigator', search : true, toggles : true, openInPLM : false });
+        if(right === 'managed-items') insertManagedItems(link, { id : 'managed-items', headerLabel : 'Betroffene Items', contentSize : 'xs', editable : false, onClickItem : open });
+        if(right === 'attachments') insertAttachments(link, { id : 'attachments', headerLabel : 'Dateien', contentSize : 'xs', editable : false });
+
+        homeInsertMap(link, item, tabs, right);
+
+        // Workflow nur bei Workspaces mit Workflow: sonst liefert /plm/transitions kein Array
+        $('#hm-history-toggle').toggleClass('hidden', !has('WORKFLOW_ACTIONS'));
+        if(!has('WORKFLOW_ACTIONS')) { $('#hm-todo-hint').text('Kein Workflow. Änderungen laufen über Change-Prozesse.'); return; }
         const params = { id : 'hm-workflow-actions', label : 'Status ändern …', hideIfEmpty : true, onComplete : function() {
             homeLink = ''; homeOpenItem(link);
         }};
         insertWorkflowActions(link, params);
         // Das Framework führt den Übergang sofort beim Auswählen aus. Hier: erst Rückfrage in der Leiste.
         $('#hm-workflow-actions').off('change').on('change', function() { homeConfirmTransition($(this), params); });
-    });
 
+    }).fail(failed);
+
+}
+
+// Kein 3D-Modell: das Framework zeigt dann #viewer-message ("No viewable found"). Statt der leeren Spalte
+// stehen die Details in der Mitte, der Schalter "Viewer" wird ausgegraut.
+let homeViewerObserver = null;
+function homeWatchNoViewable(link) {
+    if(homeViewerObserver) homeViewerObserver.disconnect();
+    const cell = document.getElementById('hm-viewer-cell');
+    homeViewerObserver = new MutationObserver(function() {
+        const message = document.getElementById('viewer-message');
+        if(homeLink !== link || !message || message.classList.contains('hidden')) return;
+        homeViewerObserver.disconnect();
+        $('#hm-viewer-cell').addClass('hm-unused');
+        $('.hm-toggle[data-part="viewer"]').addClass('hm-na').attr('aria-disabled', 'true').attr('title', 'Kein 3D-Modell vorhanden');
+        homeDetailsFallback = true;
+        homeApplyParts();
+    });
+    homeViewerObserver.observe(cell, { subtree : true, childList : true, attributes : true, attributeFilter : ['class'] });
 }
 
 function homeInsertDetails(link) {
@@ -258,13 +299,15 @@ function homeViewerFeatures() {
 // ---------- Beziehungskarte ----------
 // Wächst mit den Daten: nur Gruppen mit Treffern, das Item in der Mitte, Linien dazwischen. Ohne Treffer eine Zeile.
 
-function homeInsertMap(link, item, geometry) {
+function homeInsertMap(link, item, tabs, rightColumn) {
 
     const data = function(url) {
         return $.get(url, { link : link }).then(function(response) { return (response && !response.error) ? response.data : null; }, function() { return $.Deferred().resolve(null); });
     };
 
-    $.when(data('/plm/changes'), data('/plm/relationships'), geometry ? data('/plm/where-used') : null, geometry ? null : data('/plm/manages')).done(function(changes, relationships, whereUsed, manages) {
+    const has = function(name) { return tabs.includes(name); };
+    $.when(has('WORKFLOW_REFERENCES') ? data('/plm/changes') : null, has('RELATIONSHIPS') ? data('/plm/relationships') : null,
+           has('BOM_WHERE_USED') ? data('/plm/where-used') : null, (has('LINKEDITEMS') && rightColumn !== 'managed-items') ? data('/plm/manages') : null).done(function(changes, relationships, whereUsed, manages) {
 
         if(homeLink !== link) return;
 

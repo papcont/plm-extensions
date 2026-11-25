@@ -9,6 +9,8 @@ const { validatePLMSession } = require('./landing');
 
 // Storage-Abfragen nur mit Session und nur innerhalb von storage/ (Plan Phase 0 Schritt 5)
 router.use('/storage', validatePLMSession);
+// Drucker-Simulation (dev/control): nur mit Session; Zustandswechsel per GET nur als XHR (MUTATING_GETS)
+router.use(['/get-printer-status', '/submit-print-job', '/resupply'], validatePLMSession);
 function safeStoragePath(req, res) {
     try { return storagePaths.storagePath(req.query.path || ''); }
     catch(error) { res.status(400).json({ error : true, message : 'Invalid path' }); return null; }

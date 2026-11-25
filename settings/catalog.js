@@ -75,6 +75,7 @@ module.exports = {
             status : "ready",
             context : {
                 accepts : "item",
+                tabs : [ "BOM_LIST" ],
                 roles : [
                     "items",
                     "products"
@@ -100,6 +101,7 @@ module.exports = {
             status : "ready",
             context : {
                 accepts : "item",
+                tabs : [ "WORKFLOW_ACTIONS" ],
                 roles : [
                     "problemReports",
                     "changeRequests",
@@ -175,6 +177,7 @@ module.exports = {
             status : "ready",
             context : {
                 accepts : "item",
+                tabs : [ "BOM_LIST" ],
                 roles : [
                     "items",
                     "products"
@@ -231,6 +234,7 @@ module.exports = {
             status : "ready",
             context : {
                 accepts : "item",
+                tabs : [ "BOM_LIST" ],
                 roles : [
                     "items"
                 ]
@@ -361,6 +365,7 @@ module.exports = {
             status : "ready",
             context : {
                 accepts : "item",
+                tabs : [ "BOM_LIST" ],
                 roles : [
                     "products"
                 ]
@@ -879,11 +884,11 @@ module.exports = {
                 "bom"
             ],
             "/bom-edge": "core",
-            "/bom-add": "core",
+            "/bom-add": ["bom","service"],
             "/bom-update": [
                 "bom"
             ],
-            "/bom-remove": "core",
+            "/bom-remove": ["bom","service"],
             "/where-used": "core",
             "/parents": "core",
             "/related-items": "core",
@@ -938,7 +943,7 @@ module.exports = {
             "/charts-pinned": [
                 "admin"
             ],
-            "/login-admin": "core",
+            "/login-admin": ["admin"],
             "/workspace": "core",
             "/workspaces": "core",
             "/workspace-counter": [
@@ -982,7 +987,7 @@ module.exports = {
             "/groups": [
                 "admin"
             ],
-            "/users": "core",
+            "/users": ["admin"],
             "/add-user": [
                 "admin"
             ],

@@ -88,7 +88,7 @@ function getSystemAdminSession(callback) {
             showErrorMessage('Not Permitted', 'This feature requires system admin privileges');
             callback(isSystemAdmin);
         } else {
-            $.get('/plm/login-admin', {}, function (response) {
+            $.post('/plm/login-admin', {}, function (response) {
                 if(response.error) {
                     showStartupError({
                         title   : 'System Admin access required',

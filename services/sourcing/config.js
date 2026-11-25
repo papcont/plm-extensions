@@ -29,6 +29,7 @@ config.applyDeployment = function(env) {
     const s = (env && env.sourcing) || {};
     if (process.env.SOURCING_ENABLED   == null && s.enabled   !== undefined) config.enabled   = !!s.enabled;
     if (process.env.SOURCING_DATA_SOURCE == null && s.dataSource !== undefined) config.dataSource = String(s.dataSource);
+    if (!['demo', 'fm', 'hybrid'].includes(config.dataSource)) throw new Error('sourcing.dataSource muss demo, fm oder hybrid sein, nicht: ' + config.dataSource);
     config.fm = Object.assign({}, config.fm, {
         adminClientId: process.env.ADMIN_CLIENT_ID || (env && env.adminClientId) || null,
         adminClientSecret: process.env.ADMIN_CLIENT_SECRET || (env && env.adminClientSecret) || null,

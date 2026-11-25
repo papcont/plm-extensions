@@ -49,11 +49,21 @@ test('Wiederholungssperre: gleiche Nachricht nur einmal, auch über Neuladen der
     dataStore.setTenant(T1);
     const body = { resourceUrn : 'urn:adsk.plm:tenant.workspace.item:T.1033.5', hook : { scope : { 'workflow.transition' : 'urn:x.1778' } }, payload : { timestamp : new Date().toISOString() } };
     const raw  = Buffer.from(JSON.stringify(body));
-    assert.equal(replay.claim(body, raw), true);
-    assert.equal(replay.claim(body, raw), false);
-    assert.equal(replay.claim(JSON.parse(raw), Buffer.from(raw)), false, 'persistiert');
+    assert.equal(replay.claim(body, raw), 'new');
+    assert.equal(replay.claim(body, raw), 'busy', 'gleichzeitige Zustellung während der Verarbeitung');
+    replay.finish(body, raw, false);
+    assert.equal(replay.claim(body, raw), 'new', 'nach Fehler darf erneut zugestellt werden');
+    replay.finish(body, raw, true);
+    assert.equal(replay.claim(body, raw), 'duplicate');
+    assert.equal(replay.claim(JSON.parse(raw), Buffer.from(raw)), 'duplicate', 'persistiert');
     const other = Object.assign({}, body, { resourceUrn : 'urn:adsk.plm:tenant.workspace.item:T.1033.6' });
-    assert.equal(replay.claim(other, Buffer.from(JSON.stringify(other))), true);
+    assert.equal(replay.claim(other, Buffer.from(JSON.stringify(other))), 'new');
+    // abgebrochene Verarbeitung (Frist abgelaufen) -> erneut zulassen und beim Start melden
+    const seen = dataStore.readJson('erp', 'processed.json', {}, null);
+    for(const k of Object.keys(seen)) if(seen[k].state === 'processing') seen[k].at -= replay.LEASE_MS + 1;
+    dataStore.writeJson('erp', 'processed.json', seen);
+    assert.deepEqual(replay.abandoned(), [other.resourceUrn]);
+    assert.equal(replay.claim(other, Buffer.from(JSON.stringify(other))), 'new');
     assert.equal(replay.tooOld({ payload : { timestamp : '2020-01-01T00:00:00Z' } }), true);
     assert.equal(replay.tooOld({ payload : {} }), false);
 });
@@ -74,4 +84,26 @@ test('Abgeschaltet ohne Dienstkonto-Token: Abmeldung bleibt ausstehend, Registri
     assert.deepEqual(result, { done : false, pending : 2 });
     assert.equal(regs.get(), null);
     assert.deepEqual(regs.getCleanup().map(p => p.hookId).sort(), ['h1', 'h2']);
+});
+
+test('Dienstkonto-Token: gleichzeitige Transfers tauschen das Refresh-Token nur einmal (PLAT-REV-016)', async () => {
+    const manager = require('../../services/erpWebhookManager');
+    const tokens  = require('../../services/erpServiceAccountStore');
+    const saved = [], origGet = tokens.getRefreshToken, origSave = tokens.saveRefreshToken, origPost = manager._http.post;
+    let calls = 0;
+    tokens.getRefreshToken  = () => 'r0';
+    tokens.saveRefreshToken = (e, t) => { saved.push(t); return true; };
+    manager._http.post = async () => { calls++; await new Promise(r => setTimeout(r, 20)); return { data : { access_token : 'a' + calls, refresh_token : 'r' + calls, expires_in : 3600 } }; };
+    try {
+        manager._resetServiceToken();
+        const req = { app : { locals : { erpServiceAccountEmail : 'svc@x.de', clientId : 'c', tenant : 't' } } };
+        const headers = await Promise.all([1, 2, 3, 4].map(() => manager.getServiceHeaders(req)));
+        assert.equal(calls, 1, 'ein Austausch');
+        assert.deepEqual(saved, ['r1'], 'nur das neue Token gespeichert');
+        assert.equal(new Set(headers.map(h => h.Authorization)).size, 1);
+        await manager.getServiceHeaders(req);
+        assert.equal(calls, 1, 'gültiges Access-Token wird wiederverwendet');
+    } finally {
+        tokens.getRefreshToken = origGet; tokens.saveRefreshToken = origSave; manager._http.post = origPost; manager._resetServiceToken();
+    }
 });
