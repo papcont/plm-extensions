@@ -26,6 +26,7 @@
 package-lock.json
 !/environments/template.js
 !/settings/custom.js
+!/settings/catalog.js
 !.gitkeep
 .DS_Store*
 run.shqr-remote-access.html

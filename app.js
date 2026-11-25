@@ -89,7 +89,13 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     let custom   = require('./settings/' + environment.settings);
 
     mergeSettings(settings, custom);
-    removeDisabledServicesFromMenu(settings.menu, settings.server);
+
+    // Modulfreigabe (Plan §6): aus exports.modules der Kunden-Settings; unbekanntes Modul -> Startfehler (fail-closed)
+    const platform = require('./lib/modules').resolve(require('./settings/catalog'), custom.modules, settings.server.servicesEnabled, { devMode : !!(environment.devMode || custom.devMode) });
+    app.locals.platform = platform;
+    console.log(' Platform: ' + (platform.compat ? 'Kompatibilitätsmodus (keine exports.modules)' : 'Module ' + platform.modules.join(', ')) + ' - ' + platform.enabledApps.size + ' Apps frei');
+
+    removeDisabledServicesFromMenu(settings.menu, settings.server, platform);
 
     settings.chrome.workspaces = settings.common.workspaceIds;
 
@@ -116,16 +122,17 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     require('./services/iot/config').applyDeployment(environment);
     // Sourcing: fold the optional `exports.sourcing` block (RFQ write gate, AI gate) into its config singleton.
     require('./services/sourcing/config').applyDeployment(environment);
-    require('./services/iot/service').startServerTicker();
+    // Hintergrundprozesse nur bei gebuchtem Modul (Plan §6, PLAT-015)
+    if(platform.isModuleEnabled('iot')) require('./services/iot/service').startServerTicker();
     // Optional TTN MQTT ingestion (pull): local client subscribes to The Things Stack and pumps real
     // sensor uplinks into the bridge. No public URL. Gated off unless environment.iot.ttnMqtt.enabled.
-    require('./services/iot/ttnMqtt').start(
+    if(platform.isModuleEnabled('iot')) require('./services/iot/ttnMqtt').start(
         require('./services/iot/config'),
         function(evt) { return require('./services/iot/service').getShared().ingestUplink(evt); });
 
     // Re-registers the Lean Change Order webhooks if the configured callbackUrl changed since
     // last run (e.g. tunnel restarted) - never blocks server startup, just logs on failure.
-    require('./services/erpWebhookManager').ensureWebhooksRegistered(app)
+    require('./services/erpWebhookManager').ensureWebhooksRegistered(app, platform.isModuleEnabled('integration'))
         .catch(function(error) { console.log(' ERP: webhook auto-registration failed - ' + error.message); });
 
     // storage/zip-export and storage/excel-export are never cleared on write - sweep files older
@@ -169,13 +176,15 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
 
     // ROUTING
     app.use('/', landing);
-    app.use('/plm', plm);
-    app.use('/vault', vault);
-    app.use('/aps', aps);
+    const modules = require('./lib/modules');
+    app.use('/plm', modules.requireApiModule('plm'), plm);
+    app.use('/vault', modules.requireModule('integration'), vault);
+    app.use('/aps', modules.requireApiModule('aps'), aps);
+    app.use('/services/chrome', modules.requireModule('integration'));   // Chrome-Konfiguration/Installer gehören zu integration (PLAT-017)
     app.use('/services', services);
-    app.use('/erp', guards.requireSessionExcept(['/webhooks/lean-change-order']), erp);
-    app.use('/iot', guards.requireSessionExcept(['/uplink']), iot);
-    app.use('/sourcing', landing.validatePLMSession, sourcing);
+    app.use('/erp', modules.requireModule('integration'), guards.requireSessionExcept(['/webhooks/lean-change-order']), erp);
+    app.use('/iot', modules.requireModule('iot'), guards.requireSessionExcept(['/uplink']), iot);
+    app.use('/sourcing', modules.requireModule('supplier'), landing.validatePLMSession, sourcing);
     // Storage nur mit Session, ohne Verzeichnis-Listing; Exporte nur für die erzeugende Session (Plan Phase 0 Schritt 5)
     app.use('/storage', landing.validatePLMSession, require('./lib/storage-paths').exportOwnerOnly, express.static(__dirname + '/storage', { index : false }));
 
@@ -258,7 +267,7 @@ function mergeSettingsProperty(master, custom, property) {
 
 }
 
-function removeDisabledServicesFromMenu(menu, server) {
+function removeDisabledServicesFromMenu(menu, server, platform) {
 
     for(let column of menu) {
         for(let category of column) {
@@ -268,7 +277,11 @@ function removeDisabledServicesFromMenu(menu, server) {
                 let url     = command.url.split('/')[1];
                     url     = url.split('?')[0];
 
-                if(!server.servicesEnabled[url]) {
+                // im Modulmodus entscheidet der Katalog (Route -> App-ID), sonst wie bisher servicesEnabled
+                let catalogApp = platform && !platform.compat ? require('./settings/catalog').apps.find(function(a) { return a.route === '/' + url; }) : null;
+                let enabled    = catalogApp ? platform.enabledApps.has(catalogApp.id) : (platform && !platform.compat ? false : !!server.servicesEnabled[url]);
+
+                if(!enabled) {
                     category.commands.splice(index, 1); 
                 }
                     
