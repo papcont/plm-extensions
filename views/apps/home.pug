@@ -53,6 +53,7 @@ block body
                     #hm-todo
                         span.hm-todo-label Jetzt zu tun
                         span#hm-status.hm-chip
+                        span#hm-stock.hm-chip.hidden
                         label.hm-sr(for='hm-workflow-actions') Status ändern
                         select#hm-workflow-actions
                         #hm-confirm.hidden(role='alertdialog' aria-label='Statuswechsel bestätigen')
@@ -68,6 +69,7 @@ block body
                     #hm-selection.hidden(aria-live='polite')
                         span.hm-todo-label Ausgewählt
                         span#hm-sel-title
+                        span#hm-sel-stock.hm-chip.hidden
                         button#hm-sel-open.hm-link(type='button') Öffnen
                         button#hm-sel-ask.hm-link.hm-agent-only(type='button') Harmonia fragen
                         button#hm-sel-pr.hm-link.hidden(type='button') Problem Report …

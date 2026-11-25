@@ -223,6 +223,7 @@ function homeOpenItem(link) {
         $('#hm-title').text(item.title || '').attr('title', item.title || '');
         $('#hm-workspace').text(item.workspace ? item.workspace.title : '');
         $('#hm-status').text(status).toggleClass('hidden', !status);
+        homeShowStock($('#hm-stock'), item);
         document.title = item.title || documentTitle;
 
         const hasImages = (item.sections || []).some(function(section) {
@@ -362,9 +363,30 @@ function homeSetSelection(selection) {
     if(!homeSelection) return;
     $('#hm-sel-title').text(homeSelection.title).attr('title', homeSelection.title);
     // "Problem Report …" aus "Starten …" der Shell, falls für den Workspace des Teils vorhanden
+    $('#hm-sel-stock').addClass('hidden');
+    if(config.stockField) {
+        const link = homeSelection.link;
+        $.get('/plm/details', { link : link }, function(response) {
+            if(!homeSelection || homeSelection.link !== link || response.error) return;
+            homeShowStock($('#hm-sel-stock'), response.data);
+        });
+    }
     const ws = Number(homeSelection.link.split('/')[4]);
     const action = (shell.start || []).find(function(a) { return a.wsIds.includes(ws) && a.toWsId === Number(common.workspaceIds.problemReports); });
     $('#hm-sel-pr').toggleClass('hidden', !action).off('click').on('click', function() { shellStart(action, homeSelection.link); });
+}
+
+// Lagerbestand aus dem konfigurierten Feld (config.stockField); fehlt das Feld im Workspace, bleibt der Chip weg
+function homeShowStock(elem, item) {
+    elem.addClass('hidden');
+    if(!config.stockField || !item) return;
+    for(const section of item.sections || []) for(const field of section.fields || []) {
+        if(!String(field.__self__ || '').endsWith('/' + config.stockField)) continue;
+        const value = (field.value === null || field.value === undefined || field.value === '') ? null : Number(field.value);
+        elem.removeClass('hidden').toggleClass('hm-stock-empty', value === null)
+            .text('Bestand ' + (value === null ? '–' : value.toLocaleString('de-DE')) + (field.unitOfMeasure ? ' ' + field.unitOfMeasure : ''));
+        return;
+    }
 }
 
 // Bezug für Harmonia: Fragen gehen dann zu diesem Teil statt zum geöffneten Item

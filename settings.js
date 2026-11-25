@@ -1077,6 +1077,7 @@ exports.applications = {
             closedStates : ['Completed', 'Closed', 'Released', 'Implemented', 'Cancelled', 'Canceled', 'Rejected', 'Abgeschlossen', 'Freigegeben', 'Storniert', 'Abgelehnt'],
             limit        : 200
         },
+        stockField     : null,                               // Feld-ID des Lagerbestands (je Mandant, z. B. 'LAGERBESTAND'); null = nicht anzeigen
         mapLimit       : 3,                                  // Karten je Gruppe in der Beziehungskarte, Rest hinter "+ n weitere"
         // Assistent (services/ai/agent): Regeln der Datenqualitätsprüfung je Workspace-ID und Felder, die er vorschlagen darf.
         // Feld-IDs je Mandant prüfen (fm_fields); bomViewId der Sicht "Tree Navigator" im Mandanten-Settings setzen.
