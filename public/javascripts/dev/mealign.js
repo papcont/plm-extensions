@@ -758,7 +758,11 @@ function afterViewerCompletion(id) {
 
     completionEvents.viewer = true;
 
-    viewerResize(500);   // the canvas is sized while the panels still move into place: without this it stays too wide and the model sits off center
+    // the canvas is sized while the panels still move into place and not again when the window changes: follow the container,
+    // else the model sits off center and the canvas covers the side panels
+    let resizeTimer = null;
+    new ResizeObserver(function() { clearTimeout(resizeTimer); resizeTimer = setTimeout(function() { viewerResize(0); }, 120); }).observe(document.getElementById('viewer'));
+    viewerResize(500);
 
     enableControlsUponCompletion();
 

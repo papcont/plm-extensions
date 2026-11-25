@@ -66,6 +66,14 @@
 #viewer #guiviewer3d-toolbar .adsk-control-group { display : flex; flex-shrink : 0; margin : 0px !important; }
 #viewer #guiviewer3d-toolbar .adsk-control-group.adsk-hidden { display : none; }
 #viewer #guiviewer3d-toolbar .adsk-button { box-sizing : border-box !important; height : 32px !important; margin : 1px !important; width : 32px !important; }
+/* narrower windows: 16 buttons of 32px need ~580px, the viewer is only ~570px wide at 1285px; below ~1100px it scrolls sideways (no scrollbar, the band is only 40px high) */
+@media (max-width : 1400px) {
+    #viewer #guiviewer3d-toolbar { gap : 4px; }
+    #viewer #guiviewer3d-toolbar .adsk-button { height : 28px !important; width : 28px !important; }
+}
+@media (max-width : 1100px) {
+    #viewer #guiviewer3d-toolbar { justify-content : flex-start; overflow-x : auto; scrollbar-width : none; }
+}
 /* center column: viewer on top, below two steps as tabs: 1 instance lists, 2 Process BOM (one visible at a time) */
 #center-tabs {
     align-items   : flex-end;
