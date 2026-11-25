@@ -2944,6 +2944,7 @@ router.post('/zip-export', async function(req, res, next) {
     let fileName            = req.body.fileName || 'export.zip';
     let includeAttachments  = req.body.includeAttachments === 'true';
     let excelPath           = req.body.excelPath || '';
+    let folders             = req.body.folders ? JSON.parse(req.body.folders) : {};   // optional { link : folder name }, e.g. the part number
     let path                = 'storage/zip-export';
 
     createServerFolderPath(path, false);
@@ -2970,7 +2971,8 @@ router.post('/zip-export', async function(req, res, next) {
 
         for(let entryLink of links) {
 
-            let folder = (links.length > 1) ? 'attachments/' + entryLink.split('/').pop() + '/' : 'attachments/';
+            let name   = String(folders[entryLink] || entryLink.split('/').pop()).replace(/[\\/:*?"<>|]/g, ' ').trim();
+            let folder = (links.length > 1) ? 'attachments/' + name + '/' : 'attachments/';
 
             try {
 
@@ -7596,6 +7598,12 @@ async function getExcelExportData(req, res, path, storeFile) {
                 case 'picklists'  : getExcelExportPicklists (req, res, path, storeFile, sheet); break;
                 case 'scripts'    : getExcelExportScripts   (req, res, path, storeFile, sheet); break;
                 case 'workspaces' : getExcelExportWorkspaces(req, res, path, storeFile, sheet); break;
+                // rows the client already has (e.g. a package's item list): columns [{ header, key, width }] and rows as given
+                case 'list'       : sheet.columns = (sheet.listColumns || []).map(function(column) { return { header : column.header, key : column.key, width : Number(column.width) || 20 }; });
+                                    sheet.rows    = sheet.listRows || [];
+                                    sheet.pending = false;
+                                    getExcelExportData(req, res, path, storeFile);
+                                    break;
 
                 default:
                     console.log('Sheet Type ' + sheet.type + ' is not supported');
@@ -7710,7 +7718,7 @@ function getExcelExportBOM(req, res, path, storeFile, sheet) {
 
     let baseURL       = getTenantLink(req);
     let viewsURL      = baseURL + '/api/v3/workspaces/' + sheet.link.split('/')[4] + '/views/5';
-    let bomURL        = baseURL + sheet.link + '/bom?depth' + sheet.depth + '&revisionBias=' + sheet.revisionBias;
+    let bomURL        = baseURL + sheet.link + '/bom?depth=' + sheet.depth + '&revisionBias=' + sheet.revisionBias;
     let bomViewId     = null;
     let bomViewFields = [];
 

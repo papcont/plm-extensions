@@ -2501,7 +2501,19 @@ exports.applications = {
 
     supplierPackageCenter : {
         workspaceId : null,  // uses common.workspaceIds.supplierPackages per default
-        listFields  : ['NUMBER', 'TYPE', 'WORKFLOW_STATUS', 'SUPPLIER']
+        listFields  : ['NUMBER', 'TITLE', 'TYPE', 'WORKFLOW_STATUS', 'STEP', 'SUPPLIER', 'SUBMITTAL_DATE', 'DAYS_TO_NEXT_TARGET_DATE', 'TOTAL_ITEMS_COUNTER', 'SUPPLIER_CONTACT_PERSON', 'TEMPLATE'],
+        attention   : {                                   // rules for the "Needs attention" flags; drop a field from listFields to switch its rule off
+            waitingStatuses : ['Submitted'],              // supplier has to react: flagged once SUBMITTAL_DATE is older than waitingDays
+            waitingDays     : 14,
+            closedStatuses  : ['Completed', 'Cancelled']  // never flagged
+        },
+        detailsExpanded : [],                             // 'More fields': sections open by default (all collapsed)
+        detailsFieldsEx : [                               // shown in the consignment sheet already, so left out of 'More fields'
+            'NUMBER', 'TITLE', 'TYPE', 'TEMPLATE', 'WORKFLOW_STATUS', 'STEP', 'PROGRESS', 'INSTRUCTIONS', 'SHARED_ITEMS',
+            'SUPPLIER', 'SUPPLIER_CONTACT_PERSON', 'SUPPLIER_MAIL_ADDRESS', 'SUPPLIER_CITY', 'REQUESTOR', 'REQUESTOR_MAIL_ADDRESS',
+            'SUBMITTAL_DATE', 'TARGET_DATE_1', 'ACTUAL_DATE_1', 'TARGET_DATE_2', 'ACTUAL_DATE_2', 'TARGET_DATE_3', 'ACTUAL_DATE_3',
+            'COMPLETION_DATE', 'DAYS_TO_NEXT_TARGET_DATE', 'TOTAL_ITEMS_COUNTER'
+        ]
     },
 
     workspaceHealth : {

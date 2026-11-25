@@ -212,6 +212,7 @@ function insertWorkflowActions(link, params) {
     let elemActions = $('#' + id)
         .attr('data-link', link)
         .html('')
+        .off('change')  // the select survives reloads and insertItemSummary calls: without this every call adds a handler and one pick fires N transitions
         .change(function() {
             clickWorkflowAction($(this), params);
         });
