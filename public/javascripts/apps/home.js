@@ -486,10 +486,31 @@ async function homeUpload(list) {
     }
 }
 
-function homeInsertDetails(link) {
+// Details erst als Ansicht; "Bearbeiten" schaltet in den Bearbeitungsmodus mit "Speichern"/"Abbrechen", danach zurück zur Ansicht.
+// Was bearbeitbar ist, entscheidet Fusion Manage (Rechte, Sperren, Feldeinstellungen).
+function homeInsertDetails(link, edit) {
     insertDetails(link, {
-        id : 'details', headerLabel : 'Details', contentSize : 'xs', editable : true, saveButtonLabel : 'Speichern', hideComputed : true, toggles : true,   // direkt bearbeiten; Rechte und Sperren prüft FM
+        id : 'details', headerLabel : 'Details', contentSize : 'xs', editable : !!edit, saveButtonLabel : 'Speichern', hideComputed : true, toggles : true,
         collapseContents : false, useCache : false, sectionsEx : config.detailsSectionsEx || []
+    });
+    if(!edit) {
+        $('<div class="button xs" id="hm-details-edit" role="button" tabindex="0"></div>').text('Bearbeiten').prependTo('#details-controls')
+            .on('click keydown', function(e) {
+                if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+                e.preventDefault(); homeInsertDetails(link, true);
+            });
+        return;
+    }
+    genPanelFooterActionButton('details', 'cancel', { label : 'Abbrechen' }, function() { homeInsertDetails(link, false); });
+    // eigenes Speichern: nach Erfolg zurück zur Ansicht, bei Fehler im Bearbeitungsmodus bleiben
+    $('#details-action-save').off('click').on('click', function() {
+        appendOverlay(false);
+        submitEdit(link, settings.details.sections, $('#details-content'), function(response) {
+            $('#overlay').hide();
+            if(homeLink !== link) return;
+            if(response && response.error) { showErrorMessage('Speichern nicht möglich', response.message || 'Fusion Manage hat abgelehnt'); return; }
+            homeInsertDetails(link, false);
+        });
     });
 }
 
