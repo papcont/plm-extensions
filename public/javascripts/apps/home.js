@@ -24,6 +24,14 @@ $(document).ready(function() {
     insertMOW        ({ id : 'mow'      , headerLabel : 'Meine Aufgaben'   , contentSize : 'xs', layout : 'list', tileIcon : 'icon-problem', reload : true, timeout : 30000, onClickItem : open });
 
     try { Object.assign(homeParts, JSON.parse(localStorage.getItem(HOME_STORE) || '{}')); } catch(e) {}
+    homeParts.lists = Object.assign({ recents : true, bookmarks : true, mow : true, myproc : true }, homeParts.lists);   // neue Listen standardmäßig offen
+
+    homeInsertMyProcesses();
+    $('#myproc-reload').on('click keydown', function(e) {
+        if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault(); e.stopPropagation();
+        homeInsertMyProcesses();
+    });
 
     // gespeicherter Stand aus der Zeit, als mehrere Listen offen sein durften: nur die erste offene behalten
 
@@ -261,6 +269,59 @@ function homeWatchNoViewable(link) {
         homeApplyParts();
     });
     homeViewerObserver.observe(cell, { subtree : true, childList : true, attributes : true, attributeFilter : ['class'] });
+}
+
+// Meine Vorgänge: je Workspace eine Suche "Ersteller = ich", abgeschlossene Zustände weg, neueste zuerst.
+// /plm/search sortiert nur aufsteigend, daher wird im Browser nach dmsId absteigend sortiert.
+let homeMyProcRequest = 0;
+function homeInsertMyProcesses() {
+
+    const cfg     = config.myProcesses || {};
+    const closed  = (cfg.closedStates || []).map(function(s) { return s.toLowerCase(); });
+    const wsIds   = (cfg.roles || []).map(function(role) { return common.workspaceIds[role]; }).filter(Boolean);
+    const elem    = $('#myproc-content').empty();
+    const current = ++homeMyProcRequest;
+    const note    = function(text) { elem.empty(); $('<div class="hm-list-note"></div>').appendTo(elem).text(text); };
+
+    if(!wsIds.length) return note('Keine Workspaces konfiguriert');
+    note('Lädt …');
+
+    $.get('/plm/me').then(function(me) {
+        const name = me && me.data && me.data.displayName;
+        if(!name) return $.Deferred().reject();
+        return $.when.apply($, wsIds.map(function(wsId) {
+            return $.post('/plm/search', {
+                wsId     : wsId,
+                filter   : JSON.stringify([{ field : 'OWNER_USERID', type : 3, comparator : 15, value : name }]),
+                fields   : ['DESCRIPTOR', 'WF_CURRENT_STATE'],
+                pageSize : cfg.limit || 200
+            }).then(function(response) {
+                if(response.error) return $.Deferred().reject();
+                return ((response.data && response.data.row) || []).map(function(row) {
+                    return { wsId : wsId, dmsId : row.dmsId, title : (row.data.DESCRIPTOR || {}).value || '', state : (row.data.WF_CURRENT_STATE || {}).value || '' };
+                });
+            });
+        }));
+    }).done(function() {
+        if(current !== homeMyProcRequest) return;
+        const rows = [].concat.apply([], Array.prototype.slice.call(arguments))
+            .filter(function(row) { return !closed.includes(String(row.state).toLowerCase()); })
+            .sort(function(a, b) { return b.dmsId - a.dmsId; });
+        $('#myproc-title-main').text('Meine Vorgänge' + (rows.length ? ' · ' + rows.length : ''));
+        if(!rows.length) return note('Keine offenen Vorgänge');
+        elem.empty();
+        for(const row of rows) {
+            const link = '/api/v3/workspaces/' + row.wsId + '/items/' + row.dmsId;
+            const tile = $('<div class="tile content-item no-image"></div>').appendTo(elem).attr('data-link', link).attr('title', row.title + ' (' + row.state + ')')
+                .click(function() { homeOpenItem(link); });
+            const details = $('<div class="tile-details"></div>').appendTo(tile);
+            $('<div class="tile-title"></div>').appendTo(details).text(row.title);
+            $('<span class="hm-proc-state"></span>').appendTo(tile).text(row.state);
+        }
+    }).fail(function() {
+        if(current === homeMyProcRequest) note('Vorgänge konnten nicht geladen werden');
+    });
+
 }
 
 function homeInsertDetails(link) {

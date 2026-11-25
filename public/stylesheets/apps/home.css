@@ -227,3 +227,9 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 #hm-list .hm-list-panel { height : 190px; }   /* 5 volle Zeilen */
 /* Kopfleisten-Knöpfe nie kürzen; schrumpfen darf nur das Suchfeld */
 .hm-body #header-toolbar > .button { flex : none; }
+
+/* Meine Vorgänge: Status rechts in der Zeile */
+#myproc .tile { align-items : center; display : flex; }
+#myproc .tile-details { flex : 1; min-width : 0; }
+.hm-proc-state { color : var(--c-faint); flex : none; font-size : 12px; max-width : 90px; overflow : hidden; padding-right : 10px; text-overflow : ellipsis; white-space : nowrap; }
+.hm-list-note { color : var(--c-faint); font-size : 13px; padding : 6px 10px 6px 26px; }

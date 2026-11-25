@@ -1071,6 +1071,12 @@ exports.applications = {
         viewerRoles    : ['items', 'products', 'assets'],   // Workspaces mit Geometrie: Details | Viewer | Stückliste; alle anderen: Bilder | Details | Betroffene Items
         viewerFeatures : { orbit : true, explodedView : true, fitToView : true },   // alles andere aus
         detailsSectionsEx : ['Related Processes', 'Images'],   // stehen in der Beziehungskarte bzw. im Bilder-Panel
+        // "Meine Vorgänge" links: eigene, nicht abgeschlossene Prozesse dieser Rollen; Endzustände per Name (je Mandant ergänzen)
+        myProcesses : {
+            roles        : ['problemReports', 'changeRequests', 'changeOrders', 'designReviews'],
+            closedStates : ['Completed', 'Closed', 'Released', 'Implemented', 'Cancelled', 'Canceled', 'Rejected', 'Abgeschlossen', 'Freigegeben', 'Storniert', 'Abgelehnt'],
+            limit        : 200
+        },
         mapLimit       : 3,                                  // Karten je Gruppe in der Beziehungskarte, Rest hinter "+ n weitere"
         // Assistent (services/ai/agent): Regeln der Datenqualitätsprüfung je Workspace-ID und Felder, die er vorschlagen darf.
         // Feld-IDs je Mandant prüfen (fm_fields); bomViewId der Sicht "Tree Navigator" im Mandanten-Settings setzen.

@@ -30,6 +30,14 @@ block body
                 .hm-list-panel.surface-level-1#recents
                 .hm-list-panel.surface-level-1#bookmarks
                 .hm-list-panel.surface-level-1#mow
+                //- Meine Vorgänge: eigene offene Prozesse aus mehreren Workspaces (kein Framework-Panel dafür, Aufbau wie die Panels)
+                .hm-list-panel.surface-level-1.panel-top#myproc
+                    .panel-header.single-line#myproc-header
+                        .panel-title
+                            .panel-title-main#myproc-title-main Meine Vorgänge
+                        .panel-controls#myproc-controls
+                            .button.icon.icon-refresh#myproc-reload(title='Neu laden' role='button' tabindex='0')
+                    .panel-content.xs.tiles.list#myproc-content
 
             main#hm-stage
 
