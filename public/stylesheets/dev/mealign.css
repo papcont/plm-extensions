@@ -10,10 +10,10 @@
     --width-search : 500px;
 
 
-    /* side panels follow the screen width, the center column (viewer, instance lists, Process BOM) gets the rest:
-       1536px screen (1920 at 125%) -> center ~590px instead of 332px, 1920px -> ~830px, 1366px -> ~560px */
-    --width-mcad    : clamp(300px, 22vw, 440px);
-    --width-ecad    : clamp(400px, calc(52vw - 260px), 600px);   /* EPLAN table needs ~540px (5 columns): 538px at 1536, 450px at 1366 (scrolls) */
+    /* both BOMs equally wide so the center column (viewer, instance lists, Process BOM) sits in the middle and gets the rest:
+       1366px -> BOMs 365px / center ~590px, 1536px (1920 at 125%) -> 428px / ~630px, 1705px -> 491px / ~675px, 1920px -> 500px / ~870px */
+    --width-mcad    : clamp(330px, calc(37vw - 140px), 500px);
+    --width-ecad    : var(--width-mcad);   /* fits because the E-BOM hides [REV:w], shows the EPLAN number below the item and hides empty columns */
     --width-details : var(--width-ecad);   /* Details replaces the E-BOM column, it never squeezes the center */
     /* --width-viewer  : 600px; */
     --height-viewer : 400px;
@@ -219,6 +219,18 @@ body:not(.center-pbom) #pbom,
 /* safety net on small screens: a toolbar that is still too long scrolls sideways instead of hiding buttons */
 #main .panel-actions,
 #main .panel-controls { overflow-x : auto; scrollbar-width : thin; }
+/* framework hides scrollbars (.no-scrollbar): show thin ones so columns outside the panel (e.g. Installation Date) can be found */
+#main .panel-content { scrollbar-width : thin; }
+#ecad .ecad-item-number {   /* EPLAN article number below the item, see mealign.js moveECADNumberIntoItem */
+    color       : var(--color-font);
+    display     : block;
+    font-size   : 11px;
+    line-height : 14px;
+    opacity     : 0.65;
+}
+/* instance lists: the group row above already shows the part number; picklists narrower than the framework's 192px */
+#grids .field-id-PART_NUMBER { display : none; }
+#grids .picklist-controls { width : 140px; }
 #toggle-viewer { flex-shrink : 0; }
 #pbom td.pbom-source { white-space : nowrap !important; }
 #mcad-title,
@@ -260,6 +272,7 @@ td.tree-first-col {
     overflow       : visible !important;
     max-width      : none !important;
     min-width      : 180px;
+    box-sizing     : border-box;   /* tree indent (up to 86px) counts into the 180px, else deep levels push the last column out of the panel */
     height         : auto !important;
     line-height    : 18px !important;
     padding-top    : 4px !important;
@@ -300,6 +313,17 @@ td.tree-first-col > .tree-number {
     line-height : 38px;
     justify-content : center;
 }
+/* instance list tabs are the second level below the step tabs: left aligned like them, active tab in text color
+   instead of red, so each area has one red tab */
+#tabs {
+    border-bottom : 1px solid var(--color-surface-level-4);
+    gap           : 4px;
+}
+#tabs > div {
+    flex    : 0 1 auto;
+    padding : 0px 10px;
+}
+#tabs > div.selected { border-bottom-color : currentColor; }
 #tabs .icon {
     line-height : 36px;
 } 

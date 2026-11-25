@@ -1805,13 +1805,14 @@ function insertECADBOM(link, paramsECAD) {
         singleToolbar   : 'actions',   // same layout as the M-BOM: title + Sync on top, tools + search in a second row
         bomViewName     : config.ecadBOM.bomViewName,
         fieldsIn        : config.ecadBOM.bomFieldsIn,
+        hideDescriptorRev : true,   // as the M-BOM
         contentSize     : paramsECAD.contentSize,
         search          : true,
         openInPLM       : true,
         path            : true,
         toggles         : true,
         onClickItem     : function(elemClicked) { selectPBOMRows(elemClicked.hasClass('selected') ? [elemClicked.attr('data-part-number')] : []); },
-        afterCompletion : function(id, data) { ecadParts = data.bomPartsList || []; addECADFieldCells(id, data.bomPartsList); moveECADUnitColumn(id); afterECADCompletion(id, data); setPBOMDragSource(id); }
+        afterCompletion : function(id, data) { ecadParts = data.bomPartsList || []; addECADFieldCells(id, data.bomPartsList); moveECADUnitColumn(id); moveECADNumberIntoItem(id); hideEmptyColumns(id); afterECADCompletion(id, data); setPBOMDragSource(id); }
     });
 
 }
@@ -1823,6 +1824,31 @@ function moveECADUnitColumn(id) {
     });
 
     $('#' + id + '-thead .tree-column-unit_of_measure').text('Unit');
+
+}
+// EPLAN article number as second line below the item instead of an own column: numbers up to 185px wide would not fit
+// the E-BOM at the M-BOM's width (decision 25.11.2026); the hidden cells stay for search and data
+function moveECADNumberIntoItem(id) {
+
+    let column = '.bom-column-' + config.ecadBOM.bomFields.mpn.toLowerCase();
+
+    $('#' + id + '-tbody').children('.content-item').each(function() {
+        let number = $(this).children(column).text().trim();
+        if(!isBlank(number)) $('<span></span>').addClass('ecad-item-number').text(number).appendTo($(this).find('.tree-descriptor').first());
+    });
+
+    $('#' + id + '-table ' + column).hide();
+
+}
+// Unit and ME Class are empty until the item class is maintained: a column shows up as soon as one row has a value
+function hideEmptyColumns(id) {
+
+    $('#' + id + '-thead th').each(function() {
+        let column = Array.from(this.classList).find(name => name.startsWith('tree-column-') && (name !== 'tree-column-icon'));
+        if(isBlank(column)) return;
+        let filled = $('#' + id + '-tbody td.' + column).filter(function() { return $(this).text().trim() !== ''; });
+        if(filled.length === 0) $('#' + id + '-table .' + column).hide();
+    });
 
 }
 function addECADFieldCells(id, bomPartsList) {
@@ -2047,10 +2073,8 @@ function updateECADSyncColumn() {
 
         switch(status) {
 
-            case 'e-only':
+            case 'e-only':   // the normal case (most rows): no symbol, only deviations and matches are marked
                 elemRow.addClass('status-e-only');
-                elemIcon.addClass('icon-cable')
-                    .attr('title', config.appAlignment.labels.tooltipECADOnly);
                 break;
 
             case 'missing':
