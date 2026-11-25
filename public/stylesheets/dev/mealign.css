@@ -75,7 +75,7 @@ body:not(.center-pbom) #pbom,
 .no-viewer #alignment,
 .no-viewer #pbom { top : var(--height-center-tabs); }
 .center-tab {
-    border-bottom : 2px solid transparent;
+    border-bottom : 4px solid transparent;   /* as the instance list tabs below */
     cursor        : pointer;
     display       : flex;
     gap           : 8px;
@@ -202,17 +202,19 @@ body:not(.center-pbom) #pbom,
 .screen-main #landing { display : none; }
 
 /* side panels are narrower now: the search field gives way, panel titles and buttons stay complete */
+/* all panel toolbars alike: tools left, the search field fills the rest of the row */
+#mcad-actions,
+#ecad-actions,
+#details-actions { justify-content : flex-start; }
 #mcad .panel-search,
 #ecad .panel-search,
-#pbom .panel-search { flex : 0 1 207px; min-width : 140px; }
+#pbom .panel-search { flex : 1 1 auto; max-width : none; min-width : 140px; }
 #pbom-title { display : none; }   /* the step tab "2 Process BOM" names the panel */
 #pbom-controls { flex : 1 1 auto; justify-content : flex-start; min-width : 0; }
 #pbom-controls .button:not(.icon) { flex-shrink : 0; min-width : 0; padding-left : 14px; padding-right : 14px; }
 #pbom td.pbom-source { white-space : nowrap !important; }
 #mcad-title,
 #ecad-title { flex-shrink : 0; }
-#ecad-controls { flex : 1 1 auto; justify-content : flex-end; min-width : 0; }
-#ecad .panel-search { min-width : 110px; }
 
 /* .panel-actions .with-toggle::after { line-height : 36px; } */
 .panel-actions {

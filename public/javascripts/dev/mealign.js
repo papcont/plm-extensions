@@ -543,6 +543,8 @@ function afterMCADCompletion(id, data) {
     $('<div></div>').appendTo(elemControls)
         .attr('id', 'mcad-mcad-sync')
         .addClass('button')
+        .addClass('with-icon')
+        .addClass('icon-link-update')   // same as the E-BOM Sync
         .addClass('disabled')
         .html(config.appAlignment.labels.btnSyncMCAD || 'Sync')
         .click(function() {
@@ -1797,6 +1799,7 @@ function insertECADBOM(link, paramsECAD) {
     insertBOM(link, {
         id              : 'ecad',
         headerLabel     : paramsECAD.headerLabel,
+        singleToolbar   : 'actions',   // same layout as the M-BOM: title + Sync on top, tools + search in a second row
         bomViewName     : config.ecadBOM.bomViewName,
         fieldsIn        : config.ecadBOM.bomFieldsIn,
         contentSize     : paramsECAD.contentSize,
