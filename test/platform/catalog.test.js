@@ -19,7 +19,8 @@ test('jede App-Route aus routes/landing.js steht im Katalog, IDs eindeutig', () 
     const views = new Set(catalog.apps.map(a => a.view));
     const code = read('routes/landing.js').split(/\r?\n/).filter(l => !/^\s*\/\//.test(l)).join('\n');   // auskommentierte Zeilen nicht
     const launched = [...code.matchAll(/launch\('([^']+)'/g)].map(m => m[1]).filter(v => !v.startsWith('<'));
-    const missing = launched.filter(v => !views.has(v));
+    const checked = [...code.matchAll(/isServiceDisabled\('([^']+)'/g)].map(m => m[1]);   // Framework-Seiten ohne launch()
+    const missing = launched.concat(checked).filter(v => !views.has(v));
     assert.deepEqual(missing, [], 'nicht katalogisiert: ' + missing.join(', '));
     const ids = catalog.apps.map(a => a.id);
     assert.equal(new Set(ids).size, ids.length, 'doppelte App-IDs');

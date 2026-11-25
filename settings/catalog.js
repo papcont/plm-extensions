@@ -22,7 +22,11 @@ module.exports = {
         "feige-variants"
     ],
     apps : [
-        {
+        { id : "start", route : "/start", view : "start", module : "core", title : "PLM UX Extensions", license : "basic", status : "ready" },
+        { id : "landing", route : "/landing", view : "landing", module : "core", title : "PLM TS User Experiences", license : "basic", status : "ready" },
+        { id : "troubleshooting", route : "/troubleshooting", view : "troubleshooting", module : "core", title : "PLM UX Troubleshooting Guide", license : "basic", status : "ready" },
+        { id : "chrome-extension", route : "/chrome-extension", view : "chrome-extension", module : "integration", title : "PLM UX Chrome Extension", license : "standard", status : "ready" },
+        { id : "docs", route : "/docs", view : "docs", module : "dev", title : "PLM UX Developer Guide", license : "standard", status : "dev" },        {
             id : "abom",
             route : "/abom",
             view : "apps/abom",
