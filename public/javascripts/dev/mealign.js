@@ -675,6 +675,7 @@ function onClickMCADItem(elemClicked) {
 
     $('#grids').find('.highlighted').removeClass('highlighted');
     $('#grids').find('.selected'   ).removeClass('selected'   );
+    $('#grids').find('.filtered-out').removeClass('filtered-out');   // filter left by a click in the E-BOM
 
     if(selected === 0) {
 
@@ -1996,6 +1997,7 @@ function selectECADInstance(elemClicked) {
     for(let workspace of workspaces) {
 
         gridResetSelection(workspace.id);
+        $('#' + workspace.id + '-tbody').children('.mcad-filtered').removeClass('mcad-filtered');   // filter left by a click in the M-BOM
 
         let rows = gridFilterRows(workspace.id, [ { attribute : 'data-part-number', value : number } ]);
 

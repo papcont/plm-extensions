@@ -55,19 +55,17 @@
 #viewer .adsk-viewing-viewer { height : calc(100% - 40px) !important; overflow : visible !important; }
 #viewer #guiviewer3d-toolbar {
     align-items     : center;
-    bottom          : -38px !important;
+    bottom          : -37px !important;
     display         : flex !important;
-    gap             : 10px;
+    gap             : 8px;
     justify-content : center;
     left            : 0px !important;
-    overflow-x      : auto;
     right           : 0px !important;
-    scrollbar-width : thin;
     width           : auto !important;
 }
 #viewer #guiviewer3d-toolbar .adsk-control-group { display : flex; flex-shrink : 0; margin : 0px !important; }
 #viewer #guiviewer3d-toolbar .adsk-control-group.adsk-hidden { display : none; }
-#viewer #guiviewer3d-toolbar .adsk-button { height : 30px !important; margin : 1px !important; width : 30px !important; }
+#viewer #guiviewer3d-toolbar .adsk-button { box-sizing : border-box !important; height : 32px !important; margin : 1px !important; width : 32px !important; }
 /* center column: viewer on top, below two steps as tabs: 1 instance lists, 2 Process BOM (one visible at a time) */
 #center-tabs {
     align-items   : flex-end;
