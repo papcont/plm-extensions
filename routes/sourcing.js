@@ -1,5 +1,5 @@
 // Intelligent Sourcing HTTP surface. The selected data source is demo, FM read-only, or hybrid;
-// no PLM/APS session is needed and no secrets are returned.
+// requires a PLM session (mounted behind validatePLMSession in app.js); no secrets are returned.
 
 const express = require('express');
 const router = express.Router();
@@ -14,6 +14,10 @@ const { CONFIRM } = require('../services/sourcing/rfq');
 const { QUESTIONS } = require('../services/sourcing/ai');
 const { cleanMessage, cleanHistory, createRateLimiter } = require('../services/ai/chat');
 const chatAllowed = createRateLimiter({ max: 20, windowMs: 10 * 60 * 1000 });   // unauthenticated + paid: bound it per client
+// RFQ-Freigaben: einmalig, an Session + Parameter gebunden, 15 min (Plan Phase 0 Schritt 8, PLAT-013)
+const rfqApprovals = new Map();   // approvalId -> { session, params, expires }
+const RFQ_APPROVAL_MS = 15 * 60 * 1000;
+function rfqParamsKey(r, supplierIds) { return JSON.stringify([r.itemId, r.quantity || null, r.requiredDate || null, supplierIds.slice().sort()]); }
 let service;   // resolved once on first request (like routes/iot.js): any SOURCING_* / environment change needs a server restart
 
 function aiReady() { return config.ai.enabled && config.ai.provider === 'anthropic' && anthropic.hasAnthropicCredential(); }
@@ -72,7 +76,7 @@ router.get('/config', function(req, res) {
     res.json({ success: true, data: { enabled: config.enabled, demoData: config.demoData, rfqWrites: config.rfqWrites,
         aiEnabled: config.ai.enabled, aiCredentialConfigured: anthropic.hasAnthropicCredential(), aiModel: config.ai.model,
         dataSource: config.dataSource,
-        similarityProvider: s.similarityProvider, rfqConfirmToken: CONFIRM } });
+        similarityProvider: s.similarityProvider } });   // kein Bestätigungswort an den Browser (Plan PLAT-013)
 });
 
 router.get('/items', async function(req, res) {
@@ -184,21 +188,29 @@ router.get('/rfq/preview', async function(req, res) {
     try {
         const p = await getService().rfq.preview(Object.assign({ supplierIds }, r));
         if (p.error) return res.status(p.status || 400).json({ success: false, message: p.error, supplierId: p.supplierId || undefined });
-        res.json({ success: true, data: p });
+        const approvalId = require('crypto').randomUUID();
+        for (const [id, a] of rfqApprovals) if (a.expires < Date.now()) rfqApprovals.delete(id);
+        rfqApprovals.set(approvalId, { session: req.sessionID || '', params: rfqParamsKey(r, supplierIds), expires: Date.now() + RFQ_APPROVAL_MS });
+        res.json({ success: true, data: Object.assign({}, p, { approvalId }) });
     } catch (e) { fail(res, e, 'Preview could not be generated'); }
 });
 
 // The ONLY potentially mutating path: exact body, explicit confirm token, server-side gate (default OFF) and
 // a writer (none exists yet) => today this always ends in 503 WRITE_DISABLED with zero side effects.
 router.post('/rfq/create', async function(req, res) {
-    if (!onlyKeys(req.body, ['itemId', 'quantity', 'requiredDate', 'supplierIds', 'confirm'])) return res.status(400).json({ success: false, message: 'Body must be { itemId, quantity?, requiredDate?, supplierIds, confirm }' });
+    if (!onlyKeys(req.body, ['itemId', 'quantity', 'requiredDate', 'supplierIds', 'approvalId'])) return res.status(400).json({ success: false, message: 'Body must be { itemId, quantity?, requiredDate?, supplierIds, approvalId }' });
     const r = parseRequest(req.body);
     if (r.error) return res.status(400).json({ success: false, message: r.error });
     const supplierIds = parseSuppliers(req.body.supplierIds);
     if (!supplierIds) return res.status(400).json({ success: false, message: 'supplierIds required (1-10 ids)' });
-    if (req.body.confirm !== CONFIRM) return res.status(400).json({ success: false, message: 'Explicit confirmation required' });
+    // Freigabe aus der Vorschau: gleiche Session, gleiche Parameter, nicht abgelaufen, nur einmal verwendbar
+    const approval = rfqApprovals.get(String(req.body.approvalId || ''));
+    if (!approval || approval.expires < Date.now() || approval.session !== (req.sessionID || '') || approval.params !== rfqParamsKey(r, supplierIds)) {
+        return res.status(400).json({ success: false, message: 'Valid approval from preview required' });
+    }
+    rfqApprovals.delete(String(req.body.approvalId));
     try {
-        const out = await getService().rfq.create(Object.assign({ supplierIds, confirm: req.body.confirm }, r));
+        const out = await getService().rfq.create(Object.assign({ supplierIds, confirm: CONFIRM }, r));
         if (out.error) return res.status(out.status || 400).json(Object.assign({ success: false, message: out.error }, out.writeEnabled === false ? { writeEnabled: false } : {}));
         res.json({ success: true, data: out });
     } catch (e) { fail(res, e, 'RFQ could not be created'); }

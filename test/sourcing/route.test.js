@@ -48,10 +48,17 @@ test('route: items, deterministic analysis, validation, AI off, RFQ preview dry-
         const pf = await call(server, 'GET', '/sourcing/rfq/preview?itemId=ITM-1001&quantity=100&supplierIds=SUP-B');
         assert.strictEqual(pf.status, 409); assert.strictEqual(pf.json.message, 'SUPPLIER_TECHNICALLY_FAILED');
 
-        const body = { itemId: 'ITM-1001', quantity: 100, requiredDate: '2026-12-06', supplierIds: ['SUP-A'], confirm: 'CREATE_RFQ_DRAFT' };
+        // Freigabe-ID aus der Vorschau statt öffentlichem Bestätigungswort (Plan PLAT-013); /config verrät kein Token
+        assert.ok(!('rfqConfirmToken' in cfg.json.data));
+        const pa = await call(server, 'GET', '/sourcing/rfq/preview?itemId=ITM-1001&quantity=100&requiredDate=2026-12-06&supplierIds=SUP-A');
+        assert.strictEqual(pa.status, 200); assert.ok(pa.json.data.approvalId);
+        const body = { itemId: 'ITM-1001', quantity: 100, requiredDate: '2026-12-06', supplierIds: ['SUP-A'], approvalId: pa.json.data.approvalId };
+        assert.strictEqual((await call(server, 'POST', '/sourcing/rfq/create', Object.assign({}, body, { confirm: 'CREATE_RFQ_DRAFT' }))).status, 400, 'altes Bestätigungswort wird nicht mehr angenommen');
+        assert.strictEqual((await call(server, 'POST', '/sourcing/rfq/create', Object.assign({}, body, { supplierIds: ['SUP-C'] }))).status, 400, 'andere Parameter als in der Vorschau');
         const c = await call(server, 'POST', '/sourcing/rfq/create', body);
         assert.strictEqual(c.status, 503); assert.strictEqual(c.json.message, 'WRITE_DISABLED'); assert.strictEqual(c.json.writeEnabled, false);
-        assert.strictEqual((await call(server, 'POST', '/sourcing/rfq/create', Object.assign({}, body, { confirm: 'yes' }))).status, 400);
+        assert.strictEqual((await call(server, 'POST', '/sourcing/rfq/create', body)).status, 400, 'Freigabe nur einmal verwendbar');
+        assert.strictEqual((await call(server, 'POST', '/sourcing/rfq/create', Object.assign({}, body, { approvalId: 'x' }))).status, 400);
         assert.strictEqual((await call(server, 'POST', '/sourcing/rfq/create', Object.assign({}, body, { hack: true }))).status, 400);
     } finally { server.close(); }
 });

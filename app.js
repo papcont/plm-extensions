@@ -145,22 +145,27 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
         },
         rolling: true
     }));
-    // Stashes the raw bytes alongside the parsed body - needed by /erp/webhooks/lean-change-order
-    // to verify Autodesk's x-adsk-signature (HMAC over the exact bytes sent, not a re-serialized copy).
-    app.use(bodyParser.json({limit: "50mb", verify: function(req, res, buf) { req.rawBody = buf; }}));
+    // Maschinen-Eingänge VOR dem globalen 50-MB-Parser: erst Secret/Signatur und Größe prüfen, dann begrenzt parsen
+    // (Plan Phase 0 Schritt 7, PLAT-026). Sie setzen req.machineAuthenticated für CSRF und Session-Pflicht.
+    const guards = require('./lib/platform-guards');
+    app.use('/iot/uplink', guards.iotIngress);
+    app.use('/erp/webhooks/lean-change-order', guards.erpIngress);
+
+    app.use(bodyParser.json({limit: "50mb"}));
     app.use(bodyParser.urlencoded({limit: "50mb", extended: true, parameterLimit:50000}));
+    app.use(guards.csrfProtection);   // Herkunftsprüfung für Nicht-GET, Ajax-Pflicht für verändernde GETs (Schritt 6)
     app.use(express.static(path.join(__dirname, 'public')));
-    
-    
+
+
     // ROUTING
     app.use('/', landing);
     app.use('/plm', plm);
     app.use('/vault', vault);
     app.use('/aps', aps);
     app.use('/services', services);
-    app.use('/erp', erp);
-    app.use('/iot', iot);
-    app.use('/sourcing', sourcing);
+    app.use('/erp', guards.requireSessionExcept(['/webhooks/lean-change-order']), erp);
+    app.use('/iot', guards.requireSessionExcept(['/uplink']), iot);
+    app.use('/sourcing', landing.validatePLMSession, sourcing);
     // Storage nur mit Session, ohne Verzeichnis-Listing; Exporte nur für die erzeugende Session (Plan Phase 0 Schritt 5)
     app.use('/storage', landing.validatePLMSession, require('./lib/storage-paths').exportOwnerOnly, express.static(__dirname + '/storage', { index : false }));
 
