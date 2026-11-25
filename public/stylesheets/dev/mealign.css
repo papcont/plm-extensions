@@ -11,9 +11,9 @@
 
 
     /* side panels follow the screen width, the center column (viewer, instance lists, Process BOM) gets the rest:
-       1536px screen (1920 at 125%) -> center ~590px instead of 332px, 1920px -> ~830px */
-    --width-mcad    : clamp(320px, 22vw, 440px);
-    --width-ecad    : clamp(440px, 35vw, 600px);   /* EPLAN table needs ~540px (5 columns) */
+       1536px screen (1920 at 125%) -> center ~590px instead of 332px, 1920px -> ~830px, 1366px -> ~560px */
+    --width-mcad    : clamp(300px, 22vw, 440px);
+    --width-ecad    : clamp(400px, calc(52vw - 260px), 600px);   /* EPLAN table needs ~540px (5 columns): 538px at 1536, 450px at 1366 (scrolls) */
     --width-details : var(--width-ecad);   /* Details replaces the E-BOM column, it never squeezes the center */
     /* --width-viewer  : 600px; */
     --height-viewer : 400px;
@@ -80,7 +80,7 @@ body:not(.center-pbom) #pbom,
     display       : flex;
     gap           : 8px;
     line-height   : 40px;
-    padding       : 0px 14px;
+    padding       : 0px 10px;
     white-space   : nowrap;
 }
 .center-tab:hover { border-bottom-color : var(--color-surface-level-5); }
@@ -211,7 +211,15 @@ body:not(.center-pbom) #pbom,
 #pbom .panel-search { flex : 1 1 auto; max-width : none; min-width : 140px; }
 #pbom-title { display : none; }   /* the step tab "2 Process BOM" names the panel */
 #pbom-controls { flex : 1 1 auto; justify-content : flex-start; min-width : 0; }
-#pbom-controls .button:not(.icon) { flex-shrink : 0; min-width : 0; padding-left : 14px; padding-right : 14px; }
+/* text buttons in all panel toolbars alike: compact, never squeezed (the search field gives way instead) */
+#main .panel-header .button:not(.icon):not(.panel-search),
+#main .panel-actions .button:not(.icon):not(.panel-search),
+#main .panel-controls .button:not(.icon):not(.panel-search) { flex-shrink : 0; min-width : 0; padding-left : 14px; padding-right : 14px; }
+#main .panel-search-input { min-width : 0; }
+/* safety net on small screens: a toolbar that is still too long scrolls sideways instead of hiding buttons */
+#main .panel-actions,
+#main .panel-controls { overflow-x : auto; scrollbar-width : thin; }
+#toggle-viewer { flex-shrink : 0; }
 #pbom td.pbom-source { white-space : nowrap !important; }
 #mcad-title,
 #ecad-title { flex-shrink : 0; }

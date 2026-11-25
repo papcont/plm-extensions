@@ -390,7 +390,7 @@ function openItem(link) {
         urlParameters.title = responses[0].data.title;
 
         $('body').addClass('screen-main').removeClass('screen-landing');
-        $('#header-subtitle').html(urlParameters.title).removeClass('hidden');
+        $('#header-subtitle').html(urlParameters.title).attr('title', urlParameters.title).removeClass('hidden');   // long names are cut with ... in the header
         $('#overlay').hide();
 
         contextSections = responses[0].data.sections;
