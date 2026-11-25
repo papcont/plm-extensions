@@ -40,6 +40,16 @@
 // ---------------------------------------------------------------------------------------------------------------------------
 exports.common = {
 
+    // "Starten …" in der Kopfleiste (framework/shell.js): legt aus dem geöffneten Datensatz einen neuen an und verknüpft ihn.
+    // from/to = Rollen aus workspaceIds, field = Feld im neuen Datensatz, das auf den Ausgangsdatensatz zeigt (je Mandant prüfen),
+    // module = Modul aus settings/catalog.js, das gebucht sein muss.
+    startActions : [
+        { title : 'Problem Report zu diesem Item' , from : ['items']         , to : 'problemReports', field : 'AFFECTED_ITEM' , module : 'change-quality' },
+        { title : 'Change Request zu diesem Item' , from : ['items']         , to : 'changeRequests', field : 'AFFECTED_ITEM' , module : 'change-quality' },
+        { title : 'Design Review zu diesem Item'  , from : ['items']         , to : 'designReviews' , field : 'ITEM'          , module : 'change-quality' },
+        { title : 'Change Request aus diesem Problem Report', from : ['problemReports'], to : 'changeRequests', field : 'PROBLEM_REPORT', module : 'change-quality' }
+    ],
+
     workspaceIds : {
 
         // Product Development Workspaces
@@ -1056,6 +1066,24 @@ exports.applications = {
         }
     },
 
+    home : {
+        // Item-Startseite (docs/platform/PLAN-platform.md §7/§9). Rollen aus common.workspaceIds statt fester IDs.
+        viewerRoles    : ['items', 'products', 'assets'],   // Workspaces mit Geometrie: Details | Viewer | Stückliste; alle anderen: Bilder | Details | Betroffene Items
+        viewerFeatures : { orbit : true, explodedView : true, fitToView : true },   // alles andere aus
+        detailsSectionsEx : ['Related Processes', 'Images'],   // stehen in der Beziehungskarte bzw. im Bilder-Panel
+        mapLimit       : 3,                                  // Karten je Gruppe in der Beziehungskarte, Rest hinter "+ n weitere"
+        // Assistent (services/ai/agent): Regeln der Datenqualitätsprüfung je Workspace-ID und Felder, die er vorschlagen darf.
+        // Feld-IDs je Mandant prüfen (fm_fields); bomViewId der Sicht "Tree Navigator" im Mandanten-Settings setzen.
+        quality : {
+            openProcessDays : 30, maxBomItems : 2000, fmFlatBomLimit : null, unconfirmedFrom : 1000,
+            releasedStates  : ['Production', 'Released', 'Freigegeben'],
+            workspaces : {
+                57 : { numberField : 'NUMBER', descriptionField : 'DESCRIPTION', makeBuyField : 'MAKE_OR_BUY', buyValues : ['Buy', 'Kaufteil', 'Purchase'],
+                       mpnField : 'MANUFACTURER_PN', supplierField : 'VENDOR', supplierSource : 'SOURCING', classField : 'CLASS_NAME', classification : true, revisionBias : 'release' }
+            }
+        },
+        agent : { editableFields : { 57 : ['DESCRIPTION', 'MATERIAL', 'MANUFACTURER_PN', 'ITEM_WEIGHT'] } }
+    },
     portal : {
         workspaceId      : null,  // uses common.workspaceIds.items per default
         viewingFormats   : null,  // uses common.viewer.extensionsIncluded per default
@@ -2829,6 +2857,7 @@ exports.server = {
         
         // End User Applications
         abom           : true,  // Asset BOM Editor
+        home           : true,  // Startseite (Item-Schaltzentrale)
         'bom-export-attachment-studio' : true,  // BOM Export And Attachment Studio
         'supplier-package-center' : true,  // Supplier Package Center
         classes        : true,  // Class Browser

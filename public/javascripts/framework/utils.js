@@ -8131,7 +8131,7 @@ function appendImageFromCache(elemParent, panelSettings, params, onclick) {
     let urlBase = (params.link.indexOf('/vault/') > -1) ? '/vault' : '/plm';
     
     $.get(urlBase + '/image-cache', {
-        link        : params.link,
+        link        : (params.link === '/plm') ? undefined : params.link,   // Platzhalter nicht senden, /plm prüft Links und antwortet sonst 400
         imageId     : params.imageId,
         imageLink   : params.imageLink,
         fieldId     : panelSettings.tileImageFieldId

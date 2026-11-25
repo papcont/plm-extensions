@@ -246,6 +246,15 @@ module.exports = {
             status : "ready"
         },
         {
+            id : "home",
+            route : "/home",
+            view : "apps/home",
+            module : "core",
+            title : "Startseite",
+            license : "basic",
+            status : "pilot"
+        },
+        {
             id : "portal",
             route : "/portal",
             view : "apps/portal",

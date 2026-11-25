@@ -93,6 +93,21 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     // Modulfreigabe (Plan §6): aus exports.modules der Kunden-Settings; unbekanntes Modul -> Startfehler (fail-closed)
     const platform = require('./lib/modules').resolve(require('./settings/catalog'), custom.modules, settings.server.servicesEnabled, { devMode : !!(environment.devMode || custom.devMode) });
     app.locals.platform = platform;
+    // Firmen-CI je Deployment: environment.ci = '<name>' lädt public/stylesheets/ci/<name>.css nach custom.css.
+    // Ohne Angabe bekommen alle Contelos-Mandanten (Name beginnt mit "contelos") die Contelos-CI.
+    let ci = String(environment.ci !== undefined ? environment.ci : (/^contelos/i.test(app.locals.tenant || '') ? 'contelos' : ''));
+    app.locals.ci = (/^[a-z0-9-]+$/.test(ci) && fs.existsSync(path.join(__dirname, 'public', 'stylesheets', 'ci', ci + '.css'))) ? ci : '';
+    // Shell (public/javascripts/framework/shell.js): freigegebene Kontext-Apps mit den Workspace-IDs ihrer Rollen
+    app.locals.shell = {
+        home : platform.isAppEnabled('apps/home'),
+        start : (settings.common.startActions || [])
+            .filter(function(a) { return platform.isModuleEnabled(a.module); })
+            .map(function(a) { const ids = settings.common.workspaceIds || {}; return { title : a.title, field : a.field, toWsId : Number(ids[a.to]), wsIds : a.from.map(function(r) { return Number(ids[r]); }).filter(Boolean) }; })
+            .filter(function(a) { return a.toWsId; }),
+        apps : require('./settings/catalog').apps
+            .filter(function(a) { return a.context && a.context.roles.length && platform.enabledApps.has(a.id); })
+            .map(function(a) { return { route : a.route, title : a.title, wsIds : a.context.roles.map(function(r) { return Number((settings.common.workspaceIds || {})[r]); }).filter(Boolean) }; })
+    };
     console.log(' Platform: ' + (platform.compat ? 'Kompatibilitätsmodus (keine exports.modules)' : 'Module ' + platform.modules.join(', ')) + ' - ' + platform.enabledApps.size + ' Apps frei');
 
     removeDisabledServicesFromMenu(settings.menu, settings.server, platform);
@@ -109,6 +124,10 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
 
     // Anthropic-Key aus Umgebung oder keys/ (nur Quelle wird gemeldet, nie der Wert)
     let keySource = require('./lib/load-keys').loadAnthropicKey();
+    // PLM-Assistent (/agent, Modul assistant): Einstellungen aus environment.agent, ohne Key bleibt er aus
+    app.locals.agent = Object.assign({ enabled : false, model : 'claude-opus-5-5', effort : 'medium', effortDeep : 'high', maxTurns : 8,
+                                       maxQuestionsPerHour : 30, maxConcurrent : 4, maxQuestionsPerDay : 500 }, environment.agent || {});
+    if(!keySource || !platform.isModuleEnabled('assistant')) app.locals.agent.enabled = false;
     console.log(' AI: Anthropic key ' + (keySource ? 'loaded from ' + keySource : 'not configured'));
 
     // Interne Zustandsdateien je Tenant unter data/<tenant>/ (Plan Phase 0 Schritt 7b); alte storage/erp-Dateien
@@ -168,6 +187,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.use('/iot/uplink', guards.iotIngress);
     app.use('/erp/webhooks/lean-change-order', guards.erpIngress);
 
+    app.use('/agent', require('./lib/modules').requireModule('assistant'), guards.csrfProtection, require('./routes/agent'));   // eigener 32-kB-Parser, daher vor dem globalen
     app.use(bodyParser.json({limit: "50mb"}));
     app.use(bodyParser.urlencoded({limit: "50mb", extended: true, parameterLimit:50000}));
     app.use(guards.csrfProtection);   // Herkunftsprüfung für Nicht-GET, Ajax-Pflicht für verändernde GETs (Schritt 6)

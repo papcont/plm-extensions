@@ -46,3 +46,4 @@ knowledge/
 # lokale Schlüssel
 /keys/*.txt
 /keys/*.key
+/logs/

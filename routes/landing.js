@@ -90,6 +90,7 @@ router.get('/installed-base-service', function(req, res, next) { launch('apps/in
 router.get('/instances'     , function(req, res, next) { launch('apps/instances'     , 'instances'     , 'BOM Instances Editor'     , req, res, next); });
 router.get('/mbom'          , function(req, res, next) { launch('apps/mbom'          , 'mbom'          , 'Manufacturing BOM Editor' , req, res, next); });
 router.get('/navigator'     , function(req, res, next) { launch('apps/navigator'     , ''              , 'Workspace Navigator'      , req, res, next); });
+router.get('/home'          , function(req, res, next) { launch('apps/home'          , 'home'          , 'Startseite'               , req, res, next); });
 router.get('/portal'        , function(req, res, next) { launch('apps/portal'        , 'portal'        , 'PLM Portal'               , req, res, next); });
 router.get('/portfolio'     , function(req, res, next) { launch('apps/portfolio'     , 'portfolio'     , 'Product Portfolio Catalog', req, res, next); });
 router.get('/product-traceability', function(req, res, next) { launch('apps/product-traceability', 'productTraceability', 'Product Data Traceability Hub', req, res, next); });

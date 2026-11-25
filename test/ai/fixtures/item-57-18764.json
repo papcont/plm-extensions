@@ -1,0 +1,1866 @@
+{
+  "__self__": "/api/v3/workspaces/57/items/18764",
+  "urn": "urn:adsk.plm:tenant.workspace.item:CONTELOSVIES.57.18764",
+  "workspace": {
+    "link": "/api/v3/workspaces/57",
+    "urn": "urn:adsk.plm:tenant.workspace:CONTELOSVIES.57",
+    "title": "Items",
+    "deleted": false,
+    "type": "/api/v3/workspace-types/6"
+  },
+  "root": {
+    "link": "/api/v3/workspaces/57/items/18764",
+    "urn": "urn:adsk.plm:tenant.workspace.item:CONTELOSVIES.57.18764",
+    "title": "01-0290 - FILTRATION TOWER",
+    "deleted": false,
+    "version": "[REV:w]"
+  },
+  "title": "01-0290 - FILTRATION TOWER",
+  "deleted": false,
+  "latestRelease": true,
+  "workingVersion": true,
+  "version": "[REV:w]",
+  "versionId": "w",
+  "itemLocked": false,
+  "workflowReference": false,
+  "workingHasChanged": false,
+  "revertible": false,
+  "lifecycle": {
+    "link": "/api/v3/workflows/9223372036854775807/states/0",
+    "urn": "urn:adsk.plm:tenant.workflow.state:CONTELOSVIES.9223372036854775807.0",
+    "title": "Unreleased",
+    "deleted": false
+  },
+  "bom": {
+    "link": "/api/v3/workspaces/57/items/18764/bom",
+    "deleted": false
+  },
+  "nestedBom": {
+    "link": "/api/v3/workspaces/57/items/18764/bom-items",
+    "deleted": false,
+    "count": 10
+  },
+  "flatBom": {
+    "link": "/api/v3/workspaces/57/items/18764/bom-items",
+    "deleted": false
+  },
+  "whereUsed": {
+    "link": "/api/v3/workspaces/57/items/18764/where-used",
+    "count": {
+      "value": 0,
+      "type": "EXACT"
+    }
+  },
+  "milestones": {
+    "link": "/api/v3/workspaces/57/items/18764/views/17",
+    "deleted": false
+  },
+  "audit": {
+    "link": "/api/v3/workspaces/57/items/18764/audit",
+    "deleted": false
+  },
+  "owners": {
+    "link": "/api/v3/workspaces/57/items/18764/owners",
+    "deleted": false
+  },
+  "sectionsLink": "/api/v3/workspaces/57/items/18764/views/1/sections",
+  "sections": [
+    {
+      "link": "/api/v3/workspaces/57/items/18764/views/1/sections/203",
+      "title": "Basic",
+      "sectionLocked": false,
+      "fields": [
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/NUMBER",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.NUMBER",
+          "title": "Number",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "01-0290",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/TITLE",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.TITLE",
+          "title": "Benennung DE",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "FILTRATION TOWER",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/BENENNUNG_EN",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.BENENNUNG_EN",
+          "title": "Benennung EN",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/TYPABMESSUNG",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.TYPABMESSUNG",
+          "title": "Typ-Abmessung",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PROJECT",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PROJECT",
+          "title": "Project",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/TYPE",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.TYPE",
+          "title": "Type",
+          "type": {
+            "link": "/api/v3/field-types/10",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.10",
+            "title": "Radio Button",
+            "deleted": false
+          },
+          "value": {
+            "link": "/api/v3/lookups/CUSTOM_LOOKUP_ITEM_TYPES/options/67",
+            "urn": "urn:adsk.plm:tenant.lookup.option:CONTELOSVIES.CUSTOM_LOOKUP_ITEM_TYPES.67",
+            "title": "Top Level Assembly",
+            "deleted": false
+          },
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/ICON",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.ICON",
+          "title": "Icon",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "&lt;div style=&quot;width:48px;line-height:18px;height:18px;border-radius:3px;text-align:center;font-weight:600;font-size:10px;color:#fff;background-color:#222222&quot;&gt;TLA&lt;/div&gt;",
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/IMAGE",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.IMAGE",
+          "title": "Image",
+          "type": {
+            "link": "/api/v3/field-types/15",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.15",
+            "title": "Image",
+            "deleted": false
+          },
+          "value": {
+            "link": "/api/v2/workspaces/57/items/18764/field-values/IMAGE/image/10540",
+            "urn": "urn:adsk.plm:tenant.workspace.item.field-value.image:CONTELOSVIES.57.18764.IMAGE.10540",
+            "deleted": false
+          },
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/SERIAL_NUMBER",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.SERIAL_NUMBER",
+          "title": "Serial Number",
+          "type": {
+            "link": "/api/v3/field-types/9",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.9",
+            "title": "Check Box",
+            "deleted": false
+          },
+          "value": "false",
+          "defaultValue": "false",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/ACTIONS",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.ACTIONS",
+          "title": "Actions",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td style=&quot;padding-left:0px&quot;&gt;&lt;a style=&quot;border:1px solid #bec8d2;border-radius:3px;padding:4px 20px;color:#0a131c;font-weight:600;line-height:32px;text-align:center;text-decoration:none !important;white-space:nowrap&quot; target=&quot;_blank&quot; href=&quot;http://localhost/AutodeskDM/Services/EntityDataCommandRequest.aspx?Vault=PDMC-Sample&amp;ObjectId=01-0290&amp;ObjectType=ItemRevision&amp;Command=Select&quot; rel=&quot;nofollow noopener noreferrer&quot;&gt;Open in Vault&lt;/a&gt;&lt;/td&gt;&lt;td style=&quot;padding-left:10px&quot;&gt;&lt;a style=&quot;border:1px solid #bec8d2;border-radius:3px;padding:4px 20px;color:#0a131c;font-weight:600;line-height:32px;text-align:center;text-decoration:none !important;white-space:nowrap&quot; target=&quot;_blank&quot; href=&quot;http://localhost/AutodeskTC/PDMC-Sample/items/item/105358&quot; rel=&quot;nofollow noopener noreferrer&quot;&gt;Open in Vault Thin Client&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;",
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/SERVICE_PORTAL",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.SERVICE_PORTAL",
+          "title": "Service Portal",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "&lt;a style=&quot;color:#0a131c;border:1px solid #bec8d2;border-radius:3px;text-align:center;text-decoration:none !important;line-height:32px;white-space:nowrap;padding:4px 20px;width:140px;font-weight:600&quot; target=&quot;_blank&quot; href=&quot;https://harmonia-hda.contelos.de/service?wsId=57&amp;dmsId=18764&quot; rel=&quot;nofollow noopener noreferrer&quot;&gt;Service Portal&lt;/a&gt;",
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/DMS_ID",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.DMS_ID",
+          "title": "DMS_ID",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "18764",
+          "defaultValue": "",
+          "isSystemField": false
+        }
+      ]
+    },
+    {
+      "link": "/api/v3/workspaces/57/items/18764/views/1/sections/1269",
+      "title": "Vault Data",
+      "sectionLocked": false,
+      "fields": [
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/DESCRIPTION",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.DESCRIPTION",
+          "title": "Beschreibung DE",
+          "type": {
+            "link": "/api/v3/field-types/8",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.8",
+            "title": "Paragraph",
+            "deleted": false
+          },
+          "value": "MAIN ASSEMBLY",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/BESCHREIBUNG_EN",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.BESCHREIBUNG_EN",
+          "title": "Beschreibung EN",
+          "type": {
+            "link": "/api/v3/field-types/8",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.8",
+            "title": "Paragraph",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/ZUR_PRFUNG_GEGEBEN_AM",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.ZUR_PRFUNG_GEGEBEN_AM",
+          "title": "Zur Prüfung gegeben am",
+          "type": {
+            "link": "/api/v3/field-types/3",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.3",
+            "title": "Date",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/ZUR_PRFUNG_GEGEBEN_VON",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.ZUR_PRFUNG_GEGEBEN_VON",
+          "title": "Zur Prüfung gegeben von",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/FREIGABE_AM",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.FREIGABE_AM",
+          "title": "Freigabe am",
+          "type": {
+            "link": "/api/v3/field-types/3",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.3",
+            "title": "Date",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/FREIGABE_VON",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.FREIGABE_VON",
+          "title": "Freigabe von",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/NDERUNG_AM",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.NDERUNG_AM",
+          "title": "Änderung am",
+          "type": {
+            "link": "/api/v3/field-types/3",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.3",
+            "title": "Date",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/NDERUNG_VON",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.NDERUNG_VON",
+          "title": "Änderung von",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/NDERUNGSBESCHREIBUNG",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.NDERUNGSBESCHREIBUNG",
+          "title": "Änderungsbeschreibung",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        }
+      ]
+    },
+    {
+      "link": "/api/v3/workspaces/57/items/18764/views/1/sections/1302",
+      "title": "Manufacturing BOM ",
+      "sectionLocked": false,
+      "fields": [
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/MBOM_EDITOR",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.MBOM_EDITOR",
+          "title": "MBOM Editor",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "&lt;a style=&quot;color:#0a131c;border:1px solid #bec8d2;border-radius:3px;text-align:center;text-decoration:none !important;line-height:32px;white-space:nowrap;padding:4px 20px;width:140px;font-weight:600&quot; target=&quot;_blank&quot; href=&quot;https://harmonia.contelos.de/mbom?wsId=57&amp;dmsId=18764&quot; rel=&quot;nofollow noopener noreferrer&quot;&gt;Edit MBOM&lt;/a&gt;",
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/MBOM",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.MBOM",
+          "title": "MBOM",
+          "type": {
+            "link": "/api/v3/field-types/23",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.23",
+            "title": "Single Selection",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/LAST_MBOM_SYNC",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.LAST_MBOM_SYNC",
+          "title": "Last MBOM Sync",
+          "type": {
+            "link": "/api/v3/field-types/3",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.3",
+            "title": "Date",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/LAST_MBOM_USER",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.LAST_MBOM_USER",
+          "title": "Last MBOM User",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/EBOM",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.EBOM",
+          "title": "EBOM",
+          "type": {
+            "link": "/api/v3/field-types/23",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.23",
+            "title": "Single Selection",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/IS_PROCESS",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.IS_PROCESS",
+          "title": "Is Process",
+          "type": {
+            "link": "/api/v3/field-types/9",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.9",
+            "title": "Check Box",
+            "deleted": false
+          },
+          "value": "false",
+          "defaultValue": "false",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PROCESS_CODE",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PROCESS_CODE",
+          "title": "Process Code",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/END_ITEM",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.END_ITEM",
+          "title": "End Item",
+          "type": {
+            "link": "/api/v3/field-types/9",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.9",
+            "title": "Check Box",
+            "deleted": false
+          },
+          "value": "false",
+          "defaultValue": "false",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/MATCHES_MBOM",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.MATCHES_MBOM",
+          "title": "Matches MBOM",
+          "type": {
+            "link": "/api/v3/field-types/9",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.9",
+            "title": "Check Box",
+            "deleted": false
+          },
+          "value": "false",
+          "defaultValue": "false",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/IGNORE_IN_MBOM",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.IGNORE_IN_MBOM",
+          "title": "Ignore in MBOM",
+          "type": {
+            "link": "/api/v3/field-types/9",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.9",
+            "title": "Check Box",
+            "deleted": false
+          },
+          "value": "false",
+          "defaultValue": "false",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/EBOM_ROOT_ITEM",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.EBOM_ROOT_ITEM",
+          "title": "EBOM Root Item",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        }
+      ]
+    },
+    {
+      "link": "/api/v3/workspaces/57/items/18764/views/1/sections/709",
+      "title": "PDM Data",
+      "sectionLocked": false,
+      "fields": [
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_CATEGORY",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_CATEGORY",
+          "title": "PDM Category",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "Assembly",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_REVISION",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_REVISION",
+          "title": "PDM Revision",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "A",
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_STATUS",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_STATUS",
+          "title": "PDM Status",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "&lt;div style=&quot;height:20px;width:130px;line-height:20px;font-size:0.9em;font-weight:600;text-align:center;border-radius:3px;text-align:center;background:#02b152;color:white&quot;&gt;Released&lt;/div&gt;",
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_REVISION_NOTES",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_REVISION_NOTES",
+          "title": "PDM Revision Notes",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "Engineering approved",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PRIMARY_FILE_NAME",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PRIMARY_FILE_NAME",
+          "title": "Primary File Name",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "01-0290.iam",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PRIMARY_FILE_REVISION_VERSION",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PRIMARY_FILE_REVISION_VERSION",
+          "title": "Primary File Revision / Version",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "B.2",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PRIMARY_FILE_FORMAT",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PRIMARY_FILE_FORMAT",
+          "title": "Primary File Format",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "Inventor",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_LOCATION",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_LOCATION",
+          "title": "PDM Location",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "$/Designs/P-00022/CAD",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/RESPONSIBLE_DESIGNER",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.RESPONSIBLE_DESIGNER",
+          "title": "Responsible Designer",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "CAD Admin",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_LAST_MODIFICATION_DATE",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_LAST_MODIFICATION_DATE",
+          "title": "PDM Last Modification Date",
+          "type": {
+            "link": "/api/v3/field-types/3",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.3",
+            "title": "Date",
+            "deleted": false
+          },
+          "value": "2025-03-03",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_VAULT_NAME",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_VAULT_NAME",
+          "title": "Vault Name",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "PDMC-Sample",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_CATEGORY_GLYPH",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_CATEGORY_GLYPH",
+          "title": "PDM Category Glyph",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "&lt;div style=&quot;width:20px;height:20px;border-radius:3px;background:#92b0e3&quot;&gt;&lt;/div&gt;",
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_MATURITY",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_MATURITY",
+          "title": "PDM_MATURITY",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_UNIT_OF_MEASURE",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_UNIT_OF_MEASURE",
+          "title": "PDM_UNIT_OF_MEASURE",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_STATUS_NAME",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_STATUS_NAME",
+          "title": "PDM_STATUS_NAME",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "Released",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_ITEM_REVISION",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_ITEM_REVISION",
+          "title": "PDM_ITEM_REVISION",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "A",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_ITEM_VERSION",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_ITEM_VERSION",
+          "title": "PDM_ITEM_VERSION",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_MASS",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_MASS",
+          "title": "PDM_MASS",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_SIZE",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_SIZE",
+          "title": "PDM_SIZE",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_KEY_PARAMETERS",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_KEY_PARAMETERS",
+          "title": "PDM_KEY_PARAMETERS",
+          "type": {
+            "link": "/api/v3/field-types/17",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.17",
+            "title": "Paragraph w/o Line Breaks",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_ITEM_ID",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_ITEM_ID",
+          "title": "PDM_ITEM_ID",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "204886",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_MASTER_ID",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_MASTER_ID",
+          "title": "PDM_MASTER_ID",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "105358",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_OBJECT_ID",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_OBJECT_ID",
+          "title": "PDM_OBJECT_ID",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "01-0290",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_SOURCE_TYPE",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_SOURCE_TYPE",
+          "title": "PDM_SOURCE_TYPE",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_SOURCE_ID",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_SOURCE_ID",
+          "title": "PDM_SOURCE_ID",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PDM_SOURCE_NAME",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PDM_SOURCE_NAME",
+          "title": "PDM_SOURCE_NAME",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        }
+      ]
+    },
+    {
+      "link": "/api/v3/workspaces/57/items/18764/views/1/sections/314",
+      "title": "Technical Details",
+      "sectionLocked": false,
+      "fields": [
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/UNIT_OF_MEASURE",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.UNIT_OF_MEASURE",
+          "title": "Unit of Measure",
+          "type": {
+            "link": "/api/v3/field-types/28",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.28",
+            "title": "BOM UOM Pick List",
+            "deleted": false
+          },
+          "value": {
+            "link": "/api/v3/lookups/BOM-UOM/options/1",
+            "urn": "urn:adsk.plm:tenant.lookup.option:CONTELOSVIES.BOM-UOM.1",
+            "title": "Each",
+            "deleted": false
+          },
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/MATERIAL",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.MATERIAL",
+          "title": "Material",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/ITEM_WEIGHT",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.ITEM_WEIGHT",
+          "title": "Weight",
+          "type": {
+            "link": "/api/v3/field-types/2",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.2",
+            "title": "Float",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false,
+          "uom": "kilograms",
+          "uomConverted": "pounds"
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/SPARE_WEAR_PART",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.SPARE_WEAR_PART",
+          "title": "Spare / Wear Part",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/LENGTH",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.LENGTH",
+          "title": "Length",
+          "type": {
+            "link": "/api/v3/field-types/2",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.2",
+            "title": "Float",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false,
+          "uom": "mm",
+          "uomConverted": "inches"
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/WIDTH",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.WIDTH",
+          "title": "Width",
+          "type": {
+            "link": "/api/v3/field-types/2",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.2",
+            "title": "Float",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false,
+          "uom": "mm",
+          "uomConverted": "inches"
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/HEIGHT",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.HEIGHT",
+          "title": "Height",
+          "type": {
+            "link": "/api/v3/field-types/2",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.2",
+            "title": "Float",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false,
+          "uom": "mm",
+          "uomConverted": "inches"
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/DIMENSIONS",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.DIMENSIONS",
+          "title": "Dimensions (LxWxH)",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        }
+      ]
+    },
+    {
+      "link": "/api/v3/workspaces/57/items/18764/views/1/sections/711",
+      "title": "Classification",
+      "sectionLocked": false,
+      "classificationId": 2,
+      "classificationName": "Items",
+      "fields": [
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/0CWS_PREFIX1",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.0CWS_PREFIX1",
+          "title": "Prefix",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "deleted": false
+          },
+          "value": "000",
+          "isSystemField": false
+        }
+      ]
+    },
+    {
+      "link": "/api/v3/workspaces/57/items/18764/views/1/sections/710",
+      "title": "Classification Summary",
+      "sectionLocked": false,
+      "fields": [
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/TOP_LEVEL_CLASS",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.TOP_LEVEL_CLASS",
+          "title": "Top Level Class",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "Items",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/CLASS_PATH",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.CLASS_PATH",
+          "title": "Class Path",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "Items",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/CLASS_NAME",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.CLASS_NAME",
+          "title": "Class Name",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "Items",
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/CLASS_DATA",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.CLASS_DATA",
+          "title": "Classification Properties",
+          "type": {
+            "link": "/api/v3/field-types/8",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.8",
+            "title": "Paragraph",
+            "deleted": false
+          },
+          "value": "<table><tbody><tr><td style=\"font-size:0.8em;text-align:right;font-weight:bold;padding:1px 12px;background:#f5f7fa\">PREFIX1</td><td style=\"font-size:0.8em;padding:1px 12px 1px 0px;background:#f5f7fa\">000</td></tr></tbody></table><table></table>",
+          "defaultValue": "",
+          "isSystemField": false
+        }
+      ]
+    },
+    {
+      "link": "/api/v3/workspaces/57/items/18764/views/1/sections/312",
+      "title": "Procurement",
+      "sectionLocked": false,
+      "fields": [
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/MAKE_OR_BUY",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.MAKE_OR_BUY",
+          "title": "Make or Buy",
+          "type": {
+            "link": "/api/v3/field-types/20",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.20",
+            "title": "Single Selection",
+            "deleted": false
+          },
+          "value": {
+            "link": "/api/v3/lookups/CUSTOM_LOOKUP_ITEM_MAKE_OR_BUY/options/2",
+            "urn": "urn:adsk.plm:tenant.lookup.option:CONTELOSVIES.CUSTOM_LOOKUP_ITEM_MAKE_OR_BUY.2",
+            "title": "Make",
+            "deleted": false
+          },
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/ESTIMATED_COST",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.ESTIMATED_COST",
+          "title": "Estimated Cost",
+          "type": {
+            "link": "/api/v3/field-types/31",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.31",
+            "title": "Money",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/LONG_LEAD_TIME",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.LONG_LEAD_TIME",
+          "title": "Long Lead Time",
+          "type": {
+            "link": "/api/v3/field-types/10",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.10",
+            "title": "Radio Button",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PENDING_PACKAGES",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PENDING_PACKAGES",
+          "title": "Pending Packages",
+          "type": {
+            "link": "/api/v3/field-types/27",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.27",
+            "title": "Multiple Selection",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/HAS_PENDING_PACKAGES",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.HAS_PENDING_PACKAGES",
+          "title": "Has Pending Packages",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "No",
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/MANUFACTURER_PN",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.MANUFACTURER_PN",
+          "title": "Manufacturer P/N",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/MANUFACTURER",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.MANUFACTURER",
+          "title": "Manufacturer",
+          "type": {
+            "link": "/api/v3/field-types/23",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.23",
+            "title": "Single Selection",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/VENDOR",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.VENDOR",
+          "title": "Vendor",
+          "type": {
+            "link": "/api/v3/field-types/23",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.23",
+            "title": "Single Selection",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/COUNTRY",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.COUNTRY",
+          "title": "Country",
+          "type": {
+            "link": "/api/v3/field-types/20",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.20",
+            "title": "Single Selection",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/REFERENCE_MPN",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.REFERENCE_MPN",
+          "title": "Reference MPN",
+          "type": {
+            "link": "/api/v3/field-types/23",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.23",
+            "title": "Single Selection",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/ADDITIONAL_MPNS",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.ADDITIONAL_MPNS",
+          "title": "Additional MPNs",
+          "type": {
+            "link": "/api/v3/field-types/27",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.27",
+            "title": "Multiple Selection",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        }
+      ]
+    },
+    {
+      "link": "/api/v3/workspaces/57/items/18764/views/1/sections/315",
+      "title": "Sourcing Summary",
+      "sectionLocked": false,
+      "fields": [
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/UNIT_COST_MIN",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.UNIT_COST_MIN",
+          "title": "Unit Cost Min",
+          "type": {
+            "link": "/api/v3/field-types/31",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.31",
+            "title": "Money",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/UNIT_COST",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.UNIT_COST",
+          "title": "Unit Cost",
+          "type": {
+            "link": "/api/v3/field-types/31",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.31",
+            "title": "Money",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/UNIT_COST_MAX",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.UNIT_COST_MAX",
+          "title": "Unit Cost Max",
+          "type": {
+            "link": "/api/v3/field-types/31",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.31",
+            "title": "Money",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/POTENTIAL_COST_SAVINGS",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.POTENTIAL_COST_SAVINGS",
+          "title": "Potential Cost Savings ($)",
+          "type": {
+            "link": "/api/v3/field-types/31",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.31",
+            "title": "Money",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/POTENTIAL_COST_SAVINGS_PERCENT",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.POTENTIAL_COST_SAVINGS_PERCENT",
+          "title": "Potential Cost Savings (%)",
+          "type": {
+            "link": "/api/v3/field-types/30",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.30",
+            "title": "Integer",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/COST_GRAPH",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.COST_GRAPH",
+          "title": "Cost Graph",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "",
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/LEAD_TIME_MIN",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.LEAD_TIME_MIN",
+          "title": "Lead Time Min",
+          "type": {
+            "link": "/api/v3/field-types/30",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.30",
+            "title": "Integer",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/LEAD_TIME",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.LEAD_TIME",
+          "title": "Lead Time",
+          "type": {
+            "link": "/api/v3/field-types/30",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.30",
+            "title": "Integer",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/LEAD_TIME_MAX",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.LEAD_TIME_MAX",
+          "title": "Lead Time Max",
+          "type": {
+            "link": "/api/v3/field-types/30",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.30",
+            "title": "Integer",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/POTENTIAL_TIME_SAVINGS",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.POTENTIAL_TIME_SAVINGS",
+          "title": "Potential Time Savings",
+          "type": {
+            "link": "/api/v3/field-types/30",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.30",
+            "title": "Integer",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/POTENTIAL_TIME_SAVINGS_PERCENT",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.POTENTIAL_TIME_SAVINGS_PERCENT",
+          "title": "Potential Time Savings (%)",
+          "type": {
+            "link": "/api/v3/field-types/30",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.30",
+            "title": "Integer",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/LEAD_TIME_GRAPH",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.LEAD_TIME_GRAPH",
+          "title": "Lead Time Graph",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "",
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/CARBON_EMISSIONS_MIN",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.CARBON_EMISSIONS_MIN",
+          "title": "Carbon Emissions Min",
+          "type": {
+            "link": "/api/v3/field-types/30",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.30",
+            "title": "Integer",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false,
+          "uom": "grams",
+          "uomConverted": "ounces"
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/CARBON_EMISSIONS_DEFAULT_QUOTE",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.CARBON_EMISSIONS_DEFAULT_QUOTE",
+          "title": "Carbon Emissions Default Quote",
+          "type": {
+            "link": "/api/v3/field-types/30",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.30",
+            "title": "Integer",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false,
+          "uom": "grams",
+          "uomConverted": "ounces"
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/CARBON_EMISSIONS_MAX",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.CARBON_EMISSIONS_MAX",
+          "title": "Carbon Emissions Max",
+          "type": {
+            "link": "/api/v3/field-types/30",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.30",
+            "title": "Integer",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false,
+          "uom": "grams",
+          "uomConverted": "ounces"
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/POTENTIAL_CARBON_EMISSIONS_SAVINGS",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.POTENTIAL_CARBON_EMISSIONS_SAVINGS",
+          "title": "Potential Carbon Emissions Savings",
+          "type": {
+            "link": "/api/v3/field-types/30",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.30",
+            "title": "Integer",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false,
+          "uom": "grams",
+          "uomConverted": "ounces"
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/POTENTIAL_CARBON_EMISSIONS_SAVINGS_PERCE",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.POTENTIAL_CARBON_EMISSIONS_SAVINGS_PERCE",
+          "title": "Potential Carbon Emissions Savings (%)",
+          "type": {
+            "link": "/api/v3/field-types/30",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.30",
+            "title": "Integer",
+            "deleted": false
+          },
+          "value": 0,
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/CARBON_EMISSIONS_GRAPH",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.CARBON_EMISSIONS_GRAPH",
+          "title": "Carbon Emissions Graph",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "",
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        }
+      ]
+    },
+    {
+      "link": "/api/v3/workspaces/57/items/18764/views/1/sections/873",
+      "title": "Sustainability",
+      "sectionLocked": false,
+      "fields": [
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/CARBON_EMISSIONS",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.CARBON_EMISSIONS",
+          "title": "Carbon Emissions",
+          "type": {
+            "link": "/api/v3/field-types/30",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.30",
+            "title": "Integer",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false,
+          "uom": "grams",
+          "uomConverted": "ounces"
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/RECYCLING_PERCENTAGE",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.RECYCLING_PERCENTAGE",
+          "title": "Recycling Percentage",
+          "type": {
+            "link": "/api/v3/field-types/2",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.2",
+            "title": "Float",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false,
+          "uom": "%"
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/PLASTIC_WASTE",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.PLASTIC_WASTE",
+          "title": "Plastic Waste",
+          "type": {
+            "link": "/api/v3/field-types/2",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.2",
+            "title": "Float",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false,
+          "uom": "grams",
+          "uomConverted": "ounces"
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/SUSTAINABILITY_CERTIFICATES",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.SUSTAINABILITY_CERTIFICATES",
+          "title": "Sustainability Certificates",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        }
+      ]
+    },
+    {
+      "link": "/api/v3/workspaces/57/items/18764/views/1/sections/906",
+      "title": "Quality Inspection",
+      "sectionLocked": false,
+      "fields": [
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/INSPECTION_REQUIRED",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.INSPECTION_REQUIRED",
+          "title": "Inspection Required",
+          "type": {
+            "link": "/api/v3/field-types/20",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.20",
+            "title": "Single Selection",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/QIPS",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.QIPS",
+          "title": "Inspection Plans",
+          "type": {
+            "link": "/api/v3/field-types/27",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.27",
+            "title": "Multiple Selection",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/LATEST_INSPECTION",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.LATEST_INSPECTION",
+          "title": "Latest Inspection",
+          "type": {
+            "link": "/api/v3/field-types/20",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.20",
+            "title": "Single Selection",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/LATEST_QI_RESULT",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.LATEST_QI_RESULT",
+          "title": "Latest QI Result",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/QI_FLAG",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.QI_FLAG",
+          "title": "QI Flag",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "",
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/NCS_IN_PROGRESS",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.NCS_IN_PROGRESS",
+          "title": "Non Conformances",
+          "type": {
+            "link": "/api/v3/field-types/27",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.27",
+            "title": "Multiple Selection",
+            "deleted": false
+          },
+          "value": null,
+          "isSystemField": false
+        }
+      ]
+    },
+    {
+      "link": "/api/v3/workspaces/57/items/18764/views/1/sections/233",
+      "title": "Compliance",
+      "sectionLocked": false,
+      "fields": [
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/ROHS",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.ROHS",
+          "title": "RoHS",
+          "type": {
+            "link": "/api/v3/field-types/10",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.10",
+            "title": "Radio Button",
+            "deleted": false
+          },
+          "value": {
+            "link": "/api/v3/lookups/CUSTOM_LOOKUP_ITEM_COMPLIANCE/options/5",
+            "urn": "urn:adsk.plm:tenant.lookup.option:CONTELOSVIES.CUSTOM_LOOKUP_ITEM_COMPLIANCE.5",
+            "title": "Unknown",
+            "deleted": false
+          },
+          "defaultValue": {
+            "link": "/api/v3/lookups/CUSTOM_LOOKUP_ITEM_COMPLIANCE/options/5",
+            "urn": "urn:adsk.plm:tenant.lookup.option:CONTELOSVIES.CUSTOM_LOOKUP_ITEM_COMPLIANCE.5",
+            "title": "Unknown",
+            "deleted": false
+          },
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/REACH",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.REACH",
+          "title": "REACH",
+          "type": {
+            "link": "/api/v3/field-types/10",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.10",
+            "title": "Radio Button",
+            "deleted": false
+          },
+          "value": {
+            "link": "/api/v3/lookups/CUSTOM_LOOKUP_ITEM_COMPLIANCE/options/5",
+            "urn": "urn:adsk.plm:tenant.lookup.option:CONTELOSVIES.CUSTOM_LOOKUP_ITEM_COMPLIANCE.5",
+            "title": "Unknown",
+            "deleted": false
+          },
+          "defaultValue": {
+            "link": "/api/v3/lookups/CUSTOM_LOOKUP_ITEM_COMPLIANCE/options/5",
+            "urn": "urn:adsk.plm:tenant.lookup.option:CONTELOSVIES.CUSTOM_LOOKUP_ITEM_COMPLIANCE.5",
+            "title": "Unknown",
+            "deleted": false
+          },
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/CONFLICT_MINERALS",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.CONFLICT_MINERALS",
+          "title": "Conflict Minerals",
+          "type": {
+            "link": "/api/v3/field-types/10",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.10",
+            "title": "Radio Button",
+            "deleted": false
+          },
+          "value": {
+            "link": "/api/v3/lookups/CUSTOM_LOOKUP_ITEM_COMPLIANCE/options/5",
+            "urn": "urn:adsk.plm:tenant.lookup.option:CONTELOSVIES.CUSTOM_LOOKUP_ITEM_COMPLIANCE.5",
+            "title": "Unknown",
+            "deleted": false
+          },
+          "defaultValue": {
+            "link": "/api/v3/lookups/CUSTOM_LOOKUP_ITEM_COMPLIANCE/options/5",
+            "urn": "urn:adsk.plm:tenant.lookup.option:CONTELOSVIES.CUSTOM_LOOKUP_ITEM_COMPLIANCE.5",
+            "title": "Unknown",
+            "deleted": false
+          },
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/COMPLIANCE",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.COMPLIANCE",
+          "title": "Compliance",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": "&lt;div style=&quot;float:left;width:26px;font-weight:600;font-size:10px;line-height:18px;border-radius:3px;text-align:center;color:#ffffff;background:#c2cdd3&quot;&gt;RO&lt;/div&gt;&lt;div style=&quot;float:left;width:26px;font-weight:600;font-size:10px;line-height:18px;border-radius:3px;text-align:center;margin-left:2px;color:#ffffff;background:#c2cdd3&quot;&gt;RE&lt;/div&gt;&lt;div style=&quot;float:left;width:26px;font-weight:600;font-size:10px;line-height:18px;border-radius:3px;text-align:center;margin-left:2px;color:#ffffff;background:#c2cdd3&quot;&gt;CM&lt;/div&gt;",
+          "defaultValue": "",
+          "formulaField": true,
+          "isSystemField": false
+        }
+      ]
+    },
+    {
+      "link": "/api/v3/workspaces/57/items/18764/views/1/sections/202",
+      "title": "Others",
+      "sectionLocked": false,
+      "fields": [
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/ERP_COST",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.ERP_COST",
+          "title": "ERP Cost",
+          "type": {
+            "link": "/api/v3/field-types/31",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.31",
+            "title": "Money",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/ERP_LINK",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.ERP_LINK",
+          "title": "ERP Link",
+          "type": {
+            "link": "/api/v3/field-types/16",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.16",
+            "title": "URL",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        },
+        {
+          "__self__": "/api/v3/workspaces/57/items/18764/views/1/fields/CLASSIFICATION_VALUES",
+          "urn": "urn:adsk.plm:tenant.workspace.item.view.field:CONTELOSVIES.57.18764.1.CLASSIFICATION_VALUES",
+          "title": "Classification Values",
+          "type": {
+            "link": "/api/v3/field-types/4",
+            "urn": "urn:adsk.plm:tenant.field-type:CONTELOSVIES.4",
+            "title": "Single Line Text",
+            "deleted": false
+          },
+          "value": null,
+          "defaultValue": "",
+          "isSystemField": false
+        }
+      ]
+    }
+  ]
+}

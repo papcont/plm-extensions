@@ -1,0 +1,82 @@
+extends ../framework/layout
+
+block head
+
+    link(rel='stylesheet', href='/stylesheets/apps/home.css')
+    script(src='/javascripts/apps/home.js')
+
+block body
+
+    body.surface-level-1.hm-body
+
+        #header.dark
+            #header-logo
+            #header-title= title
+            #header-subtitle
+            #header-toolbar
+                .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='list') Liste
+                .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='details') Details
+                .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='viewer') Viewer
+                .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='bom') Stückliste
+                .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='map') Verknüpft
+                .button.with-toggle.toggle-on.hm-toggle.hm-agent-only(role='button' tabindex='0' aria-pressed='true' data-part='agent') Assistent
+                #header-avatar
+
+        #hm-main
+
+            aside#hm-list(aria-label='Items finden')
+                .hm-list-panel.surface-level-1#recents
+                .hm-list-panel.surface-level-1#bookmarks
+                .hm-list-panel.surface-level-1#mow
+
+            main#hm-stage
+
+                #hm-empty
+                    h1 Item suchen oder aus der Liste wählen
+                    p Oben finden Sie jedes Item über die Suche (Strg+K). Links stehen Ihre zuletzt angesehenen Items, Ihre Lesezeichen und Ihre offenen Aufgaben.
+
+                #hm-item.hidden
+                    header#hm-head
+                        span#hm-workspace
+                        h1#hm-title
+
+                    #hm-todo
+                        span.hm-todo-label Jetzt zu tun
+                        span#hm-status.hm-chip
+                        label.hm-sr(for='hm-workflow-actions') Status ändern
+                        select#hm-workflow-actions
+                        #hm-confirm.hidden(role='alertdialog' aria-label='Statuswechsel bestätigen')
+                        span#hm-todo-hint
+                        button#hm-history-toggle.hm-link.hidden(type='button' aria-expanded='false' aria-controls='hm-history') Verlauf
+                        span.hm-grow
+                        a#hm-open-fm.hm-link(target='_blank' rel='noopener') In Fusion Manage öffnen
+                        #hm-history.hidden
+                            .surface-level-1#workflow-history
+
+                    #hm-cols
+                        .hm-col.surface-level-1#details(data-part='details')
+                        .hm-col.surface-level-1.viewer#viewer(data-part='viewer')
+                        .hm-col.surface-level-1.hm-unused#images(data-part='viewer')
+                        .hm-col.surface-level-1#bom(data-part='bom')
+                        .hm-col.surface-level-1.hm-unused#managed-items(data-part='bom')
+
+                    section#hm-map(aria-label='Verknüpft')
+
+            aside#hm-agent(aria-label='PLM-Assistent')
+                header.hm-agent-head
+                    h2 Assistent
+                    button#hm-agent-reset.hm-link(type='button') Neues Gespräch
+                #hm-log(aria-live='polite')
+                    .hm-hint Fragen Sie zum geöffneten Item, zum Beispiel:
+                    .hm-asks
+                        button.hm-ask(type='button') Was fehlt an diesem Item?
+                        button.hm-ask(type='button') Was ist betroffen, wenn ich dieses Teil ändere?
+                        button.hm-ask(type='button') Fasse das Item kurz zusammen.
+                form#hm-form
+                    label.hm-sr(for='hm-input') Frage an den Assistenten
+                    textarea#hm-input(rows='2' maxlength='4000' placeholder='Frage zum Item …')
+                    .hm-form-row
+                        label.hm-deep
+                            input#hm-deep(type='checkbox')
+                            |  Tiefe Analyse
+                        button#hm-send.hm-go(type='submit') Senden

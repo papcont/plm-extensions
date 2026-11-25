@@ -23,7 +23,10 @@ html
         //- link(rel='stylesheet', href='/stylesheets/contents/browser.css')
         link(rel='stylesheet', href='/stylesheets/contents/analytics.css')
         
+        link(rel='stylesheet', href='/stylesheets/framework/shell.css')
         link(rel='stylesheet', href='/stylesheets/custom.css')
+        if ci
+            link(rel='stylesheet', href='/stylesheets/ci/' + ci + '.css')
     
         script(src='https://developer.api.autodesk.com/modelderivative/v2/viewers/7.*/viewer3D.min.js') 
         script(src='/javascripts/libs/jquery-3.6.1.min')
@@ -39,6 +42,7 @@ html
         script(src='/javascripts/contents/analytics.js')
         script(src='/javascripts/contents/aps.js')
         
+        script(src='/javascripts/framework/shell.js')
         script(src='/javascripts/custom.js')
 
         script.
@@ -61,6 +65,7 @@ html
             config=!{JSON.stringify(config)}
             menu=!{JSON.stringify(menu)}
             colors=!{JSON.stringify(colors)}
+            shell=!{JSON.stringify(shell || {})}
             debugMode='#{debugMode}' == 'true' 
     
         block head

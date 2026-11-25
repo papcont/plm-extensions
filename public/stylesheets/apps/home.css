@@ -1,0 +1,188 @@
+/* Startseite /home. Tokens --c-* aus framework/shell.css (Contelos-Identität).
+   Flach: 1-px-Linien statt Schatten, Radien 2/4 px. Alles in Fensterhöhe, nur Panel-Inhalte scrollen. */
+
+.hm-body { --hm-head : 44px; --hm-list : 260px; overflow : hidden; }
+.hm-sr   { position : absolute; width : 1px; height : 1px; overflow : hidden; clip : rect(0 0 0 0); }
+.hm-grow { flex : 1; }
+
+/* Kopfleiste kompakt, Navy (Variante S1) */
+.hm-body #header            { background : var(--c-stage); color : #fff; height : var(--hm-head); }
+.hm-body #header-logo       { margin : 8px 0 8px 8px; }
+.hm-body #header-title      { font-size : 15px; font-weight : 400; line-height : var(--hm-head); }
+.hm-body #header-subtitle   { border-color : var(--c-stage-line); color : var(--c-stage-ink); font-size : 13px; height : 20px; line-height : 20px; margin : 12px 16px; padding-left : 16px; }
+.hm-body #header-toolbar    { align-items : center; gap : 4px; height : var(--hm-head); margin : 0 12px 0 0; }
+.hm-body #header-toolbar .button { border-radius : var(--c-radius-control); font-size : 13px; height : 28px; line-height : 26px; }
+.hm-body #shell-search-input { height : 28px; }
+.hm-body #header-avatar     { margin-left : 8px; }
+
+#hm-main {
+    background            : var(--c-line);
+    bottom                : 0; left : 0; right : 0; top : var(--hm-head);
+    display               : grid;
+    gap                   : 1px;
+    grid-template-columns : var(--hm-list) minmax(0, 1fr);
+    position              : absolute;
+}
+#hm-main.no-list { grid-template-columns : minmax(0, 1fr); }
+#hm-main.no-list #hm-list { display : none; }
+
+/* Liste links: ein Panel, Umschalter */
+#hm-list { background : var(--c-paper); display : flex; flex-direction : column; min-height : 0; }
+#hm-seg  { border : 1px solid var(--c-line); border-radius : var(--c-radius-control); display : flex; flex : none; margin : 8px; }
+#hm-seg button { background : none; border : 0; color : var(--c-slate); cursor : pointer; flex : 1; font : inherit; font-size : 13px; padding : 4px 0; }
+#hm-seg button[aria-pressed='true'] { background : var(--c-accent-bg); color : var(--c-accent); font-weight : 600; }
+.hm-list-panel { flex : 1; min-height : 0; position : relative; }
+
+/* Mitte */
+#hm-stage { background : var(--c-canvas); display : flex; flex-direction : column; min-height : 0; min-width : 0; }
+#hm-empty { color : var(--c-slate); margin : 14vh auto 0; max-width : 56ch; padding : 0 24px; }
+#hm-empty h1 { color : var(--c-ink); font-size : 28px; font-weight : 300; letter-spacing : -0.02em; margin : 0 0 10px; }
+#hm-empty p  { font-size : 15px; line-height : 1.55; margin : 0; }
+#hm-item  { display : flex; flex : 1; flex-direction : column; min-height : 0; }
+
+#hm-head { background : var(--c-paper); padding : 8px 14px 6px; }
+#hm-workspace { color : var(--c-faint); font-size : 12px; }
+#hm-title { color : var(--c-ink); font-size : 22px; font-weight : 300; letter-spacing : -0.02em; line-height : 1.2; margin : 0; overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
+
+/* Leiste "Jetzt zu tun" */
+#hm-todo {
+    align-items   : center;
+    background    : var(--c-paper);
+    border-bottom : 1px solid var(--c-line);
+    border-top    : 1px solid var(--c-line);
+    display       : flex;
+    font-size     : 13px;
+    gap           : 8px;
+    min-height    : 38px;
+    padding       : 4px 14px;
+    position      : relative;
+}
+.hm-todo-label, #hm-todo-hint { color : var(--c-faint); }
+.hm-chip { background : var(--c-canvas); border-radius : var(--c-radius-control); color : var(--c-ink); font-size : 12px; padding : 1px 8px; white-space : nowrap; }
+#hm-status::before { background : var(--c-status); border-radius : 50%; content : ''; display : inline-block; height : 8px; margin-right : 6px; width : 8px; }
+#hm-workflow-actions { background : var(--c-paper); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); color : var(--c-ink); font : inherit; height : 26px; max-width : 240px; padding : 0 6px; }
+#hm-confirm { align-items : center; background : var(--c-accent-bg); border-radius : var(--c-radius-control); display : flex; gap : 6px; padding : 2px 4px 2px 8px; }
+#hm-confirm.destructive { background : var(--c-signal-bg); }
+#hm-confirm button { border-radius : var(--c-radius-control); cursor : pointer; font : inherit; height : 24px; padding : 0 10px; }
+.hm-keep { background : var(--c-paper); border : 1px solid var(--c-line); color : var(--c-ink); }
+.hm-go   { background : var(--c-accent); border : 1px solid var(--c-accent); color : var(--c-paper); }
+#hm-confirm.destructive .hm-go { background : var(--c-signal); border-color : var(--c-signal); }
+.hm-link { background : none; border : 0; color : var(--c-accent); cursor : pointer; font : inherit; font-size : 13px; padding : 0; text-decoration : none; }
+.hm-link:hover { text-decoration : underline; }
+#hm-history { background : var(--c-paper); border : 1px solid var(--c-line); border-radius : var(--c-radius-surface); box-shadow : 0 6px 18px rgba(0,0,0,0.16); height : 340px; left : 14px; position : absolute; top : 100%; width : 520px; z-index : 20; }
+#hm-history > div { height : 100%; position : relative; }
+
+/* Spalten Details | Viewer | Stückliste */
+#hm-cols { background : var(--c-line); display : grid; flex : 1; gap : 1px; min-height : 0; }
+#hm-cols.off { display : none; }
+.hm-col { min-height : 0; min-width : 0; overflow : hidden; position : relative; }
+.hm-col.off, .hm-col.hidden { display : none; }
+
+/* Beziehungskarte */
+#hm-map { background : var(--c-paper); border-top : 1px solid var(--c-line); flex : none; max-height : 34%; overflow : auto; padding : 8px 14px; }
+#hm-map.off, #hm-map:empty { display : none; }
+.hm-map-none { color : var(--c-faint); font-size : 13px; margin : 0; }
+.hm-map-grid { align-items : center; display : grid; gap : 0 48px; grid-template-columns : 1fr auto 1fr; position : relative; }
+.hm-map-grid svg  { height : 100%; inset : 0; overflow : visible; pointer-events : none; position : absolute; width : 100%; }
+.hm-map-grid path { fill : none; stroke : var(--c-line); stroke-width : 1.5; }
+.hm-map-col   { display : flex; flex-direction : column; gap : 8px; min-width : 0; position : relative; }
+.hm-map-col.left, .hm-map-col.left .hm-map-group { align-items : flex-end; }
+.hm-map-col.right, .hm-map-col.right .hm-map-group { align-items : flex-start; }
+.hm-map-group { display : flex; flex-direction : column; gap : 3px; max-width : 100%; }
+.hm-map-label { color : var(--c-faint); font-size : 12px; }
+.hm-card { align-items : center; background : var(--c-paper); border : 1px solid var(--c-line); border-radius : var(--c-radius-surface); color : var(--c-ink); cursor : pointer; display : flex; font : inherit; font-size : 13px; gap : 6px; max-width : 320px; padding : 4px 8px; position : relative; text-align : left; }
+.hm-card:hover, .hm-card:focus-visible { border-color : var(--c-accent); }
+.hm-card.more { display : none; }
+.hm-map-group.all .hm-card.more { display : flex; }
+.hm-card-title { overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
+.hm-card.center { background : var(--c-accent-bg); border-color : var(--c-accent); cursor : default; font-weight : 600; padding : 8px 12px; }
+
+.hm-body button:focus-visible, .hm-body select:focus-visible, .hm-body a:focus-visible, .hm-toggle:focus-visible { outline : 2px solid var(--c-accent); outline-offset : 1px; }
+.hm-body #header .hm-toggle:focus-visible { outline-color : #89C3FF; }
+
+/* Framework-Panels kompakt (D2): Kopf 32 px statt 46 px, kleine Bedienelemente. Gilt für alle Panels der Seite gleich. */
+.hm-body .panel-header { align-items : center; height : 32px; min-height : 32px; padding : 0 8px; }
+.hm-body .panel-title  { font-size : 13px; font-weight : 600; line-height : 32px; }
+.hm-body .panel-header .button, .hm-body .panel-header input, .hm-body .panel-header select { font-size : 12px; height : 24px; line-height : 22px; min-height : 24px; }
+.hm-body .panel-header .button.icon { min-width : 24px; padding : 0 4px; width : 24px; }
+.hm-body .panel-content { top : 33px; }
+
+.hm-body #header-toolbar .button.with-toggle { height : 28px; line-height : 26px; min-width : 0; padding-bottom : 0; padding-top : 0; }
+.hm-body .panel-title-main { font-size : 13px; font-weight : 600; height : 32px; line-height : 32px; width : auto; }
+.hm-body .panel-controls   { align-items : center; height : 32px; }
+.hm-body .panel-header .button.icon { font-size : 16px; }
+.hm-body .panel-header .panel-search { width : 150px; }
+body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : var(--c-stage); }
+/* mit Firmen-CI (ci/contelos.css): Logo und Titel in die kompakte Kopfleiste einpassen */
+.hm-body #header #header-logo  { background-size : contain; height : 22px; margin : 11px 0 11px 12px; }
+.hm-body #header #header-title { line-height : 20px; margin : 12px 0 12px 14px; padding-left : 14px; }
+.hm-body #header #header-logo  { max-width : 96px; min-width : 96px; width : 96px; }
+/* Bilder: ganze Bilder zeigen, nicht beschneiden */
+#images .panel-content { box-sizing : border-box; display : flex; flex-wrap : wrap; gap : 8px; padding : 8px; }
+#images .content-item { align-items : center; background : transparent; box-sizing : border-box; display : flex; flex : 1 1 40%; height : auto !important; justify-content : center; max-height : 100%; min-height : 120px; width : auto !important; }
+#images .content-item img { max-height : 100%; max-width : 100%; object-fit : contain; }
+.hm-body #header #shell-search-input { background : rgba(255,255,255,0.08); border : 1px solid var(--c-stage-line); color : #fff; }
+/* Konsistenz: Kopfleiste 28 px, Panel-Köpfe 24 px, jeweils für alle Bedienelemente der Familie */
+.hm-body #header-toolbar .button { box-sizing : border-box; height : 28px; }
+.hm-body .panel-header .button, .hm-body .panel-header .panel-search { box-sizing : border-box; height : 24px; min-height : 24px; }
+.hm-body .panel-header .panel-search input { height : 22px; min-height : 22px; }
+.hm-body #header #shell-search-input { border-radius : var(--c-radius-control); font-size : 13px; margin-top : 0; }
+.hm-body #header-toolbar .button { margin-top : 0; }
+.hm-body #header #shell-search-input { background : rgba(255,255,255,0.06); border-color : rgba(255,255,255,0.14); }
+
+/* Assistent: rechte Spalte, per Schalter ein/aus; nur sichtbar, wenn der Server ihn anbietet (body.has-agent) */
+.hm-agent-only { display : none !important; }
+.has-agent .hm-agent-only { display : flex !important; }
+#hm-agent { background : var(--c-paper); display : none; flex-direction : column; min-height : 0; }
+#hm-main.with-agent { grid-template-columns : var(--hm-list) minmax(0, 1fr) 360px; }
+#hm-main.with-agent.no-list { grid-template-columns : minmax(0, 1fr) 360px; }
+#hm-main.with-agent #hm-agent { display : flex; }
+.hm-agent-head { align-items : center; border-bottom : 1px solid var(--c-line); display : flex; flex : none; height : 32px; justify-content : space-between; padding : 0 10px; }
+.hm-agent-head h2 { font-size : 13px; font-weight : 600; margin : 0; }
+#hm-log { display : flex; flex : 1 1 auto; flex-direction : column; font-size : 13px; gap : 8px; line-height : 1.5; overflow-y : auto; padding : 10px; }
+.hm-hint { color : var(--c-faint); }
+.hm-asks { align-items : flex-start; display : flex; flex-direction : column; gap : 4px; }
+.hm-ask { background : var(--c-paper); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); color : var(--c-ink); cursor : pointer; font : inherit; padding : 3px 8px; text-align : left; }
+.hm-ask:hover { border-color : var(--c-accent); }
+.hm-msg p { margin : 0; }
+.hm-msg p.hm-gap { height : 8px; }
+.hm-msg p.hm-li { padding-left : 14px; text-indent : -10px; }
+.hm-msg p.hm-li::before { color : var(--c-faint); content : "\2013  "; }
+.hm-msg-user { align-self : flex-end; background : var(--c-canvas); border-radius : var(--c-radius-surface); max-width : 85%; padding : 6px 10px; }
+.hm-step { color : var(--c-faint); font-size : 12px; list-style : none; margin : 0; padding : 0 0 0 2px; }
+.hm-step li { padding-left : 16px; position : relative; }
+.hm-step li::before { background : var(--c-faint); border-radius : 50%; content : ""; height : 6px; left : 2px; position : absolute; top : 7px; width : 6px; }
+.hm-step:not(.finished) li:last-child::before { animation : hm-pulse 1s ease-in-out infinite; background : var(--c-accent); }
+@keyframes hm-pulse { 50% { opacity : 0.3; } }
+@media (prefers-reduced-motion : reduce) { .hm-step li::before { animation : none !important; } }
+.hm-acard { border : 1px solid var(--c-line); border-radius : var(--c-radius-surface); padding : 10px; }
+.hm-acard h3 { font-size : 13px; margin : 0 0 6px; }
+.hm-acard ul { display : flex; flex-direction : column; gap : 6px; list-style : none; margin : 0; padding : 0; }
+.hm-acard li { display : grid; gap : 2px 8px; grid-template-columns : auto 1fr; }
+.hm-badge { align-self : start; background : var(--c-canvas); border-radius : var(--c-radius-control); font-size : 12px; font-weight : 600; grid-row : span 2; padding : 0 6px; white-space : nowrap; }
+.hm-status-finding .hm-badge { background : var(--c-signal-bg); color : var(--c-ink); }
+.hm-status-skipped { color : var(--c-faint); }
+.hm-rule { font-weight : 600; }
+.hm-evidence { color : var(--c-slate); overflow-wrap : anywhere; }
+.hm-note { color : var(--c-faint); font-size : 12px; margin : 6px 0 0; }
+.hm-proposal table { border-collapse : collapse; margin : 6px 0; width : 100%; }
+.hm-proposal th, .hm-proposal td { border-bottom : 1px solid var(--c-line); overflow-wrap : anywhere; padding : 3px 6px; text-align : left; vertical-align : top; }
+.hm-proposal .hm-before { color : var(--c-faint); text-decoration : line-through; }
+.hm-error { color : var(--c-signal); }
+#hm-form { border-top : 1px solid var(--c-line); display : flex; flex : none; flex-direction : column; gap : 6px; padding : 8px 10px; }
+#hm-input { background : var(--c-paper); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); box-sizing : border-box; color : var(--c-ink); font : inherit; font-size : 13px; min-height : 48px; padding : 6px 8px; resize : vertical; width : 100%; }
+.hm-form-row { align-items : center; display : flex; justify-content : space-between; }
+.hm-deep { align-items : center; color : var(--c-slate); display : flex; font-size : 12px; gap : 6px; }
+#hm-agent .hm-go { border-radius : var(--c-radius-control); cursor : pointer; font : inherit; height : 26px; padding : 0 12px; }
+#hm-agent .hm-go:disabled { cursor : default; opacity : 0.5; }
+/* ausgeblendete Spalten wirklich ausblenden (Viewer-CSS setzt display per id) */
+#hm-cols > .off, #hm-cols > .hm-unused { display : none !important; }
+#hm-cols > :not([data-part]) { position : absolute; }
+/* Kopfleiste darf nicht überlaufen: Titel des Items steht schon im Seitenkopf */
+.hm-body #header-subtitle { display : none !important; }
+.hm-body #header-toolbar { flex : 1 1 0; min-width : 0; }
+.hm-body #shell-search { flex : 0 1 280px; min-width : 140px; width : auto; }
+
+/* Listen links untereinander, durch Linien getrennt */
+#hm-list { background : var(--c-line); gap : 1px; }
+.hm-list-panel { background : var(--c-paper); }

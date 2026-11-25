@@ -1,0 +1,81 @@
+/* Shell: Tokens und Kopfleisten-Elemente aller Apps (docs/platform/PLAN-platform.md §9).
+   Tokens aus der Contelos-Identität (docs/package-center/IDENTITAET-2026-11-19.md), Hell/Dunkel. */
+:root {
+    --c-ink : #0E1116; --c-slate : #5A6270; --c-faint : #686C73; --c-line : #DFE3E8; --c-canvas : #F0F1F3; --c-paper : #FFFFFF;
+    --c-accent : #004F9E; --c-accent-bg : #EBF1F8; --c-signal : #D00000; --c-signal-bg : #FBEAEA;
+    --c-stage : #0D1724; --c-stage-line : #2A3A50; --c-stage-ink : #A9C4E3;
+    --c-status : #2A78D6;
+    --c-radius-control : 2px; --c-radius-surface : 4px;
+}
+.dark-theme, .black-theme, .fusion-theme {
+    --c-ink : #E8ECF1; --c-slate : #A3ABB8; --c-faint : #9BA0A7; --c-line : #2A3340; --c-canvas : #0D1724; --c-paper : #141E2C;
+    --c-accent : #61A2F4; --c-accent-bg : rgba(97,162,244,0.14); --c-signal : #FF6B6B; --c-signal-bg : rgba(255,107,107,0.14);
+    --c-stage : #09111B; --c-status : #3987E5;
+}
+
+#shell-tenant {
+    align-self    : center;
+    border        : 1px solid currentColor;
+    border-radius : var(--c-radius-control);
+    font-size     : 12px;
+    line-height   : 16px;
+    margin-left   : 10px;
+    opacity       : 0.8;
+    padding       : 0 6px;
+    white-space   : nowrap;
+}
+#shell-search {
+    margin-right : auto;
+    position     : relative;
+    width        : min(360px, 30vw);
+}
+#shell-search-input {
+    background    : rgba(255,255,255,0.1);
+    border        : 1px solid rgba(255,255,255,0.25);
+    border-radius : var(--c-radius-control);
+    color         : inherit;
+    font          : inherit;
+    font-size     : 13px;
+    height        : 34px;
+    padding       : 0 10px;
+    width         : 100%;
+}
+#shell-search-input::placeholder { color : inherit; opacity : 0.75; }
+#shell-search-input:focus-visible, #shell-open:focus-visible, #shell-start:focus-visible { outline : 2px solid #89C3FF; outline-offset : 1px; }
+#shell-search-results, #shell-open-menu, #shell-start-menu {
+    background    : var(--c-paper);
+    border        : 1px solid var(--c-line);
+    border-radius : var(--c-radius-surface);
+    box-shadow    : 0 6px 18px rgba(0,0,0,0.16);
+    color         : var(--c-ink);
+    padding       : 4px;
+    z-index       : 1000;
+}
+#shell-search-results { left : 0; max-height : 60vh; overflow : auto; position : absolute; right : 0; top : calc(100% + 4px); }
+#shell-search-results button, #shell-open-menu a, #shell-start-menu a {
+    background      : none;
+    border          : 0;
+    border-radius   : var(--c-radius-control);
+    color           : inherit;
+    cursor          : pointer;
+    display         : flex;
+    font            : inherit;
+    font-size       : 13px;
+    gap             : 12px;
+    justify-content : space-between;
+    line-height     : 18px;
+    padding         : 6px 8px;
+    text-align      : left;
+    text-decoration : none;
+    width           : 100%;
+}
+#shell-search-results button:hover, #shell-search-results button:focus-visible,
+#shell-open-menu a:hover, #shell-open-menu a:focus-visible, #shell-start-menu a:hover, #shell-start-menu a:focus-visible { background : var(--c-accent-bg); outline : none; }
+.shell-search-title { overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
+.shell-search-ws    { color : var(--c-faint); font-size : 12px; white-space : nowrap; }
+.shell-search-empty { color : var(--c-faint); font-size : 13px; padding : 6px 8px; }
+#shell-open.disabled, #shell-start.disabled { cursor : default; opacity : 0.45; }
+#shell-open-menu, #shell-start-menu { min-width : 220px; position : fixed; }
+#header #shell-search-input:focus { background : rgba(255,255,255,0.16); color : inherit; }
+/* gleiche Höhe und Lage wie die Knöpfe der Kopfleiste (34 px, 4 px Abstand oben) */
+#shell-search-input { font-size : 14px; margin-top : 4px; }

@@ -1,0 +1,482 @@
+// Startseite /home: Liste (Zuletzt, Lesezeichen, Aufgaben), Item als Details | Viewer | Stückliste bzw. bei Prozessen
+// Bilder | Details | Betroffene Items, Leiste "Jetzt zu tun" und Beziehungskarte.
+// Plan: docs/platform/PLAN-platform.md §7/§9, Entscheidungen: docs/platform/BESTANDSAUFNAHME-shell-home-2026-11-25.md.
+// PLM-Inhalte werden nur als Text eingefügt (nie als HTML).
+
+let homeLink  = '';
+// Details sind anfangs aus und werden bei Bedarf über die Kopfleiste eingeblendet (Nutzer 25.11.2026)
+let homeParts = { list : true, details : false, viewer : true, bom : true, map : true, agent : true };
+let homeAgentBusy = false;
+
+const HOME_STORE       = 'shell:' + tenant + ':home:v1';
+const HOME_DESTRUCTIVE = /cancel|abort|reject|delete|withdraw|storn|abbrech|ablehn/i;
+
+$(document).ready(function() {
+
+    insertMenu();
+
+    const open = function(elem) { homeOpenItem(elem.attr('data-link')); };
+
+    // Drei Listen untereinander wie im PLM Portal (Nutzer 25.11.2026). Aufgaben mit längerer Wartezeit: die Abfrage dauert bei vielen Aufgaben.
+    insertRecentItems({ id : 'recents'  , headerLabel : 'Zuletzt angesehen', contentSize : 'xs', reload : true, onClickItem : open });
+    insertBookmarks  ({ id : 'bookmarks', headerLabel : 'Lesezeichen'      , contentSize : 'xs', reload : true, onClickItem : open });
+    insertMOW        ({ id : 'mow'      , headerLabel : 'Meine Aufgaben'   , contentSize : 'xs', layout : 'list', tileIcon : 'icon-problem', reload : true, timeout : 30000, onClickItem : open });
+
+    try { Object.assign(homeParts, JSON.parse(localStorage.getItem(HOME_STORE) || '{}')); } catch(e) {}
+
+    $('.hm-toggle').on('click keydown', function(e) {
+        if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        const part = $(this).attr('data-part');
+        homeParts[part] = !homeParts[part];
+        try { localStorage.setItem(HOME_STORE, JSON.stringify(homeParts)); } catch(e) {}
+        homeApplyParts();
+    });
+
+    $('#hm-history-toggle').click(function() {
+        const show = $('#hm-history').hasClass('hidden');
+        $('#hm-history').toggleClass('hidden', !show);
+        $(this).attr('aria-expanded', String(show));
+        if(show) insertWorkflowHistory(homeLink, { id : 'workflow-history', headerLabel : 'Verlauf', contentSize : 'xs' });
+    });
+
+    $(document).on('keydown', function(e) { if(e.key === 'Escape') homeHideHistory(); });
+
+    homeAgentEvents();
+    // Assistent nur, wenn das Modul gebucht und ein Key eingerichtet ist
+    $.get('/agent/status').done(function(data) {
+        if(data && data.enabled) { $('body').addClass('has-agent'); homeApplyParts(); }
+    });
+
+    homeApplyParts();
+
+    if(!isBlank(urlParameters.link)) homeOpenItem(urlParameters.link);
+
+});
+
+// Die Shell-Suche öffnet Treffer hier statt neu zu laden
+function shellOpenItem(link) { homeOpenItem(link); }
+
+function homeHideHistory() {
+    $('#hm-history').addClass('hidden');
+    $('#hm-history-toggle').attr('aria-expanded', 'false');
+}
+
+function homeApplyParts() {
+
+    $('.hm-toggle').each(function() {
+        const on = homeParts[$(this).attr('data-part')];
+        $(this).toggleClass('toggle-on', on).toggleClass('toggle-off', !on).attr('aria-pressed', String(on));
+    });
+
+    $('#hm-main').toggleClass('no-list', !homeParts.list).toggleClass('with-agent', homeParts.agent && $('body').hasClass('has-agent'));
+    $('#hm-map').toggleClass('off', !homeParts.map);
+
+    // Spalten: nur sichtbare bekommen Platz, der Viewer etwas mehr
+    const columns = [];
+    $('#hm-cols').children('[data-part]').each(function() {   // der Viewer legt eigene Geschwister an, die zählen nicht
+        const part = $(this).attr('data-part');
+        const on   = homeParts[part] && !$(this).hasClass('hm-unused');   // nicht 'hidden': das setzt der Viewer beim Laden selbst
+        $(this).toggleClass('off', !on);
+        if(on) columns.push($(this).attr('id') === 'viewer' ? 'minmax(0, 1.4fr)' : 'minmax(0, 1fr)');
+    });
+    $('#hm-cols').css('grid-template-columns', columns.join(' ')).toggleClass('off', columns.length === 0);
+
+    if(typeof viewerResize === 'function') viewerResize(250);
+
+}
+
+
+// ---------- Item ----------
+
+function homeOpenItem(link) {
+
+    if(isBlank(link) || link === homeLink) return;
+
+    homeLink = link;
+
+    const split     = link.split('/');
+    const itemWsId  = split[4];
+    const itemDmsId = split[6];
+    const geometry  = (config.viewerRoles || []).some(function(role) { return String(common.workspaceIds[role]) === itemWsId; });
+
+    window.history.replaceState(null, '', '/home?wsId=' + itemWsId + '&dmsId=' + itemDmsId + '&theme=' + theme);
+    shellSetContext(link);
+
+    $('#hm-empty').addClass('hidden');
+    $('#hm-item').removeClass('hidden');
+    $('#hm-title').text('…');
+    $('#hm-workspace, #hm-status, #hm-todo-hint').text('');
+    $('#hm-status').addClass('hidden');
+    $('#hm-confirm').addClass('hidden').empty();
+    $('#hm-history-toggle').addClass('hidden');
+    $('#hm-map').empty();
+    homeHideHistory();
+
+    $('#hm-open-fm').attr('href', 'https://' + tenant + '.autodeskplm360.net/plm/workspaces/' + itemWsId
+        + '/items/itemDetails?view=full&tab=details&mode=view&itemId=urn%60adsk,plm%60tenant,workspace,item%60' + tenant.toUpperCase() + ',' + itemWsId + ',' + itemDmsId);
+
+    // Frisches <select> je Item: späte Antworten zum vorigen Item landen im alten Element
+    const oldActions = $('#hm-workflow-actions');
+    oldActions.replaceWith(oldActions.clone(false).empty().removeAttr('data-link').hide());
+
+    $('#viewer, #bom').toggleClass('hm-unused', !geometry);
+    $('#images, #managed-items').toggleClass('hm-unused', geometry);
+    homeApplyParts();
+
+    homeInsertDetails(link);
+
+    if(geometry) {
+        insertViewer(link, { id : 'viewer', features : homeViewerFeatures() });
+        insertBOM(link, { id : 'bom', headerLabel : 'Stückliste', contentSize : 'xs', bomViewName : config.bomViewName || 'Tree Navigator', search : true, toggles : true, openInPLM : false });
+    } else {
+        insertImages(link, { id : 'images', headerLabel : 'Bilder', contentSize : 'xl', editable : false });
+        insertManagedItems(link, { id : 'managed-items', headerLabel : 'Betroffene Items', contentSize : 'xs', editable : false,
+            onClickItem : function(elem) { homeOpenItem(elem.attr('data-link')); } });
+    }
+
+    const failed = function() { if(homeLink === link) { $('#hm-title').text('Dieses Item konnte nicht geladen werden.'); } };
+
+    $.get('/plm/details', { link : link }, function(response) {
+        if(homeLink !== link) return;
+        if(response.error || !response.data) return failed();
+        const item   = response.data;
+        const status = item.currentState ? item.currentState.title : (item.lifecycle ? item.lifecycle.title : '');
+        $('#hm-title').text(item.title || '').attr('title', item.title || '');
+        $('#hm-workspace').text(item.workspace ? item.workspace.title : '');
+        $('#hm-status').text(status).toggleClass('hidden', !status);
+        $('#header-subtitle').text(item.title || '').show();
+        document.title = item.title || documentTitle;
+        homeInsertMap(link, item, geometry);
+    }).fail(failed);
+
+    // Workflow nur bei Workspaces mit Workflow: sonst liefert /plm/transitions kein Array
+    $.get('/plm/tabs', { wsId : itemWsId, useCache : true }, function(response) {
+        if(homeLink !== link) return;
+        const workflow = (response.data || []).some(function(tab) { return tab.workspaceTabName === 'WORKFLOW_ACTIONS'; });
+        $('#hm-history-toggle').toggleClass('hidden', !workflow);
+        if(!workflow) { $('#hm-todo-hint').text('Kein Workflow. Änderungen laufen über Change-Prozesse.'); return; }
+        const params = { id : 'hm-workflow-actions', label : 'Status ändern …', hideIfEmpty : true, onComplete : function() {
+            homeLink = ''; homeOpenItem(link);
+        }};
+        insertWorkflowActions(link, params);
+        // Das Framework führt den Übergang sofort beim Auswählen aus. Hier: erst Rückfrage in der Leiste.
+        $('#hm-workflow-actions').off('change').on('change', function() { homeConfirmTransition($(this), params); });
+    });
+
+}
+
+function homeInsertDetails(link) {
+    insertDetails(link, {
+        id : 'details', headerLabel : 'Details', contentSize : 'xs', editable : false, bookmark : true, hideComputed : true, toggles : true,
+        collapseContents : false, useCache : false, sectionsEx : config.detailsSectionsEx || []
+    });
+}
+
+// Statuswechsel ist in PLM nicht rücknehmbar: die Auswahl schlägt ihn nur vor, "Abbrechen" hat den Fokus.
+function homeConfirmTransition(elemSelect, params) {
+
+    const elemBar = $('#hm-confirm').empty();
+    const name    = elemSelect.find('option:selected').text();
+
+    if(!elemSelect.val()) { elemBar.addClass('hidden'); return; }
+
+    const reset = function() { elemSelect.val('').prop('disabled', false); elemBar.addClass('hidden').empty(); elemSelect.focus(); };
+
+    elemSelect.prop('disabled', true);
+    elemBar.removeClass('hidden').toggleClass('destructive', HOME_DESTRUCTIVE.test(name));
+
+    $('<span></span>').appendTo(elemBar).text($('#hm-status').text() + ' → ' + name + ' ausführen?');
+    const elemKeep = $('<button type="button" class="hm-keep"></button>').appendTo(elemBar).text('Abbrechen').click(reset);
+    $('<button type="button" class="hm-go"></button>').appendTo(elemBar).text('Ausführen').click(function() {
+        elemBar.addClass('hidden').empty();
+        elemSelect.prop('disabled', false);
+        clickWorkflowAction(elemSelect, params);
+    });
+
+    elemBar.off('keydown').on('keydown', function(e) { if(e.key === 'Escape') reset(); });
+    elemKeep.focus();
+
+}
+
+// Alles aus, nur die in config.viewerFeatures freigegebenen Funktionen an
+// (neues Objekt: getViewerFeatures() verändert sonst die gemeinsamen Standardwerte)
+function homeViewerFeatures() {
+    const features = {};
+    for(const key of Object.keys(common.viewer.standardFeatures || {})) features[key] = false;
+    for(const [key, value] of Object.entries(config.viewerFeatures || {})) features[key] = value === true;
+    return features;
+}
+
+
+// ---------- Beziehungskarte ----------
+// Wächst mit den Daten: nur Gruppen mit Treffern, das Item in der Mitte, Linien dazwischen. Ohne Treffer eine Zeile.
+
+function homeInsertMap(link, item, geometry) {
+
+    const data = function(url) {
+        return $.get(url, { link : link }).then(function(response) { return (response && !response.error) ? response.data : null; }, function() { return $.Deferred().resolve(null); });
+    };
+
+    $.when(data('/plm/changes'), data('/plm/relationships'), geometry ? data('/plm/where-used') : null, geometry ? null : data('/plm/manages')).done(function(changes, relationships, whereUsed, manages) {
+
+        if(homeLink !== link) return;
+
+        const left = [], right = [];
+        const list = function(value) { return Array.isArray(value) ? value : []; };
+
+        const parents = (whereUsed && whereUsed.edges) ? whereUsed.edges.filter(function(edge) { return edge.depth === 1; }).map(function(edge) {
+            const node = (whereUsed.nodes || []).find(function(n) { return n.item && n.item.urn === edge.parent; });
+            return node ? { title : node.item.title, link : node.item.link } : null;
+        }).filter(Boolean) : [];
+
+        const related = [];
+        for(const section of item.sections || []) for(const field of section.fields || []) {
+            if(field.value && typeof field.value === 'object' && /\/items\/\d+$/.test(field.value.link || '')) related.push({ title : field.value.title, link : field.value.link, note : field.title });
+        }
+
+        if(parents.length) left.push(['Verwendet in', parents]);
+        if(list(relationships).length) left.push(['Beziehungen', list(relationships).map(function(r) { return { title : (r.item || {}).title, link : (r.item || {}).link }; })]);
+        if(list(changes).length) right.push(['Change-Prozesse', list(changes).map(function(c) { return { title : c.item.title, link : c.item.link, note : (c['workflow-state'] || {}).title }; })]);
+        if(list(manages).length) right.push(['Betrifft', list(manages).map(function(m) { return { title : (m.item || {}).title, link : (m.item || {}).link }; })]);
+        // Verweise aus Feldern nur, wenn sie nicht schon in einer anderen Gruppe stehen
+        const shown  = left.concat(right).flatMap(function(group) { return group[1].map(function(entry) { return entry.link; }); });
+        const extra  = related.filter(function(entry, index) { return !shown.includes(entry.link) && related.findIndex(function(r) { return r.link === entry.link; }) === index; });
+        if(extra.length) (left.length <= right.length ? left : right).push(['Verweise aus den Feldern', extra]);
+
+        const elemMap = $('#hm-map').empty();
+
+        if(!left.length && !right.length) {
+            $('<p class="hm-map-none"></p>').appendTo(elemMap).text('Verknüpft: keine Verwendungen, Beziehungen oder Change-Prozesse.');
+            return;
+        }
+
+        const elemGrid = $('<div class="hm-map-grid"></div>').appendTo(elemMap);
+        const svg      = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        elemGrid.append(svg);
+
+        const column = function(groups, side) {
+            const elemColumn = $('<div class="hm-map-col"></div>').addClass(side).appendTo(elemGrid);
+            for(const [label, items] of groups) {
+                const elemGroup = $('<div class="hm-map-group"></div>').appendTo(elemColumn);
+                $('<span class="hm-map-label"></span>').appendTo(elemGroup).text(label + ' · ' + items.length);
+                const limit = config.mapLimit || 3;
+                items.forEach(function(entry, index) {
+                    const elemCard = $('<button type="button" class="hm-card"></button>').appendTo(elemGroup).attr('title', entry.title || '')
+                        .toggleClass('more', index >= limit)
+                        .click(function() { if(entry.link) homeOpenItem(entry.link); });
+                    $('<span class="hm-card-title"></span>').appendTo(elemCard).text(entry.title || '');
+                    if(entry.note) $('<span class="hm-chip"></span>').appendTo(elemCard).text(entry.note);
+                });
+                if(items.length > limit) $('<button type="button" class="hm-link"></button>').appendTo(elemGroup).text('+ ' + (items.length - limit) + ' weitere').click(function() {
+                    $(this).remove(); elemGroup.addClass('all'); homeDrawMapLines(elemGrid, svg);
+                });
+            }
+        };
+
+        column(left, 'left');
+        $('<div class="hm-card center"></div>').appendTo(elemGrid).text(item.title || '');
+        column(right, 'right');
+
+        homeDrawMapLines(elemGrid, svg);
+
+    });
+
+}
+
+function homeDrawMapLines(elemGrid, svg) {
+    requestAnimationFrame(function() {
+        while(svg.firstChild) svg.removeChild(svg.firstChild);
+        const grid   = elemGrid[0].getBoundingClientRect();
+        const center = elemGrid.children('.center')[0].getBoundingClientRect();
+        elemGrid.find('button.hm-card:visible').each(function() {
+            const card  = this.getBoundingClientRect();
+            const left  = card.right <= center.left;
+            const x1    = (left ? card.right : card.left) - grid.left, y1 = card.top + card.height / 2 - grid.top;
+            const x2    = (left ? center.left : center.right) - grid.left, y2 = center.top + center.height / 2 - grid.top;
+            const mid   = (x1 + x2) / 2;
+            const path  = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', 'M' + x1 + ',' + y1 + ' C' + mid + ',' + y1 + ' ' + mid + ',' + y2 + ' ' + x2 + ',' + y2);
+            svg.appendChild(path);
+        });
+    });
+}
+
+$(window).on('resize', function() {
+    const elemGrid = $('.hm-map-grid');
+    if(elemGrid.length) homeDrawMapLines(elemGrid, elemGrid.children('svg')[0]);
+});
+
+
+// ---------- Assistent ----------
+
+function homeAgentEvents() {
+
+    $('#hm-agent-reset').click(function() {
+        if(homeAgentBusy) return;
+        $.post('/agent/reset');
+        $('#hm-log').children('.hm-msg, .hm-acard, .hm-step, .hm-error').remove();
+    });
+
+    $('.hm-ask').click(function() { homeAsk($(this).text()); });
+
+    $('#hm-form').on('submit', function(e) {
+        e.preventDefault();
+        homeAsk($('#hm-input').val());
+    });
+
+    $('#hm-input').on('keydown', function(e) {
+        if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#hm-form').trigger('submit'); }
+    });
+
+}
+
+async function homeAsk(question) {
+
+    question = (question || '').trim();
+    if(!question || homeAgentBusy) return;
+
+    homeAgentBusy = true;
+    $('#hm-send, #hm-input').prop('disabled', true);
+    $('#hm-input').val('');
+
+    homeAddMessage('user', question);
+
+    const steps  = $('<ol class="hm-step"></ol>').appendTo('#hm-log');
+    let   answer = null;
+    const pendingProposals = [];
+
+    try {
+
+        const response = await fetch('/agent/chat', {
+            method  : 'POST',
+            headers : { 'Content-Type' : 'application/json' },
+            body    : JSON.stringify({ message : question, link : homeLink || undefined, deep : $('#hm-deep').is(':checked') })
+        });
+
+        if(!response.ok || !response.body) {
+            let error = 'Fehler ' + response.status;
+            try { error = (await response.json()).error || error; } catch(e) {}
+            throw new Error(error);
+        }
+
+        const reader  = response.body.getReader();
+        const decoder = new TextDecoder();
+        let   buffer  = '';
+
+        while(true) {
+            const { value, done } = await reader.read();
+            if(done) break;
+            buffer += decoder.decode(value, { stream : true });
+            let index;
+            while((index = buffer.indexOf('\n\n')) >= 0) {
+                const chunk = buffer.slice(0, index);
+                buffer = buffer.slice(index + 2);
+                const event = (/^event: (.*)$/m.exec(chunk) || [])[1];
+                const data  = (/^data: (.*)$/m.exec(chunk)  || [])[1];
+                if(!event || data === undefined) continue;
+                const payload = JSON.parse(data);
+                switch(event) {
+                    case 'step'    : $('<li></li>').text(payload.label).appendTo(steps); break;
+                    case 'text'    : answer = answer || homeAddMessage('assistant', ''); homeAppendText(answer, payload.text); break;
+                    case 'findings': homeAddFindings(payload); answer = null; break;
+                    case 'proposal': pendingProposals.push(homeAddProposal(payload)); answer = null; break;
+                    case 'error'   : $('<div class="hm-error"></div>').text(payload.error).appendTo('#hm-log'); break;
+                    case 'done'    : for(let button of pendingProposals) button.prop('disabled', false); break;
+                }
+                homeScrollLog();
+            }
+        }
+
+    } catch(error) {
+        $('<div class="hm-error"></div>').text(error.message || 'Der Assistent ist nicht erreichbar.').appendTo('#hm-log');
+    }
+
+    steps.addClass('finished');
+    homeAgentBusy = false;
+    $('#hm-send, #hm-input').prop('disabled', false);
+    $('#hm-input').focus();
+    homeScrollLog();
+
+}
+
+function homeAddMessage(role, content) {
+    const elem = $('<div class="hm-msg"></div>').addClass('hm-msg-' + role).appendTo('#hm-log');
+    if(content) homeAppendText(elem, content);
+    return elem;
+}
+
+// Text sicher einfügen: Absätze, Listen-Spiegelstriche und **fett**, nie HTML
+function homeAppendText(elem, content) {
+    for(let line of String(content).split('\n')) {
+        const p = $('<p></p>').appendTo(elem);
+        if(line.trim() === '') { p.addClass('hm-gap'); continue; }
+        if(/^\s*[-*] /.test(line)) { p.addClass('hm-li'); line = line.replace(/^\s*[-*] /, ''); }
+        line.split('**').forEach(function(part, i) {
+            if(i % 2) $('<strong></strong>').text(part).appendTo(p);
+            else p.append(document.createTextNode(part));
+        });
+    }
+}
+
+function homeAddFindings(result) {
+
+    const card = $('<section class="hm-acard hm-findings"></section>').appendTo('#hm-log');
+    $('<h3></h3>').text('Datenqualität: ' + (result.item || '')).appendTo(card);
+
+    const labels = { finding : 'Befund', ok : 'OK', skipped : 'nicht geprüft', incomplete : 'unvollständig' };
+    const list   = $('<ul></ul>').appendTo(card);
+
+    for(let r of result.results || []) {
+        const li = $('<li></li>').addClass('hm-status-' + r.status).addClass('hm-sev-' + r.severity).appendTo(list);
+        $('<span class="hm-badge"></span>').text(labels[r.status] || r.status).appendTo(li);
+        $('<span class="hm-rule"></span>').text(r.id + ' ' + r.rule).appendTo(li);
+        $('<span class="hm-evidence"></span>').text(r.evidence || '').appendTo(li);
+    }
+
+    $('<p class="hm-note"></p>').text('Regelbasiert geprüft. Der Text des Assistenten darunter ist eine Erläuterung.').appendTo(card);
+
+}
+
+function homeAddProposal(proposal) {
+
+    const card = $('<section class="hm-acard hm-proposal"></section>').appendTo('#hm-log');
+    $('<h3></h3>').text('Änderungsvorschlag: ' + (proposal.item || '')).appendTo(card);
+    if(proposal.reason) $('<p></p>').text(proposal.reason).appendTo(card);
+
+    const table = $('<table></table>').appendTo(card);
+    $('<tr><th>Feld</th><th>Vorher</th><th>Nachher</th></tr>').appendTo(table);
+    for(let f of proposal.fields || []) {
+        const tr = $('<tr></tr>').appendTo(table);
+        $('<td></td>').text(f.title || f.fieldId).appendTo(tr);
+        $('<td class="hm-before"></td>').text(f.before === '' ? '(leer)' : f.before).appendTo(tr);
+        $('<td class="hm-after"></td>').text(f.after).appendTo(tr);
+    }
+
+    const status = $('<p class="hm-note"></p>').text('Wird unmittelbar vor dem Speichern gegen Fusion Manage geprüft.').appendTo(card);
+    const button = $('<button type="button" class="hm-go"></button>').text('Übernehmen').prop('disabled', true).appendTo(card);
+
+    button.click(function() {
+        button.prop('disabled', true);
+        status.text('Wird gespeichert …');
+        $.ajax({ url : '/agent/apply/' + encodeURIComponent(proposal.id), method : 'POST' })
+            .done(function() {
+                status.text('Übernommen.');
+                button.remove();
+                if(homeLink === proposal.link) homeInsertDetails(homeLink);
+            })
+            .fail(function(xhr) {
+                const data = xhr.responseJSON || {};
+                status.text(data.error || ('Fehler ' + xhr.status));
+                if(data.status === 'pending') button.prop('disabled', false);
+            });
+    });
+
+    return button;
+
+}
+
+function homeScrollLog() {
+    const log = document.getElementById('hm-log');
+    log.scrollTop = log.scrollHeight;
+}

@@ -1,0 +1,177 @@
+
+/*  CONTELOS CI (Harmonia-HDA)
+    Quelle: contelos.de (designlang, 20.11.2026)
+    - Primär  #004f9e  Aktionen, Auswahl, Links        - Kopfleiste #0d1724 wie die Leiste auf contelos.de
+    - Neutral #f2f6fb … #22262c statt Autodesk-Grau     - Schrift Artifakt Legend (Überschriften) / Element (Text)
+    - Rot nur im Logo-Würfel; Statusfarben (grün/gelb/rot) bleiben für Zustände reserviert.
+    Wirkt auf alle Apps, die Startseite und /presales, weil jede View views/framework/layout.pug nutzt.        */
+
+@font-face { font-family : 'ArtifaktLegend'; font-weight : 300; font-display : swap; src : url(https://fonts.autodesk.com/ArtifaktLegend/WOFF2/Artifakt%20Legend%20Light.woff2) format('woff2'); }
+@font-face { font-family : 'ArtifaktLegend'; font-weight : 400; font-display : swap; src : url(https://fonts.autodesk.com/ArtifaktLegend/WOFF2/Artifakt%20Legend%20Regular.woff2) format('woff2'); }
+@font-face { font-family : 'ArtifaktLegend'; font-weight : 700; font-display : swap; src : url(https://fonts.autodesk.com/ArtifaktLegend/WOFF2/Artifakt%20Legend%20Bold.woff2) format('woff2'); }
+
+
+/*  Farbskalen (Light = Standard) */
+:root,
+body.light-theme,
+body.fusion-theme {
+
+    --contelos-blue       : #004f9e;
+    --contelos-blue-hi    : #2c6cba;
+    --contelos-stage      : #0d1724;
+    --contelos-stage-soft : #a9c4e3;
+
+    --color-gray-100 : #f2f6fb;
+    --color-gray-200 : #e6eaef;
+    --color-gray-300 : #d5d9df;
+    --color-gray-400 : #bcc1c7;
+    --color-gray-500 : #9ba0a7;
+    --color-gray-600 : #7d828a;
+    --color-gray-700 : #686c73;
+    --color-gray-800 : #53575d;
+    --color-gray-900 : #36393e;
+
+    --color-blue-100 : #dce9f8;
+    --color-blue-200 : #b7d1ee;
+    --color-blue-300 : #89b4e4;
+    --color-blue-400 : #2c6cba;
+    --color-blue-500 : #004f9e;
+    --color-blue-600 : #114683;
+    --color-blue-700 : #08386d;
+    --color-blue-800 : #062b55;
+    --color-blue-900 : #001e42;
+
+    --color-surface-level-1 : #ffffff;
+    --color-surface-level-2 : #f2f6fb;
+    --color-surface-level-3 : #e6eaef;
+    --color-surface-level-4 : #d5d9df;
+    --color-surface-level-5 : #bcc1c7;
+
+    --color-hover-background    : #eaf1fa;
+    --color-hover-border        : #2c6cba;
+    --color-hover-image         : #b7d1ee;
+    --color-selected-background : #d4e4f6;
+    --color-selected-border     : #004f9e;
+    --color-selected-image      : #89b4e4;
+    --color-font                : #0e1116;
+}
+
+/*  Dunkel: Navy statt Schiefergrau */
+body.dark-theme,
+body.black-theme {
+
+    --color-blue-100 : #dce9f8;
+    --color-blue-200 : #a9cdf5;
+    --color-blue-300 : #89c3ff;
+    --color-blue-400 : #61a2f4;
+    --color-blue-500 : #2c6cba;
+    --color-blue-600 : #4083d6;
+    --color-blue-700 : #114683;
+    --color-blue-800 : #0b2f57;
+    --color-blue-900 : #071f3b;
+
+    --color-surface-level-1 : #1c2a3c;
+    --color-surface-level-2 : #172333;
+    --color-surface-level-3 : #121c2a;
+    --color-surface-level-4 : #0d1724;
+    --color-surface-level-5 : #09111b;
+
+    --color-hover-border        : #61a2f4;
+    --color-hover-background    : #1f3a5c;
+    --color-hover-image         : #0b2f57;
+    --color-selected-background : #234a78;
+    --color-selected-image      : #114683;
+    --color-font                : #e6eaef;
+}
+
+
+/*  Schrift */
+body { font-family : 'ArtifaktElement', -apple-system, 'Segoe UI', sans-serif; }
+#header-title,
+h1, h2 { font-family : 'ArtifaktLegend', 'ArtifaktElement', sans-serif; }
+::selection { background : var(--contelos-blue); color : #ffffff; }
+:focus-visible { outline : 2px solid var(--color-blue-400); outline-offset : 2px; }
+
+
+/*  Kopfleiste: in allen Themes Contelos-Navy mit Logo */
+.light-theme  #header.dark,
+.dark-theme   #header.dark,
+.black-theme  #header.dark,
+.fusion-theme #header.dark { background : var(--contelos-stage); color : #ffffff; box-shadow : inset 0 -1px 0 #1c2a3c; }
+
+#header-logo,
+.light-theme #header-logo,
+#header.dark #header-logo,
+.fusion-theme #header.dark #header-logo {
+    background-image    : url(../../images/contelos/contelos-logo-negativ.png);
+    background-position : left center;
+    background-repeat   : no-repeat;
+    background-size     : contain;
+    height              : 34px;
+    margin              : 17px 0px 17px 24px;
+    max-width           : 140px;
+    min-width           : 140px;
+    width               : 140px;
+}
+#header-title { font-weight : 700; letter-spacing : -0.01em; margin-left : 20px; padding-left : 20px; border-left : 1px solid rgba(255, 255, 255, 0.18); line-height : 34px; margin-top : 17px; }
+#header.dark #header-subtitle { border-left-color : rgba(255, 255, 255, 0.18); }
+
+.light-theme  #header.dark .button,
+.dark-theme   #header.dark .button,
+.black-theme  #header.dark .button,
+.fusion-theme #header.dark .button { background : rgba(255, 255, 255, 0.06); border-color : rgba(255, 255, 255, 0.14); color : #ffffff; }
+.light-theme  #header.dark .button:hover,
+.dark-theme   #header.dark .button:hover,
+.black-theme  #header.dark .button:hover,
+.fusion-theme #header.dark .button:hover { background : rgba(255, 255, 255, 0.12); border-color : var(--contelos-stage-soft); color : #ffffff; }
+#header.dark .header-subtitle-reference { color : var(--contelos-stage-soft); }
+
+
+/*  Schaltflächen wie contelos.de: schwarz-weiß, dünner Rand, Radius 6px; Blau bleibt Links und Auswahl vorbehalten */
+.button { border-radius : 6px; }
+.light-theme .button { border-color : var(--color-gray-500); }
+.light-theme .button:hover { box-shadow : none; border-color : #0e1116; }
+.button.default { background : #0e1116 !important; border-color : #0e1116 !important; color : #ffffff; }
+.button.default:hover { background : #2b323c !important; border-color : #2b323c !important; }
+.dark-theme  .button.default,
+.black-theme .button.default { background : #ffffff !important; border-color : #ffffff !important; color : #0e1116; }
+.dark-theme  .button.default:hover,
+.black-theme .button.default:hover { background : #dce3ea !important; border-color : #dce3ea !important; }
+#header.dark .button.default { background : #ffffff !important; border-color : #ffffff !important; color : #0e1116; }
+
+
+/*  3D-Viewer-Werkzeugleiste im hellen Theme */
+body.light-theme #guiviewer3d-toolbar .adsk-button { border-color : var(--color-gray-400) !important; border-radius : 5px !important; }
+body.light-theme #guiviewer3d-toolbar .adsk-button:hover { border-color : var(--color-blue-400) !important; color : var(--color-blue-500) !important; box-shadow : 0 0 0 3px var(--color-blue-100); }
+body.light-theme #guiviewer3d-toolbar .adsk-button.active { box-shadow : 0 0 0 3px var(--color-blue-200); }
+
+
+@media (max-width : 600px) {
+    #header-logo, .light-theme #header-logo, #header.dark #header-logo { min-width : 34px; max-width : 34px; width : 34px; background-size : cover; }
+}
+
+
+/*  Startseite: Logo über dem Titel der linken Spalte */
+#side-title::before {
+    content             : '';
+    display             : block;
+    width               : 180px;
+    height              : 44px;
+    margin-bottom       : 28px;
+    background          : url(../../images/contelos/contelos-logo.webp) no-repeat left center / contain;
+}
+.dark-theme  #side-title::before,
+.black-theme #side-title::before { background-image : url(../../images/contelos/contelos-logo-negativ.png); }
+#side-title { font-family : 'ArtifaktLegend', 'ArtifaktElement', sans-serif; }
+
+/*  Fokus auf der Navy-Kopfleiste: helles Blau statt #004f9e (3:1 gegen #0d1724) */
+#header.dark :focus-visible { outline-color : #89c3ff; }
+
+/* main: custom.css enthält noch die ältere Contelos-Überschreibung (blaue Werkzeugleiste, blauer Primär-Button).
+   Diese CI löst sie ab: Kopfleiste durchgehend Navy, Primär-Button schwarz wie auf contelos.de. */
+#header.dark #header-toolbar,
+.black-theme #header.dark #header-toolbar { background : transparent; }
+
+/* Shell-Suchfeld wie die Kopfleisten-Knöpfe dieser CI */
+#header #shell-search-input { background : rgba(255,255,255,0.06); border : 1px solid rgba(255,255,255,0.14); border-radius : 6px; }
+#shell-tenant { border-color : rgba(255,255,255,0.35); color : #a9c4e3; }
