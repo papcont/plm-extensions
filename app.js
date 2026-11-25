@@ -2,6 +2,15 @@ require('./lib/console-buffer').start();
 
 const crypto = require('crypto');
 
+// console.log(error) of an axios error prints the request incl. the user's bearer token (server log, console buffer):
+// axios errors print status, method, URL and message only
+const util = require('util');
+require('axios').interceptors.response.use(undefined, function(error) {
+    let config = error.config || {};
+    error[util.inspect.custom] = () => 'AxiosError ' + ((error.response && error.response.status) || error.code || '') + ' ' + String(config.method || '').toUpperCase() + ' ' + (config.url || '') + ': ' + error.message;
+    return Promise.reject(error);
+});
+
 let pathEnvironment = './environment.js';
 if (!require('fs').existsSync(pathEnvironment) && process.env.NODE_ENV === 'production') {
     pathEnvironment = './environments/template.js';

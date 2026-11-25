@@ -40,6 +40,7 @@
     white-space : nowrap;
 }
 .hidden { display : none !important; }
+.group-collapsed, .filtered-out { display : none !important; }   /* grid rows: 'hidden' there means "remove with the next Save" */
 .invisible.hide-left {
     left : -100%;
     right : 100%;

@@ -6648,13 +6648,13 @@ function togglePanelToolbarActionButton(action, elems) {
 }
 function expandAllTableGroups(id) {
 
-    $('#' + id + '-content').find('.content-item').removeClass('hidden');
+    $('#' + id + '-content').find('.content-item').removeClass('group-collapsed');   // not 'hidden': saveGridData removes hidden rows in PLM
     $('#' + id + '-content').find('.table-group-title').removeClass('collapsed');
     
 }
 function collapseAllTableGroups(id) {
 
-    $('#' + id + '-content').find('.content-item').addClass('hidden');
+    $('#' + id + '-content').find('.content-item').addClass('group-collapsed');
     $('#' + id + '-content').find('.table-group-title').addClass('collapsed');
     
 }

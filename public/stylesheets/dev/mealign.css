@@ -11,8 +11,9 @@
 
 
     /* both BOMs equally wide so the center column (viewer, instance lists, Process BOM) sits in the middle and gets the rest:
-       1366px -> BOMs 365px / center ~590px, 1536px (1920 at 125%) -> 428px / ~630px, 1705px -> 491px / ~675px, 1920px -> 500px / ~870px */
-    --width-mcad    : clamp(330px, calc(37vw - 140px), 500px);
+       1366px -> BOMs 365px / center ~590px, 1536px (1920 at 125%) -> 428px / ~630px, 1705px -> 491px / ~675px, 1920px -> 500px / ~870px;
+       narrow windows: 1000px -> 260px / ~430px, 900px -> 260px / ~330px (the BOMs scroll sideways, header switches hide them) */
+    --width-mcad    : clamp(260px, calc(37vw - 140px), 500px);
     --width-ecad    : var(--width-mcad);   /* fits because the E-BOM hides [REV:w], shows the EPLAN number below the item and hides empty columns */
     --width-details : var(--width-ecad);   /* Details replaces the E-BOM column, it never squeezes the center */
     /* --width-viewer  : 600px; */
@@ -49,6 +50,24 @@
     bottom : calc(100% - var(--top-center));
     left   : calc(var(--width-mcad) + (2 * var(--border-h)));
 }
+/* viewer tools as one row in a band below the model instead of two rows on top of it: the 3D view ends 40px higher
+   (the viewer reads its container size), the toolbar sits in the free band */
+#viewer .adsk-viewing-viewer { height : calc(100% - 40px) !important; overflow : visible !important; }
+#viewer #guiviewer3d-toolbar {
+    align-items     : center;
+    bottom          : -38px !important;
+    display         : flex !important;
+    gap             : 10px;
+    justify-content : center;
+    left            : 0px !important;
+    overflow-x      : auto;
+    right           : 0px !important;
+    scrollbar-width : thin;
+    width           : auto !important;
+}
+#viewer #guiviewer3d-toolbar .adsk-control-group { display : flex; flex-shrink : 0; margin : 0px !important; }
+#viewer #guiviewer3d-toolbar .adsk-control-group.adsk-hidden { display : none; }
+#viewer #guiviewer3d-toolbar .adsk-button { height : 30px !important; margin : 1px !important; width : 30px !important; }
 /* center column: viewer on top, below two steps as tabs: 1 instance lists, 2 Process BOM (one visible at a time) */
 #center-tabs {
     align-items   : flex-end;
@@ -353,7 +372,7 @@ tr.highlighted > td.content-item-check-box {
     background   : var(--color-selected-border) !important;   /* selection, not status: red means missing */
 }
 /* rows filtered by a selection in the M-BOM (not .hidden, which the framework saves as deleted) */
-#grids .mcad-filtered { display : none !important; }
+#grids .mcad-filtered, .mapping-hidden { display : none !important; }
 #grids .panel-actions {
     justify-content : flex-start;   /* like all panel toolbars; "end" cut off the first buttons when space was short */
 }

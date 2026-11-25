@@ -70,7 +70,7 @@ $(document).ready(function() {
 function setApplicationLabels() {
 
     $('#header-title').html(config.appAlignment.labels.appTitle || 'M/E Alignment');
-    $('#mcad-sync-title'  ).html(config.appAlignment.labels.syncMCAD || 'Synchronize Mechancial BOM');
+    $('#mcad-sync-title'  ).html(config.appAlignment.labels.syncMCAD || 'Synchronize Mechanical BOM');
 
 }
 function setUIEvents() {
@@ -409,7 +409,7 @@ function openItem(link) {
             showStartupError({
                 title        : 'Missing Data',
                 details      : 'This editor requires an Mechanical BOM with viewable file, but such data could not be found in context of<br><strong>' + responses[0].data.title + '</strong>',
-                instructions : 'Select an Mechanical BOM in field <strong>' + config.wsContext.fieldIds.mcad + '</strong> or update your server configuration to use another field referencing the right Mechancial BOM'
+                instructions : 'Select a Mechanical BOM in field <strong>' + config.wsContext.fieldIds.mcad + '</strong> or update your server configuration to use another field referencing the right Mechanical BOM'
             });
 
         } else {
@@ -1412,6 +1412,7 @@ function insertProcessBOM() {
         paramsPBOM.dragable        = false;
         paramsPBOM.dropable        = false;
         paramsPBOM.editable        = false;   // additions, quantities and removals are handled by savePBOM()
+        paramsPBOM.hideDescriptorRev = true;   // as M-BOM and E-BOM
         paramsPBOM.onClickItem     = function(elemClicked) { onClickPBOMItem(elemClicked); };
         paramsPBOM.afterCompletion = function(id, data) { afterPBOMCompletion(id, data); };
 
@@ -2823,9 +2824,9 @@ function setAlignmentRowECADSyncStatus(elemRow, elemCellSync) {
 function startInstanceMapping(elemClicked) {
 
     $('*').removeClass('selected-for-mapping');
-    $('.mcad-sync-result-match').addClass('hidden');
-    $('.mcad-sync-result-update').addClass('hidden');
-    $('.mapped').addClass('hidden');
+    $('.mcad-sync-result-match').addClass('mapping-hidden');   // not 'hidden': these are grid rows, saveGridData would remove them
+    $('.mcad-sync-result-update').addClass('mapping-hidden');
+    $('.mapped').addClass('mapping-hidden');
 
     elemClicked.closest('table').addClass('mapping-start');
 
@@ -2838,9 +2839,9 @@ function stopInstanceMapping(elemClicked) {
     $('*').removeClass('mapping-start');
 
     $('*').removeClass('selected-for-mapping');
-    $('.mcad-sync-result-match').removeClass('hidden');
-    $('.mcad-sync-result-update').removeClass('hidden');
-    $('.mapped').removeClass('hidden');
+    $('.mcad-sync-result-match').removeClass('mapping-hidden');
+    $('.mcad-sync-result-update').removeClass('mapping-hidden');
+    $('.mapped').removeClass('mapping-hidden');
 
 }
 function selectInstanceMapping(elemClicked) {

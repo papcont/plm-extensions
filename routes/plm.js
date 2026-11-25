@@ -64,8 +64,7 @@ function runPromised(url, headers) {
         console.log('    Error in runPromised() ');
         console.log('------------+++++++------------');
         console.log(' > url : ' + url);
-        console.log(headers);
-        console.log(error);
+        console.log(error);   // no headers: they contain the bearer token
     });
 
 }

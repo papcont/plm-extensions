@@ -1099,7 +1099,7 @@ exports.applications = {
                 },
                 alignmentGrids : {
                     contentSizes      : ['xs', 's', 'm', 'xxs'],
-                    textNoData        : 'No items found. Use the button Snyc in Mechanical BOM panel to update this table.',
+                    textNoData        : 'No items found. Use the button Sync in the Mechanical BOM panel to update this table.',
                     autoSave          : true,
                     collapseContents  : false,
                     counters          : false,
