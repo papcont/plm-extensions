@@ -77,12 +77,43 @@ function setUIEvents() {
 
     // Header Toolbar Buttons
     $('#home').click(function(e) {
-        updateURLLink();
-        setLandingPage();
-        removeContextMenuEntries();
-        $('body').removeClass('screen-main').addClass('screen-landing');
-        $('#header-subtitle').html('').addClass('hidden');
+        let goHome = function() {
+            updateURLLink();
+            setLandingPage();
+            removeContextMenuEntries();
+            $('body').removeClass('screen-main').addClass('screen-landing');
+            $('#header-subtitle').html('').addClass('hidden');
+        };
+        if(!hasPendingChanges()) { goHome(); return; }
+        showConfirmationDialog({
+            idParent  : 'main',
+            title     : 'Unsaved changes',
+            message   : 'The instance lists or the Process BOM contain changes that are not saved in PLM yet. Leave and discard them?',
+            labelY    : 'Discard changes',
+            labelN    : 'Stay',
+            onConfirm : goHome
+        });
     });
+    window.addEventListener('beforeunload', function(e) {
+        if(!hasPendingChanges()) return;
+        e.preventDefault();
+        e.returnValue = '';
+    });
+
+    // Center column: step tabs (1 instance lists, 2 Process BOM) and viewer on / off
+    $('.center-tab').click(function() {
+        showCenter($(this).attr('data-center'));
+    }).keydown(function(e) {
+        if((e.key === 'Enter') || (e.key === ' ')) { e.preventDefault(); $(this).click(); }
+    });
+    $('#toggle-viewer').click(function() {
+        $('body').toggleClass('no-viewer');
+        $(this).toggleClass('toggle-on');
+        viewerResize(200);
+    });
+
+    // Save buttons show the number of pending changes and are only highlighted when there is something to save
+    $('#main').on('change input click drop', '#grids, #pbom', function() { setTimeout(updateSaveStates, 0); });
     $('#excel-export').click(function(e) {
         e.stopPropagation();
         if($(this).hasClass('disabled')) return;
@@ -119,16 +150,20 @@ function setUIEvents() {
         $(this).toggleClass('toggle-on');
         viewerResize(200);
     });
+    // Details and E-BOM share the right column: showing one hides the other, the center keeps its width
     $('#toggle-ecad').click(function(e) {
         e.stopPropagation();
         $('body').toggleClass('no-ecad');
         $(this).toggleClass('toggle-on');
+        if(!$('body').hasClass('no-ecad')) { $('body').addClass('no-details'); $('#toggle-details').removeClass('toggle-on'); }
         viewerResize(200);
     });
     $('#toggle-details').click(function(e) {
         e.stopPropagation();
         $('body').toggleClass('no-details');
         $(this).toggleClass('toggle-on');
+        if(!$('body').hasClass('no-details')) { $('body').addClass('no-ecad'); $('#toggle-ecad').removeClass('toggle-on'); }
+        else { $('body').removeClass('no-ecad'); $('#toggle-ecad').addClass('toggle-on'); }
         viewerResize(200);
     });
 
@@ -183,6 +218,101 @@ function enableControlsUponCompletion() {
     updateAlignmentsSyncColumn();
     updateECADSyncColumn();
     insertPBOMInstanceRows();
+    updateSaveStates();
+
+}
+function showCenter(name) {
+
+    $('body').toggleClass('center-pbom', name === 'pbom');
+    $('.center-tab').each(function() {
+        let isSelected = $(this).attr('data-center') === name;
+        $(this).toggleClass('selected', isSelected).attr('aria-selected', isSelected);
+    });
+
+}
+
+
+// Pending changes: grid rows new / changed / removed (.hidden, deleted by saveGridData) and Process BOM rows not saved yet
+function getPendingChanges() {
+
+    let grids = workspaces.map(function(workspace) {
+        let elemTBody = $('#' + workspace.id + '-tbody');
+        return {
+            id      : workspace.id,
+            label   : workspace.label,
+            added   : elemTBody.children('.new').length,
+            changed : elemTBody.children('.changed').not('.new').length,
+            removed : elemTBody.children('.hidden').length
+        };
+    });
+
+    let elemRows = $('#pbom-tbody').children('.level-1');
+    let pbom     = {
+        added   : elemRows.filter('.pbom-new').length,
+        changed : elemRows.filter('.pbom-changed').not('.pbom-new').not('.pbom-removed').length,
+        removed : elemRows.filter('.pbom-removed').not('.pbom-new').length
+    };
+
+    return { grids : grids, pbom : pbom };
+
+}
+function countChanges(changes) {
+    return changes.added + changes.changed + changes.removed;
+}
+function hasPendingChanges() {
+
+    let pending = getPendingChanges();
+
+    return (countChanges(pending.pbom) > 0) || pending.grids.some(grid => countChanges(grid) > 0);
+
+}
+function updateSaveStates() {
+
+    let pending = getPendingChanges();
+
+    for(let grid of pending.grids) setSaveButtonState($('#' + grid.id + '-action-save'), countChanges(grid));
+
+    setSaveButtonState($('#pbom-save'), countChanges(pending.pbom));
+
+    $('#center-count-alignment').html($('#grids tr.content-item').length || '');
+    $('#center-count-pbom').html($('#pbom-tbody').children('.level-1').not('.pbom-removed').length || '');
+
+}
+function setSaveButtonState(elemButton, count) {
+
+    if(elemButton.length === 0) return;
+    if(isBlank(elemButton.attr('data-label'))) elemButton.attr('data-label', elemButton.html());
+
+    elemButton.toggleClass('default', count > 0).html(elemButton.attr('data-label') + ((count > 0) ? ' (' + count + ')' : ''));
+
+}
+function getPlural(count, singular, plural) {
+    return count + ' ' + ((count === 1) ? singular : plural);
+}
+// Save of an instance list also aligns the usage list on the items and the BMK of the Process BOM (afterGridSave):
+// show what will be written before it happens. The M-BOM sync dialog keeps saving directly, it is a review already
+function confirmGridSave(id) {
+
+    let changes = getPendingChanges().grids.find(grid => grid.id === id);
+
+    if(countChanges(changes) === 0) return;
+
+    let items = new Set();
+
+    $('#' + id + '-tbody tr.content-item').not('.hidden').each(function() {
+        let row = getRowData($(this), config.mappingTables.fieldIds);
+        if(!isBlank(row.tag.value)) items.add(row.linkECAD.value || row.linkMCAD.value);
+    });
+
+    showConfirmationDialog({
+        idParent  : 'main',   // default 'body' looks for #body, which this page does not have
+        title     : 'Save ' + changes.label,
+        message   : getPlural(changes.added, 'row', 'rows') + ' new, ' + changes.changed + ' changed, ' + changes.removed + ' removed.<br>'
+                  + 'Also updated in PLM: the usage list on ' + getPlural(items.size, 'item', 'items') + ' (entries of this equipment only) and the BMK in the Process BOM.',
+        labelY    : 'Save',
+        labelN    : 'Cancel',
+        onConfirm : function() { saveGridData(id); }
+    });
 
 }
 
@@ -413,8 +543,6 @@ function afterMCADCompletion(id, data) {
     $('<div></div>').appendTo(elemControls)
         .attr('id', 'mcad-mcad-sync')
         .addClass('button')
-        .addClass('append-chevron')
-        .addClass('default')
         .addClass('disabled')
         .html(config.appAlignment.labels.btnSyncMCAD || 'Sync')
         .click(function() {
@@ -545,8 +673,9 @@ function onClickMCADItem(elemClicked) {
 
     if(selected === 0) {
 
-        $('#grids').find('tr.content-item').removeClass('hidden');
-        $('#grids').find('tr.table-group').removeClass('hidden');
+        // own class, never 'hidden': saveGridData deletes rows with class hidden in PLM (framework marks deleted rows that way)
+        $('#grids').find('tr.content-item').removeClass('mcad-filtered');
+        $('#grids').find('tr.table-group').removeClass('mcad-filtered');
 
         viewerResetSelection();
         applyViewerColors();
@@ -573,13 +702,11 @@ function onClickMCADItem(elemClicked) {
                 let elemGroup = elemRow.prevAll('.table-group').first();
 
                 if(gridRow.locMCAD.indexOf(treeItemPath) < 0) {
-                    elemRow.addClass('hidden');
-                    // elemRow.prev('.table-group').addClass('hidden');
-                    if(!elemGroup.hasClass('keep')) elemGroup.addClass('hidden');
+                    elemRow.addClass('mcad-filtered');
+                    if(!elemGroup.hasClass('keep')) elemGroup.addClass('mcad-filtered');
                 } else {
-                    elemRow.removeClass('hidden');
-                    // elemRow.prev('.table-group').removeClass('hidden');
-                    elemGroup.removeClass('hidden').addClass('keep');
+                    elemRow.removeClass('mcad-filtered');
+                    elemGroup.removeClass('mcad-filtered').addClass('keep');
                 }
 
             });
@@ -981,9 +1108,16 @@ function afterGridCompletion(id) {
             showAssignableInstances(elemRow);
         });
 
+    $('#' + id + '-action-save').off('click').click(function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        confirmGridSave(id);
+    });
+
     completionEvents.grids++;
 
     enableControlsUponCompletion();
+    updateSaveStates();
 
 }
 function insertBOMMatchesIcons(elemRow) {
@@ -1290,7 +1424,6 @@ function afterPBOMCompletion(id, data) {
         $('<div></div>').prependTo(elemControls)
             .attr('id', 'pbom-save')
             .addClass('button')
-            .addClass('default')
             .html('Save')
             .click(function() { savePBOM(); });
 
@@ -1330,6 +1463,7 @@ function afterPBOMCompletion(id, data) {
     });
 
     insertPBOMInstanceRows();
+    updateSaveStates();
 
 }
 // Process BOM: one sub node per BMK below E positions with instances (display only, never saved: the Fusion BOM read by
@@ -1477,6 +1611,7 @@ function selectPBOMInstance(elemClicked, partNumber, tag) {
 
     if(elemGridRow.length === 0) return;
 
+    showCenter('alignment');
     $('#tabs').children('[data-index="' + elemGridRow.closest('.types').attr('data-index') + '"]').click();
     elemGridRow.removeClass('highlighted');
     selectGridItem(elemGridRow);
@@ -1526,6 +1661,10 @@ function matchMEP() {
     let locationLinks = ecadLocations.map(location => location.link);
     let ecadNumbers   = ecadParts.map(part => part.partNumber);
 
+    // a new run replaces the proposals of the last run (else quantities add up); manually dropped rows stay
+    // ponytail: a manual drop onto a proposed row is part of that proposal and gets replaced too
+    $('#pbom-tbody').children('.pbom-match').remove();
+
     for(let part of mcadParts.filter(part => (part.level === 1) && !isEPart(part.partNumber))) {
         addPBOMItem({ link : part.link, title : part.title, partNumber : part.partNumber, quantity : part.quantity, source : 'M' }, true);
     }
@@ -1564,7 +1703,8 @@ function addPBOMItem(data, skipSaved) {
 
     let elemRow = genTreeRow('pbom', { title : data.title, link : data.link, partNumber : data.partNumber, level : 1 })
         .appendTo($('#pbom-tbody'))
-        .addClass('pbom-new');
+        .addClass('pbom-new')
+        .toggleClass('pbom-match', skipSaved === true);
 
     addPBOMRowControls(elemRow, data.quantity, data.source || 'manual');
 
@@ -1597,7 +1737,17 @@ function addPBOMRowControls(elemRow, quantity, source) {
 }
 function savePBOM() {
 
-    writePBOMRefDes().then(savePBOMPositions);
+    let changes = getPendingChanges().pbom;
+
+    showConfirmationDialog({
+        idParent  : 'main',   // default 'body' looks for #body, which this page does not have
+        title     : 'Save Process BOM',
+        message   : getPlural(changes.added, 'position', 'positions') + ' added, ' + changes.changed + ' changed, ' + changes.removed + ' removed.<br>'
+                  + 'The BMK values of the Process BOM positions are updated from the instance lists as well.',
+        labelY    : 'Save',
+        labelN    : 'Cancel',
+        onConfirm : function() { writePBOMRefDes().then(savePBOMPositions); }
+    });
 
 }
 function savePBOMPositions() {
@@ -1740,7 +1890,6 @@ function afterECADCompletion(id, data) {
             .addClass('button')
             .addClass('with-icon')
             .addClass('icon-link-update')
-            .addClass('default')
             .html(config.appAlignment.labels.btnSyncECAD || 'Sync')
             .click(function() {
                 syncECADItemsListWithAligment();
