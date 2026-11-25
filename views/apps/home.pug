@@ -64,6 +64,15 @@ block body
                         #hm-history.hidden
                             .surface-level-1#workflow-history
 
+                    //- Auswahl aus Stückliste oder Modell: Aktionen zum gewählten Teil
+                    #hm-selection.hidden(aria-live='polite')
+                        span.hm-todo-label Ausgewählt
+                        span#hm-sel-title
+                        button#hm-sel-open.hm-link(type='button') Öffnen
+                        button#hm-sel-ask.hm-link.hm-agent-only(type='button') Harmonia fragen
+                        button#hm-sel-pr.hm-link.hidden(type='button') Problem Report …
+                        span.hm-grow
+                        button#hm-sel-clear.hm-link(type='button' aria-label='Auswahl aufheben') ×
                     #hm-cols
                         .hm-col.surface-level-1#details(data-part='details')
                         //- Zelle um den Viewer: das Framework legt Lade- und Fehlermeldungen neben #viewer an, sie bleiben so in dieser Spalte
@@ -87,6 +96,10 @@ block body
                         button.hm-ask(type='button') Was ist betroffen, wenn ich dieses Teil ändere?
                         button.hm-ask(type='button') Fasse das Item kurz zusammen.
                 form#hm-form
+                    #hm-focus.hidden
+                        span.hm-todo-label Bezug
+                        span#hm-focus-title
+                        button#hm-focus-clear.hm-link(type='button' aria-label='Bezug entfernen') ×
                     label.hm-sr(for='hm-input') Frage an Harmonia
                     textarea#hm-input(rows='2' maxlength='4000' placeholder='Frage an Harmonia …')
                     .hm-form-row

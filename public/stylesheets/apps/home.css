@@ -233,3 +233,10 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 #myproc .tile-details { flex : 1; min-width : 0; }
 .hm-proc-state { color : var(--c-faint); flex : none; font-size : 12px; max-width : 90px; overflow : hidden; padding-right : 10px; text-overflow : ellipsis; white-space : nowrap; }
 .hm-list-note { color : var(--c-faint); font-size : 13px; padding : 6px 10px 6px 26px; }
+
+/* Auswahlleiste (Stückliste/Modell) und Bezug im Harmonia-Formular */
+#hm-selection { align-items : center; background : var(--c-accent-bg); border-bottom : 1px solid var(--c-line); display : flex; font-size : 13px; gap : 10px; min-height : 30px; padding : 2px 14px; }
+#hm-selection.hidden, #hm-focus.hidden { display : none; }
+#hm-sel-title, #hm-focus-title { font-weight : 600; max-width : 40%; overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
+#hm-focus { align-items : center; background : var(--c-accent-bg); border-radius : var(--c-radius-control); display : flex; font-size : 12px; gap : 6px; padding : 2px 6px; }
+#hm-focus-title { flex : 1; max-width : none; }

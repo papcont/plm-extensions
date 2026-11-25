@@ -7,7 +7,9 @@ let homeLink  = '';
 // Details sind anfangs aus und werden bei Bedarf über die Kopfleiste eingeblendet (Nutzer 25.11.2026)
 let homeParts = { list : true, details : false, viewer : true, bom : true, map : true, agent : true, lists : { recents : true, bookmarks : true, mow : true }, listExpanded : null };
 let homeAgentBusy = false;
-let homeDetailsFallback = false;   // ohne Viewer und Bilder stehen die Details in der Mitte, auch wenn der Schalter aus ist
+let homeDetailsFallback = false;
+let homeSelection = null;    // { link, title } aus Stückliste oder Modell
+let homeAgentFocus = null;   // Bezug für Harmonia, sonst das geöffnete Item   // ohne Viewer und Bilder stehen die Details in der Mitte, auch wenn der Schalter aus ist
 
 const HOME_STORE       = 'shell:' + tenant + ':home:v1';
 const HOME_DESTRUCTIVE = /cancel|abort|reject|delete|withdraw|storn|abbrech|ablehn/i;
@@ -95,6 +97,16 @@ $(document).ready(function() {
     $(document).on('keydown', function(e) { if(e.key === 'Escape') homeHideHistory(); });
 
     homeAgentEvents();
+
+    $('#hm-sel-open').click(function() { if(homeSelection) homeOpenItem(homeSelection.link); });
+    $('#hm-sel-clear').click(function() { $('#bom .bom-item').removeClass('selected'); if(typeof viewerResetSelection === 'function') viewerResetSelection(); homeSetSelection(null); });
+    $('#hm-sel-ask').click(function() {
+        if(!homeSelection) return;
+        if(!homeParts.agent) { homeParts.agent = true; homeApplyParts(); }
+        homeSetAgentFocus(homeSelection);
+        $('#hm-input').focus();
+    });
+    $('#hm-focus-clear').click(function() { homeSetAgentFocus(null); $('#hm-input').focus(); });
     // Assistent nur, wenn das Modul gebucht und ein Key eingerichtet ist
     $.get('/agent/status').done(function(data) {
         if(data && data.enabled) { $('body').addClass('has-agent'); homeApplyParts(); }
@@ -178,6 +190,8 @@ function homeOpenItem(link) {
     });
     $('#hm-map').empty();
     homeHideHistory();
+    homeSetSelection(null);
+    homeSetAgentFocus(null);
 
     $('#hm-open-fm').attr('href', 'https://' + tenant + '.autodeskplm360.net/plm/workspaces/' + itemWsId
         + '/items/itemDetails?view=full&tab=details&mode=view&itemId=urn%60adsk,plm%60tenant,workspace,item%60' + tenant.toUpperCase() + ',' + itemWsId + ',' + itemDmsId);
@@ -233,7 +247,8 @@ function homeOpenItem(link) {
             homeWatchNoViewable(link);
         }
         if(middle === 'images') insertImages(link, { id : 'images', headerLabel : 'Bilder', contentSize : 'xl', editable : false });
-        if(right === 'bom') insertBOM(link, { id : 'bom', headerLabel : 'Stückliste', contentSize : 'xs', bomViewName : config.bomViewName || 'Tree Navigator', search : true, toggles : true, openInPLM : false });
+        if(right === 'bom') insertBOM(link, { id : 'bom', headerLabel : 'Stückliste', contentSize : 'xs', bomViewName : config.bomViewName || 'Tree Navigator', search : true, toggles : true, openInPLM : false,
+            viewerSelection : (middle === 'viewer'), onClickItem : homeOnBomItem });
         if(right === 'managed-items') insertManagedItems(link, { id : 'managed-items', headerLabel : 'Betroffene Items', contentSize : 'xs', editable : false, onClickItem : open });
         if(right === 'attachments') insertAttachments(link, { id : 'attachments', headerLabel : 'Dateien', contentSize : 'xs', editable : false });
 
@@ -322,6 +337,42 @@ function homeInsertMyProcesses() {
         if(current === homeMyProcRequest) note('Vorgänge konnten nicht geladen werden');
     });
 
+}
+
+// ---------- Auswahl: Stückliste <-> Modell ----------
+
+// Klick in der Stückliste: das Framework markiert die Zeile und (viewerSelection) das Modell
+function homeOnBomItem(elem) {
+    if(elem.hasClass('selected')) homeSetSelection({ link : elem.attr('data-link'), title : elem.attr('data-title') || elem.attr('data-part-number') || '' });
+    else homeSetSelection(null);
+}
+
+// Klick im Modell: passende Zeile der Stückliste markieren und einblenden (Hook des Frameworks)
+function onViewerSelectionChangedDone(viewerInstance, partNumbers) {
+    if(!partNumbers || !partNumbers.length) { $('#bom .bom-item').removeClass('selected'); homeSetSelection(null); return; }
+    const result = bomDisplayItemByPartNumber(partNumbers[0], true, true);
+    const elem   = result && result.elements[0];
+    if(elem) homeSetSelection({ link : elem.attr('data-link'), title : elem.attr('data-title') || partNumbers[0] });
+    else homeSetSelection(null);
+}
+
+function homeSetSelection(selection) {
+    homeSelection = (selection && selection.link) ? { link : selection.link, title : String(selection.title || '').replace(/\s*\[REV:[^\]]*\]$/, '') } : null;
+    $('#hm-selection').toggleClass('hidden', !homeSelection);
+    if(!homeSelection) return;
+    $('#hm-sel-title').text(homeSelection.title).attr('title', homeSelection.title);
+    // "Problem Report …" aus "Starten …" der Shell, falls für den Workspace des Teils vorhanden
+    const ws = Number(homeSelection.link.split('/')[4]);
+    const action = (shell.start || []).find(function(a) { return a.wsIds.includes(ws) && a.toWsId === Number(common.workspaceIds.problemReports); });
+    $('#hm-sel-pr').toggleClass('hidden', !action).off('click').on('click', function() { shellStart(action, homeSelection.link); });
+}
+
+// Bezug für Harmonia: Fragen gehen dann zu diesem Teil statt zum geöffneten Item
+function homeSetAgentFocus(selection) {
+    homeAgentFocus = selection;
+    $('#hm-focus').toggleClass('hidden', !selection);
+    $('#hm-focus-title').text(selection ? selection.title : '');
+    $('#hm-input').attr('placeholder', selection ? 'Frage zu ' + selection.title + ' …' : 'Frage an Harmonia …');
 }
 
 function homeInsertDetails(link) {
@@ -516,7 +567,7 @@ async function homeAsk(question) {
         const response = await fetch('/agent/chat', {
             method  : 'POST',
             headers : { 'Content-Type' : 'application/json' },
-            body    : JSON.stringify({ message : question, link : homeLink || undefined, deep : $('#hm-deep').is(':checked') })
+            body    : JSON.stringify({ message : question, link : (homeAgentFocus && homeAgentFocus.link) || homeLink || undefined, deep : $('#hm-deep').is(':checked') })
         });
 
         if(!response.ok || !response.body) {
