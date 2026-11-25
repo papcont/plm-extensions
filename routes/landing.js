@@ -226,27 +226,14 @@ router.get('/worklist'     , function(req, res, next) { launch('dev/worklist'   
 /* ------------------------------------------------------------------------------
     LAUNCH APPLICATION
    ------------------------------------------------------------------------------ */
-function launch(appURL, appSettings, appTitle, req, res) {
+async function launch(appURL, appSettings, appTitle, req, res) {
 
     if(isServiceDisabled(appURL, req, res)) return;
 
-    let redirect = false;
-    let refresh  = false;
-    let now      = new Date().getTime();
+    // Gültiges Token oder per Refresh-Token erneuerbar (Upstream 11/2026); sonst neu anmelden
+    let redirect = !(req.session.headers && req.session.headers.token);
 
-    if(req.session.hasOwnProperty('headers')) {
-        if(req.session.headers.hasOwnProperty('expires')) {
-            if(req.session.headers.expires > now) {
-                refresh = true;
-            } else {
-                redirect = true;
-            }
-        } else {
-            redirect = true;
-        }
-    } else {
-        redirect = true;
-    }
+    if(!redirect) redirect = !(await ensureFreshToken(req));
 
     if(typeof req.session.cache === 'undefined') req.session.cache = [];
 
@@ -458,10 +445,20 @@ router.get('/callback', function(req, res, next) {
     console.log();
 
     getToken(req, req.query.code, res, function() {
-        res.render('framework/auth-complete', { targetUrl : req.query.state });
+        res.render('framework/auth-complete', { targetUrl : getSafeRedirect(req.query.state) });
     });
-        
+
 });
+function getSafeRedirect(target) {
+
+    // Nach dem Login nur lokale Pfade ('/x?y=z') öffnen, nicht '//host', '/\host' oder 'https://host' (Upstream 11/2026)
+
+    if(typeof target !== 'string') return '/';
+    if(!/^\/(?![\/\\])[^\x00-\x1f\x7f]*$/.test(target)) return '/';
+
+    return target;
+
+}
 function getToken(req, code, res, callback) {
     
     let data = {
@@ -485,17 +482,9 @@ function getToken(req, code, res, callback) {
             console.log('  Login to Autodesk Platform Services (APS) successful');
             console.log();
 
-            req.session.headers = {
-                'Content-Type' : 'application/json',
-                Accept         : 'application/json',
-                'X-Tenant'     : req.app.locals.tenant,
-                token          : response.data.access_token,
-                Authorization  : 'Bearer ' + response.data.access_token,
-                expires        : Date.now() + response.data.expires_in * 1000,
-                refreshToken   : response.data.refresh_token
-            };
+            req.session.loginType = '3-legged';
 
-            callback();
+            updateSessionHeaders(req, response.data).then(function() { callback(); }, function() { callback(); });
 
             // Best-effort, fire-and-forget: captures this user's refresh token so unattended
             // background work (Lean Change Order webhook, see services/erpWebhookManager.js)
@@ -530,4 +519,95 @@ function getToken(req, code, res, callback) {
     
 }
 
+function updateSessionHeaders(req, data) {
+
+    req.session.headers = {
+        'Content-Type' : 'application/json',
+        Accept         : 'application/json',
+        'X-Tenant'     : req.app.locals.tenant,
+        token          : data.access_token,
+        Authorization  : 'Bearer ' + data.access_token,
+        expires        : Date.now() + data.expires_in * 1000,
+        refreshToken   : data.refresh_token || (req.session.headers ? req.session.headers.refreshToken : undefined)
+    };
+
+    // sofort speichern, damit der neue (einmal verwendbare) Refresh-Token im Store liegt, bevor die nächste Anfrage kommt
+    return new Promise(function(resolve, reject) {
+        req.session.save(function(error) { if(error) reject(error); else resolve(req.session.headers); });
+    });
+
+}
+
+
+
+/* ------------------------------------------------------------------------------
+    SESSION PRÜFEN UND TOKEN ERNEUERN (übernommen aus Upstream 11/2026, nur 3-legged)
+   ------------------------------------------------------------------------------ */
+const tokenRenewals = {};
+
+async function validatePLMSession(req, res, next) {
+
+    let headers = req.session && req.session.headers;
+
+    if(!headers || !headers.token) return res.status(401).send('PLM login required.');
+
+    if(!(await ensureFreshToken(req))) return res.status(401).send('Session expired.');
+
+    next();
+
+}
+async function ensureFreshToken(req) {
+
+    let expires = req.session.headers.expires;
+
+    if(typeof expires === 'undefined' || expires >= (Date.now() + 10000)) return true;
+
+    // gleichzeitige Anfragen derselben Session teilen sich eine Erneuerung (Refresh-Tokens sind einmal verwendbar)
+    let key = req.sessionID;
+
+    if(!tokenRenewals[key]) {
+        tokenRenewals[key] = renewSessionToken(req).finally(function() { delete tokenRenewals[key]; });
+    }
+
+    let newHeaders = false;
+
+    try { newHeaders = await tokenRenewals[key]; } catch(error) { console.log(error); }
+
+    if(!newHeaders) return false;
+
+    if(req.session.headers !== newHeaders) req.session.headers = { ...newHeaders };
+
+    return true;
+
+}
+async function renewSessionToken(req) {
+
+    if(!req.session.headers.refreshToken) return false;
+
+    try {
+
+        let response = await axios.post('https://developer.api.autodesk.com/authentication/v2/token', {
+            refresh_token : req.session.headers.refreshToken,
+            grant_type    : 'refresh_token',
+            client_id     : req.app.locals.clientId
+        }, {
+            headers : { 'accept' : 'application/json', 'content-type' : 'application/x-www-form-urlencoded' }
+        });
+
+        if(response.status !== 200) return false;
+
+        console.log('  Token refresh successful');
+
+        return await updateSessionHeaders(req, response.data);
+
+    } catch(error) {
+        console.log('  Token refresh failed : ' + (error.response ? JSON.stringify(error.response.data) : error.message));
+        return false;
+    }
+
+}
+
 module.exports = router;
+module.exports.validatePLMSession = validatePLMSession;
+module.exports.ensureFreshToken   = ensureFreshToken;
+module.exports.getSafeRedirect    = getSafeRedirect;

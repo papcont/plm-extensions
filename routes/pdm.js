@@ -3,6 +3,9 @@ const router        = express.Router();
 const axios         = require('axios');
 // const querystring   = require('querystring');
 const fs            = require('fs');
+const { validatePLMSession } = require('./landing');
+
+router.use(validatePLMSession);   // Upstream 11/2026: Vault-Aufrufe nur mit gültiger PLM-Session
 
 
 function getCustomHeaders(req) {

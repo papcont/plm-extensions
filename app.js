@@ -132,10 +132,18 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.use(favicon(path.join(__dirname, 'public', 'favicon.ico')));
     app.use(morgan('dev'));
     app.use(session({
-        secret: "XASDSEDR",
+        // kein festes Secret im Code: aus SESSION_SECRET, sonst zufällig je Start (Sessions liegen ohnehin im Speicher)
+        secret: process.env.SESSION_SECRET || require('node:crypto').randomBytes(32).toString('hex'),
         proxy: true,
         resave: false,
-        saveUninitialized: false
+        saveUninitialized: false,
+        cookie: {
+            httpOnly : true,
+            sameSite : 'lax',
+            secure   : 'auto',          // Secure nur bei HTTPS (auch hinter Proxy, siehe proxy: true)
+            maxAge   : 90 * 60 * 1000   // 90 Minuten, bei jeder Anfrage verlängert (rolling)
+        },
+        rolling: true
     }));
     // Stashes the raw bytes alongside the parsed body - needed by /erp/webhooks/lean-change-order
     // to verify Autodesk's x-adsk-signature (HMAC over the exact bytes sent, not a re-serialized copy).

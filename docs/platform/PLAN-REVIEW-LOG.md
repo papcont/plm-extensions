@@ -1,0 +1,92 @@
+# Plan-Review-Log: docs/platform/PLAN-platform.md
+
+- Start: 2026-11-25
+- Rollen: Host/Planer Claude Code (Opus 5.5), Plan-Reviewer Codex CLI 0.159.2 (Modell: CLI-Standard), Builder Claude, Inspektion frische Codex-Sitzung
+- Repo: plm-extensions main (Worktree `wt-main`, Branch `main`; Bau später auf `feature/platform-shell`)
+- Umfang: Grundgerüst + Pilot contelosuxdemo (Entscheidungen E1–E4 vom Nutzer)
+- Autorisierung: nur planen; Bau erst nach Freigabe
+- Runden: max. 5 Review, 2 Fix, 2 Inspektion; Inspektion an
+- Vorgänger: Harmonia-HDA/claude/PLAN-home-agent.md (+ dessen Review-Log)
+
+## Runde 1
+- Ergebnis: REVISE, 13 Befunde (7 high, 5 medium, 1 low), result: C:\Users\PHILIP~1.POO\AppData\Local\Temp\claude\8f3400f9bb77bbe7\2b3cdf92-6703-4684-9e12-944d2a3d6b3a\scratchpad\claudex-platform\claudex-fak0z2mp\result.json
+
+Dispositionen Runde 1 (Host: Claude). Kernbefunde im Code nachgeprüft (Webhook-Secret in settings/custom.js, liegt auf plmdev/main; /services/storage/folders ohne Pfadprüfung; Session-Secret fest im Code). Alle 13 angenommen:
+PLAT-001: modules wird in mergeSettings ausdrücklich gemergt; fehlt=Kompatibilität, []=nur core, unbekannt=Startfehler (§6).
+PLAT-002: eindeutige Katalog-IDs aus vollem Routenpfad, isServiceDisabled prüft Katalog-ID (§6, Kriterium 3).
+PLAT-003: IoT-Uplink nur mit Ingress-Secret/Signatur + Limits; Bedienrouten mit Session+Modul+CSRF; Wartungsfall mit Einmal-Freigabe (§5 Schritt 7, Kriterium 1).
+PLAT-004: Storage/Services-Storage mit Session, Pfadkanonisierung, kein Listing, Exporte je Session (§5 Schritt 5, Kriterium 1).
+PLAT-005: Secrets aus Umgebung, altes Webhook-Secret gilt als offengelegt, Rotation durch Nutzer; History-Bereinigung bleibt Nutzerentscheidung (§5 Schritt 4).
+PLAT-006: vollständige Routen-Modul-Matrix mit requireModule an jeder Mount-Stelle, Webhook-Ausnahmen mit Signatur (§6).
+PLAT-007: IoT als eigenes Modul mit Status pilot (nicht verkaufbar), Tenant-Settings für Demo-Assets ist Folgeplan (§6).
+PLAT-008: shellSetContext + Ereignis shell:context, Aufruf in home/portal/explorer, Kontextname immer sichtbar (§7, Kriterium 3a).
+PLAT-009: localStorage-Schlüssel shell:<tenant>:<userId>:v1 (§9 D3).
+PLAT-010: Starten über Server mit operationId, Statustabelle, Verknüpfung nachholen, Duplikat-Suche nach Timeout (§7, Kriterium 3b).
+PLAT-011: Test-Harness mit Session-Fixture, 401-Fälle + bisherige Fälle mit Session (§5 Schritt 10, Kriterium 8).
+PLAT-012: Origin/Referer-Prüfung für Nicht-GET, GET-Mutationen auf POST (§5 Schritt 6, Kriterium 1).
+PLAT-013: rfqConfirmToken nicht mehr ausliefern, serverseitige Freigabe-ID (§5 Schritt 8, Kriterium 1).
+Zusätzlich auf Wunsch des Nutzers: Package-Center-Redesign nach main gemergt (8c812c3e, lokal), Designgrundlage daraus (§9), D7 Workflow kompakt (§9, Kriterium 3c).
+Hinweis Limitation: Harmonia-HDA-Pfade sind absolut (C:\AI\Projects\Fusion Manage\Harmonia-HDA\...) und außerhalb dieses Repos lesbar, falls die Sandbox es zulässt.
+Bitte den überarbeiteten Plan erneut prüfen.
+## Runde 2
+
+- Ergebnis: REVISE, 7 Befunde (3 high, 4 medium), result: C:\Users\PHILIP~1.POO\AppData\Local\Temp\claude\8f3400f9bb77bbe7\2b3cdf92-6703-4684-9e12-944d2a3d6b3a\scratchpad\claudex-platform\claudex-ogbni43l\result.json
+
+Dispositionen Runde 2 (Host: Claude):
+PLAT-014 angenommen mit einer Abweichung: /plm bekommt eine Endpunkt-Matrix (bom-*, excel-export, Admin-Endpunkte modulgebunden), test/catalog.check.js verlangt Klassifizierung jedes Endpunkts. /plm/transition bleibt bewusst core: Statuswechsel ist Grundfunktion jeder App (auch /home, Supplier Package Center), nicht nur change-quality; FM erzwingt die Rechte über das Nutzertoken.
+PLAT-015 angenommen: Ticker/MQTT nur bei iot, Webhook-Registrierung nur bei integration, Abmeldung vorhandener Hooks beim Start, Live-Schreibpfade prüfen isModuleEnabled.
+PLAT-016 angenommen: alle /iot-Pfade gehören zu iot (§5 Schritt 7 korrigiert).
+PLAT-017 angenommen: /services geteilt, chrome* unter integration.
+PLAT-018 angenommen: Maschinen-Eingänge authentifiziert vor CSRF, Flag req.machineAuthenticated, keine Pfad-Ausnahmen.
+PLAT-019 angenommen: zentraler getWebhookSecret() für Registrierung, Registrar, Empfänger; ohne Secret keine Registrierung, Eingang 401.
+PLAT-020 angenommen: optionales markerField je Ziel-Rolle, mehrere Treffer -> needs-review, Ein-Prozess-Annahme dokumentiert (§7, §15).
+Kriterien 3, 3b, 3d ergänzt. Bitte erneut prüfen.
+## Runde 3
+
+- Ergebnis: REVISE, 5 Befunde (2 high, 3 medium), result: C:\Users\PHILIP~1.POO\AppData\Local\Temp\claude\8f3400f9bb77bbe7\2b3cdf92-6703-4684-9e12-944d2a3d6b3a\scratchpad\claudex-platform\claudex-srw_l2ql\result.json
+
+Dispositionen Runde 3 (Host: Claude), alle angenommen (§5 Schritte 7a/7b, Matrix /erp, Kriterium 3e):
+PLAT-021: ERP-Zustandsdateien nach data/<tenant>/erp/ (nicht ausgeliefert); offengelegte Refresh-Tokens widerruft der Nutzer (Übergabe).
+PLAT-022: nur POST /erp/webhooks/lean-change-order ist HMAC-Maschinen-Eingang; alle anderen /erp-Pfade Session+CSRF, register/unregister zusätzlich admin.
+PLAT-023: Refresh-Token nur für exakt erpServiceAccountEmail des Tenants speichern; fremde Einträge bei Migration löschen.
+PLAT-024: tenant-qualifizierte Pfade, atomares Schreiben, Schreibwarteschlange je Datei (Ein-Prozess-Annahme §15).
+PLAT-025: /iot/admin/rebaseline in Session-/Modul-/CSRF-Prüfung, Loopback nicht mehr alleiniger Schutz.
+Bitte erneut prüfen.
+## Runde 4
+
+- Ergebnis: REVISE, 6 Befunde (4 high, 2 medium), result: C:\Users\PHILIP~1.POO\AppData\Local\Temp\claude\8f3400f9bb77bbe7\2b3cdf92-6703-4684-9e12-944d2a3d6b3a\scratchpad\claudex-platform\claudex-9rxwddig\result.json
+
+Dispositionen Runde 4 (Host: Claude), alle angenommen:
+PLAT-026: Maschinen-Eingänge vor dem globalen Parser, Header-/Größenprüfung, begrenzter Raw-Parser, Signatur über Rohtext, dann JSON (§5 Schritt 7, Kriterium 3f).
+PLAT-027: synchrone Reservierung creating + In-Flight-Promise, Paralleltest (§7, Kriterium 3b).
+PLAT-028: /shell in der Matrix; Serverprüfung Aktion/Modul/Rollen/Ziel nur aus targetRole/Lesbarkeit vorab (§6, §7, Kriterium 3b).
+PLAT-029: alle /sourcing-Routen Session + supplier; unbekannter dataSource -> Startfehler (§5 Schritt 7c, Kriterium 3f).
+PLAT-030: Assistent-Sourcing-Werkzeuge nur im Modus demo; Nutzer-Token-Leser ist Folgeplan (§8, §13).
+PLAT-031: Registrar gleicht Tenant/Workflow/sortierte Transitions/Callback/Hook-IDs ab, bei Abweichung neu registrieren (§6, Kriterium 3f).
+Dies ist die letzte vorgesehene Runde (5/5). Bitte nur noch materielle Defekte melden.
+## Runde 5
+
+- Ergebnis: REVISE, 2 Befunde (1 high, 1 medium), result: C:\Users\PHILIP~1.POO\AppData\Local\Temp\claude\8f3400f9bb77bbe7\2b3cdf92-6703-4684-9e12-944d2a3d6b3a\scratchpad\claudex-platform\claudex-9egnhg87\result.json
+- Dispositionen (nach Ende des Budgets eingearbeitet, NICHT mehr von Codex geprüft):
+  PLAT-032 angenommen: Abmeldung als persistente ausstehende Aufgabe, Wiederholung bei Start und Dienstkonto-Login, Warnung statt stillem Fehlschlag.
+  PLAT-033 angenommen: /intelligent-sourcing über launch() mit Session + supplier; Condition Monitoring zeigt Sourcing nur bei supplier, Fehler als Fehler.
+
+## Stand nach 5 Runden
+- Kein APPROVED. Budget 5/5 ausgeschöpft. Letzter Plan-Stand (SHA256 FE28503941C5944E3972D3E2961B592D054AD82EA80E9281B678AA630A6B5EEF) enthält ungeprüfte Änderungen zu PLAT-032/033.
+- Befunde gesamt 33 (13/7/5/6/2), alle angenommen; eine bewusste Abweichung: /plm/transition bleibt core (Begründung Runde 2).
+- Trend: Befunde betreffen seit Runde 3 fast nur bestehende Lücken in main (ERP, IoT, Sourcing), nicht die Plattform-Architektur.
+- Nutzer-Aufgaben außerhalb des Codes: Webhook-Secret rotieren (liegt auf plmdev/main), ERP-Refresh-Tokens aus storage/erp/service-tokens.json widerrufen, Entscheidung zur Git-History-Bereinigung.
+
+- 2026-11-25: Nutzer wählt 'Runde 6, dann bauen' -> Budget 6 Runden, Bau autorisiert.
+
+## Runde 6
+
+- Ergebnis: REVISE, 1 Befund (high), result: C:\Users\PHILIP~1.POO\AppData\Local\Temp\claude\8f3400f9bb77bbe7\2b3cdf92-6703-4684-9e12-944d2a3d6b3a\scratchpad\claudex-platform\claudex-hpxq32zi\result.json
+- PLAT-034 angenommen (nach Budgetende, ungeprüft): Wiederholungssperre mit Ereignis- und Transferschlüssel, persistiert, 24-h-Fenster, Kriterium 3g.
+- Ausgangswerte Tests: IoT 236/236, Sourcing 35/35 (Glob).
+
+## Abschluss Planphase
+- Kein APPROVED nach 6 Runden (34 Befunde, alle angenommen, eine Abweichung /plm/transition=core). Letzter Stand SHA256 57CAC7FC737B301279B45808B7BBA9D749E36ABBB7C17F86C6248DFEBCA36DD4 ungeprüft für PLAT-032..034.
+- Nutzerentscheidung 'Runde 6, dann bauen': Bau startet als NICHT unabhängig freigegebener Stand; Codex-Inspektion des Codes bleibt Pflicht.
+- Upstream-Befund: main und upstream/main ohne gemeinsame Historie; Auth-Umbau war bei Übernahme 10/2026 zurückgestellt (30507a4f) -> Phase 0 Schritt 3 als Datei-Übernahme.
+

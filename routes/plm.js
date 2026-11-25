@@ -11,8 +11,63 @@ const FormData      = require('form-data');
 const { Console }   = require('console');
 const pathUploads   = 'uploads/';
 const urlGraphQL    = 'https://developer.api.autodesk.com/mfg/v3/graphql/public';
+const { validatePLMSession } = require('./landing');
 
+const tenantDomain             = '.autodeskplm360.net';
+const linkParametersToValidate = ['link', 'linkParent', 'linkChild', 'imageLink', 'fileLink', 'edgeLink'];
+
+// Absicherung aus Upstream 11/2026: nur mit gültiger Session, nur gültige Item-Links
+router.use(validatePLMSession);
 router.use(fileUpload());
+router.use(validateLinkParameters);
+
+function validateLinkParameters(req, res, next) {
+
+    for(let source of [req.query, req.body]) {
+
+        if(!source || typeof source !== 'object') continue;
+
+        for(let name of linkParametersToValidate) {
+            if(typeof source[name] !== 'undefined' && !isValidLink(source[name])) {
+                console.log('  Request rejected, invalid ' + name + ' : ' + JSON.stringify(source[name]));
+                return res.status(400).json({ error : true, message : 'Invalid ' + name });
+            }
+        }
+
+    }
+
+    next();
+
+}
+function isValidLink(link) {
+
+    const linkFormat = /^\/api\/[^\x00-\x1f\x7f\\]*$/;
+
+    if(typeof link !== 'string') return false;
+    if(link === '')              return true;    // handlers apply their own defaults
+
+    return linkFormat.test(link) && !/(^|\/)\.\.(\/|\?|#|$)/.test(link);
+
+}
+function isValidTenantLink(tenant) {
+
+    // Ein Tenant-Override (Tenant-Vergleich) muss ein einzelnes DNS-Label sein und genau auf <tenant>.autodeskplm360.net
+    // zeigen; sonst ginge die Anfrage samt Nutzertoken an einen fremden Host ('evil.com/?', 'x@evil.com/')
+
+    const tenantLabelFormat = /^[a-z0-9][a-z0-9-]{0,62}$/i;
+
+    if(typeof tenant !== 'string' || !tenantLabelFormat.test(tenant)) return false;
+
+    try {
+        let url = new URL('https://' + tenant + tenantDomain);
+        return url.protocol === 'https:'
+            && url.hostname === tenant.toLowerCase() + tenantDomain
+            && url.username === '' && url.password === '' && url.port === '';
+    } catch(error) {
+        return false;
+    }
+
+}
 
 let indexRequest = 0;
 let sharedCaches = {};
@@ -32,16 +87,23 @@ function getCustomHeaders(req) {
 }
 function getTenantLink(req) {
 
-    let tenant = req.app.locals.tenant;
-    
+    let tenant    = req.app.locals.tenant;
+    let requested = tenant;
+
     if(typeof req.body !== 'undefined') {
-        if(typeof req.body.tenant !== 'undefined')  tenant = req.body.tenant;
+        if(typeof req.body.tenant !== 'undefined')  requested = req.body.tenant;
     }
     if(typeof req.query !== 'undefined') {
-        if(typeof req.query.tenant !== 'undefined')  tenant = req.query.tenant;
+        if(typeof req.query.tenant !== 'undefined')  requested = req.query.tenant;
     }
 
-    return 'https://' + tenant + '.autodeskplm360.net';
+    if(isValidTenantLink(requested)) {
+        tenant = requested;
+    } else {
+        console.log('  Invalid tenant name ignored : ' + JSON.stringify(requested));
+    }
+
+    return 'https://' + tenant + tenantDomain;
 
 }
 function runPromised(url, headers) {
