@@ -7,6 +7,7 @@ const MAX_PROPOSALS   = 20;
 const PROPOSAL_TTL_MS = 15 * 60 * 1000;
 
 const states      = new Map();   // sessionID -> state
+const ops         = new Map();   // sessionID -> Set laufender Vorgänge (HARM-019): { controller, done, generation }
 const generations = new Map();   // sessionID -> { value, at }, steigt bei jedem Login
 const daily       = { day : '', count : 0 };
 let   running     = 0;
@@ -19,6 +20,35 @@ function generation(sessionID) {
 function clear(sessionID) {
     states.delete(sessionID);
     generations.set(sessionID, { value : generation(sessionID) + 1, at : Date.now() });
+}
+
+// Vorgang registrieren: Abbruch und Abschluss sind von außen erreichbar (Anmeldung, Reset)
+function startOp(sessionID) {
+    let resolve;
+    const op = { controller : new AbortController(), done : new Promise(r => { resolve = r; }), generation : generation(sessionID) };
+    if(!ops.has(sessionID)) ops.set(sessionID, new Set());
+    ops.get(sessionID).add(op);
+    op.finish = function() {
+        const set = ops.get(sessionID);
+        if(set) { set.delete(op); if(!set.size) ops.delete(sessionID); }
+        resolve();
+    };
+    return op;
+}
+
+// Alle Vorgänge der Sitzung abbrechen und auf ihren Abschluss warten; false, wenn sie nach timeoutMs noch laufen
+function abortAll(sessionID, timeoutMs) {
+    const set = ops.get(sessionID);
+    if(!set || !set.size) return Promise.resolve(true);
+    const list = [...set];
+    for(const op of list) op.controller.abort();
+    const all = Promise.all(list.map(op => op.done)).then(() => true);
+    return Promise.race([all, new Promise(r => setTimeout(() => r(false), timeoutMs).unref())]);
+}
+
+function pending(sessionID) {
+    const set = ops.get(sessionID);
+    return set ? Promise.all([...set].map(op => op.done)) : Promise.resolve();
 }
 
 function isActive(state) {
@@ -101,4 +131,4 @@ function sweep() {
 
 setInterval(sweep, 10 * 60 * 1000).unref();
 
-module.exports = { clear, get, generation, addProposal, acquireSlot, releaseSlot, sweep, _states : states, _generations : generations, MAX_STATES };
+module.exports = { clear, get, generation, startOp, abortAll, pending, _ops : ops, addProposal, acquireSlot, releaseSlot, sweep, _states : states, _generations : generations, MAX_STATES };

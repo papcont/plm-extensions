@@ -438,10 +438,14 @@ function getToken(req, code, res, callback) {
             console.log('  Login to Autodesk Platform Services (APS) successful');
             console.log();
 
-            req.session.loginType = '3-legged';
-            require('../lib/admin-auth').resetSessionUser(req);
-
-            updateSessionHeaders(req, response.data).then(function() { callback(); }, function() { callback(); });
+            // alte Sitzung beenden und erneuern, dann erst Tokens speichern (HARM-012); Fehler -> Login-Fehlerseite
+            require('../lib/admin-auth').startNewLogin(req).then(function() {
+                req.session.loginType = '3-legged';
+                return updateSessionHeaders(req, response.data);
+            }).then(function() { callback(); }, function(error) {
+                console.log('  Login: Sitzung konnte nicht erneuert werden - ' + (error && error.message));
+                res.render('framework/error-login', { title : 'Login Error', code : 500, text : 'Sitzung konnte nicht erneuert werden' });
+            });
 
             // Best-effort, fire-and-forget: captures this user's refresh token so unattended
             // background work (Lean Change Order webhook, see services/erpWebhookManager.js)
@@ -449,7 +453,7 @@ function getToken(req, code, res, callback) {
             // whichever email is configured as erpServiceAccountEmail in environment.js just
             // needs to have logged in at least once for its refresh token to be on file.
             // Nur das konfigurierte Dienstkonto, nie andere Nutzer (Plan PLAT-023); danach ausstehende Abmeldungen nachholen.
-            if(req.app.locals.erpServiceAccountEmail) axios.get(req.app.locals.tenantLink + '/api/v3/users/@me', { headers: req.session.headers })
+            if(req.app.locals.erpServiceAccountEmail) axios.get(req.app.locals.tenantLink + '/api/v3/users/@me', { headers: { Accept : 'application/json', 'X-Tenant' : req.app.locals.tenant, Authorization : 'Bearer ' + response.data.access_token } })
                 .then(function(meResponse) {
                     let saved = require('../services/erpServiceAccountStore').saveRefreshToken(meResponse.data.email, response.data.refresh_token, req.app.locals.erpServiceAccountEmail);
                     if(saved) require('../services/erpWebhookManager').runCleanup(req.app).catch(function() {});

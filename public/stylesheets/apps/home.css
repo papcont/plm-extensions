@@ -42,6 +42,9 @@
 
 #hm-head { background : var(--c-paper); padding : 8px 14px 6px; }
 #hm-workspace { color : var(--c-faint); font-size : 12px; }
+.hm-head-row { align-items : baseline; display : flex; gap : 10px; min-width : 0; }
+#hm-back { font-size : 12px; max-width : 50%; overflow : hidden; padding : 0; text-overflow : ellipsis; white-space : nowrap; }
+#hm-back.hidden { display : none; }
 #hm-title { color : var(--c-ink); font-size : 22px; font-weight : 300; letter-spacing : -0.02em; line-height : 1.2; margin : 0; overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
 
 /* Leiste "Jetzt zu tun" */
@@ -241,3 +244,32 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 #hm-focus { align-items : center; background : var(--c-accent-bg); border-radius : var(--c-radius-control); display : flex; font-size : 12px; gap : 6px; padding : 2px 6px; }
 #hm-focus-title { flex : 1; max-width : none; }
 .hm-stock-empty { color : var(--c-faint); }
+
+/* Harmonia: Kontext-Chips, Upload, Quellen, Karten für Anhang und neuen Datensatz (Plan Harmonia §4.5, §5) */
+.hm-discard { margin-left : 10px; }
+.hm-discarded { opacity : 0.5; }
+#hm-context { display : flex; flex-wrap : wrap; gap : 4px; }
+#hm-context.hidden { display : none; }
+.hm-cchip { align-items : center; background : var(--c-canvas); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); display : inline-flex; font-size : 12px; gap : 4px; max-width : 100%; min-height : 22px; padding : 0 4px 0 6px; }
+.hm-cchip-label { overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
+.hm-cchip img { border-radius : 2px; height : 18px; object-fit : cover; width : 18px; }
+.hm-cchip .hm-link { line-height : 1; padding : 0 2px; }
+.hm-cchip-open { background : var(--c-accent-bg); cursor : pointer; padding-right : 6px; }
+.hm-cchip-open.off { background : transparent; border-style : dashed; color : var(--c-faint); }
+.hm-cchip-open:focus-visible { outline : 2px solid var(--c-accent); outline-offset : 1px; }
+#hm-agent.hm-drop { outline : 2px dashed var(--c-accent); outline-offset : -4px; }
+#bom .bom-item.hm-multi { background : var(--c-accent-bg); }
+.hm-cite { color : var(--c-faint); font-size : 11px; }
+.hm-source { color : var(--c-faint); display : block; font-size : 11px; }
+.hm-source-ok { color : var(--c-slate); }
+.hm-source-ok::before { content : "\2713  "; }
+.hm-fields { display : flex; flex-direction : column; gap : 6px; margin : 6px 0; }
+.hm-field { display : flex; flex-direction : column; font-size : 12px; gap : 2px; }
+.hm-field > span:first-child { color : var(--c-slate); font-weight : 600; }
+.hm-field input[type=text], .hm-field input[type=number], .hm-field input[type=date], .hm-field textarea { background : var(--c-paper); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); box-sizing : border-box; color : var(--c-ink); font : inherit; font-size : 12px; padding : 3px 6px; width : 100%; }
+.hm-field input[type=checkbox] { align-self : flex-start; }
+.hm-fixed { color : var(--c-slate); overflow-wrap : anywhere; }
+.hm-opstatus { align-items : center; display : flex; flex-wrap : wrap; gap : 6px 10px; }
+.hm-opstatus > div { flex-basis : 100%; }
+.hm-itemlink { color : var(--c-accent); cursor : pointer; text-decoration : underline; text-underline-offset : 2px; }
+.hm-itemlink:hover { text-decoration-thickness : 2px; }

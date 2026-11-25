@@ -1,0 +1,141 @@
+// /shell/actions: gemeinsamer Anlage-Endpunkt für Shell „Starten …“ und Harmonia (docs/platform/PLAN-harmonia-agentic.md §5.4).
+// Gemountet in app.js VOR dem globalen 50-MB-Parser, mit validatePLMSession und csrfProtection am Mount (HARM-007).
+
+const express    = require('express');
+const router     = express.Router();
+const { validatePLMSession, ensureFreshToken } = require('./landing');
+const agentState = require('../services/ai/agent/state');
+const actions    = require('../services/ai/agent/actions');
+const tools      = require('../services/ai/agent/tools');
+
+const OP_LIMIT_MS = 180000;
+
+// Feste Kopie der Autorisierung für einen Vorgang (HARM-019): kein Auffrischen während des Vorgangs
+async function fixedContext(req, signal) {
+    if(!(await ensureFreshToken(req))) return null;
+    const h    = req.session.headers;
+    const auth = { token : h.token, Authorization : h.Authorization, expires : h.expires };
+    if(h['X-user-id']) auth['X-user-id'] = h['X-user-id'];
+    return { req, signal, auth, sessionID : req.sessionID, fresh : async (force) => !force && (!auth.expires || auth.expires > Date.now() + 5000) };
+}
+
+async function userIdOf(ctx) {
+    const me = await tools._fm(ctx, '/api/v3/users/@me');
+    return (me && (me.__self__ || me.userId || me.email)) || null;
+}
+
+router.use(validatePLMSession);
+router.use(express.json({ limit : '64kb' }));
+router.use(function(err, req, res, next) {
+    res.status(err.status || 400).json({ error : err.type === 'entity.too.large' ? 'Anfrage zu groß' : 'Ungültige Anfrage' });
+});
+
+// Jeder Aufruf läuft als registrierter Vorgang der Sitzung (Abbruch bei Anmeldung/Reset)
+function handle(work) {
+    return async function(req, res) {
+        const sid = req.sessionID;
+        const op  = agentState.startOp(sid);
+        const gen = agentState.generation(sid);
+        try {
+            const ctx = await fixedContext(req, AbortSignal.any([op.controller.signal, AbortSignal.timeout(OP_LIMIT_MS)]));
+            if(!ctx) return res.status(401).json({ error : 'Sitzung abgelaufen' });
+            ctx.check   = () => agentState.generation(sid) === gen && !op.controller.signal.aborted;
+            ctx.userId  = await userIdOf(ctx);
+            if(!ctx.userId) return res.status(401).json({ error : 'Nutzer nicht ermittelbar' });
+            ctx.binding = { userId : ctx.userId, generation : gen };
+            const result = await work(req, ctx);
+            res.json(result);
+        } catch(error) {
+            if(error instanceof actions.ActionError) return res.status(error.status).json(Object.assign({ error : error.message }, error.extra || {}));
+            console.log('  /shell error: ' + (error.response?.status || error.code || error.message));
+            res.status(502).json({ error : 'Fusion Manage nicht erreichbar' });
+        } finally {
+            op.finish();
+        }
+    };
+}
+
+const isPlainObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
+
+function checkBody(body, allowed) {
+    if(!isPlainObject(body)) throw new actions.ActionError(400, 'Ungültige Anfrage');
+    for(const key of Object.keys(body)) if(!allowed.includes(key)) throw new actions.ActionError(400, 'Unbekanntes Argument: ' + key);
+    if(!actions.OPERATION_ID.test(String(body.operationId))) throw new actions.ActionError(400, 'operationId ungültig');
+    if(body.fields !== undefined && (!isPlainObject(body.fields) || Object.keys(body.fields).length > 40)) throw new actions.ActionError(400, 'fields ungültig');
+    if(body.fields) for(const [id, value] of Object.entries(body.fields)) {
+        if(!/^[A-Z0-9_]{1,64}$/.test(id)) throw new actions.ActionError(400, 'Feld-ID ungültig');
+        try { tools.checkTypedValue(value); } catch(e) { throw new actions.ActionError(400, id + ': ' + e.message); }
+    }
+}
+
+// Gespeicherter Harmonia-Vorschlag: sitzungs-, nutzer- und generationsgebunden (HARM-003)
+function proposalOf(req, ctx, kind) {
+    const st = agentState.get(req.sessionID, false);
+    const p  = st && st.proposals.get(String(req.body.proposalId));
+    if(!p || p.kind !== kind || p.userId !== ctx.userId || p.generation !== ctx.binding.generation || st.userId !== ctx.userId) throw new actions.ActionError(404, 'Vorschlag unbekannt oder abgelaufen');
+    if(p.status === 'discarded') throw new actions.ActionError(404, 'Vorschlag verworfen');
+    if(p.operationId && p.operationId !== req.body.operationId) throw new actions.ActionError(409, 'Vorschlag wurde schon ausgeführt');
+    if(!p.operationId && p.expires < Date.now()) throw new actions.ActionError(404, 'Vorschlag abgelaufen');
+    p.operationId = req.body.operationId; p.status = 'started';   // synchron: parallele Anfragen mit anderer operationId bekommen 409
+    return p;
+}
+
+router.post('/actions/create', handle(async function(req, ctx) {
+
+    const body = req.body;
+
+    if(body && body.proposalId !== undefined) {
+        // Harmonia-Form: alles aus dem Vorschlag, nur Werte genannter Felder dürfen sich ändern
+        checkBody(body, ['operationId', 'proposalId', 'fields']);
+        const p = proposalOf(req, ctx, 'item');
+        const fields = Object.assign({}, p.fields);
+        for(const [id, value] of Object.entries(body.fields || {})) {
+            if(!(id in p.fields)) throw new actions.ActionError(400, 'Feld nicht im Vorschlag: ' + id);
+            fields[id] = value;
+        }
+        const intent = await actions.prepare(ctx, { action : actions.action(req.app, p.actionId), contextLinks : p.contextLinks, fields, files : p.files, images : p.images,
+                                                    proposalId : p.id, sessionID : req.sessionID, binding : ctx.binding });
+        return actions.begin(ctx, { operationId : body.operationId, intent, userId : ctx.userId });
+    }
+
+    // Shell-Form: ohne Dateien und Bilder (HARM-021); Ziel und Verknüpfung bestimmt der Server aus actionId
+    checkBody(body, ['operationId', 'actionId', 'contextLink', 'fields']);
+    const intent = await actions.prepare(ctx, { action : actions.action(req.app, body.actionId), contextLinks : [body.contextLink], fields : body.fields || {},
+                                                files : [], images : [], sessionID : req.sessionID, binding : ctx.binding });
+    return actions.begin(ctx, { operationId : body.operationId, intent, userId : ctx.userId });
+
+}));
+
+router.post('/actions/attach', handle(async function(req, ctx) {
+    checkBody(req.body, ['operationId', 'proposalId']);
+    const p = proposalOf(req, ctx, 'attachment');
+    const intent = await actions.prepareAttach(ctx, { link : p.link, files : p.files, proposalId : p.id, sessionID : req.sessionID, binding : ctx.binding });
+    return actions.begin(ctx, { operationId : req.body.operationId, intent, userId : ctx.userId });
+}));
+
+router.post('/actions/:operationId/retry', handle(async function(req, ctx) {
+    return actions.resume(ctx, req.params.operationId, ctx.userId);
+}));
+
+router.get('/actions', handle(async function(req, ctx) {
+    return { status : 'done', operations : actions.listFor(ctx.userId) };
+}));
+
+router.get('/actions/:operationId', handle(async function(req, ctx) {
+    const op = actions.read(req.params.operationId);
+    if(!op || op.userId !== ctx.userId) throw new actions.ActionError(404, 'Vorgang unbekannt');
+    return actions.publicOp(op);
+}));
+
+// Erledigt/Verwerfen: Operation wird nicht mehr angeboten (der FM-Datensatz bleibt)
+router.post('/actions/:operationId/dismiss', handle(async function(req, ctx) {
+    const op = actions.read(req.params.operationId);
+    if(!op || op.userId !== ctx.userId) throw new actions.ActionError(404, 'Vorgang unbekannt');
+    if(actions._internal.running.has(op.id)) throw new actions.ActionError(409, 'Vorgang läuft noch');
+    actions.remove(op.id);
+    return { status : 'done' };
+}));
+
+module.exports = router;
+module.exports.fixedContext = fixedContext;
+module.exports.userIdOf     = userIdOf;

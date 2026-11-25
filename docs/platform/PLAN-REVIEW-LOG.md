@@ -171,3 +171,29 @@ Plan-SHA256: 53EDE0AD7E9AE375C9BC9C0A1CA7E4BA23AFE714688B1936C784C991C60AA208
 - Plan-SHA256: 552BECF02DEA71A364AC763188789FCF4CDE6874DFB0C57A74EBFB6AD14DDF17
 - Stand: kein APPROVED. Entscheidung des Nutzers offen (weitere Prüfrunde oder Bau mit ungeprüften Änderungen nach Runde 5).
 - 25.11.2026 Nutzerentscheidung „Bauen“: Bau von Stufe 1 + 2 mit dem Plan nach Runde 5 **ohne unabhängige Freigabe** (Host-Korrekturen HARM-026…030 ungeprüft). Codex-Inspektion des Codes bleibt Pflicht.
+
+## Harmonia Bau Stufe 1 + 2 (Claude als Builder, Basis 9413aee2)
+
+- Gebaut: `harmonia/` (Prompt, 5 Skills, Wissen je Mandant + Generator `tools/harmonia-wissen.js`), `services/ai/agent/{skills,knowledge,files,actions}.js`, `routes/shell.js` (`/shell/actions/*`, eigener 64-kB-Parser), `routes/agent.js` neu (Kontext items/files, feste Autorisierung je Vorgang, Quellenprüfung, propose_attachment/propose_item, atomares Reset, Datei-Endpunkte), Anmeldung in fester Reihenfolge (`startNewLogin`), Shell „Starten …“ über den Endpunkt, Oberfläche in `home.js` (Kontext-Chips, Mehrfachauswahl, Upload, Karten, Nachholen).
+- Nebenbefund behoben: `mergeSettings` in `app.js` stürzte bei `null`-Werten (z. B. `stockField : null`) ab.
+- Tests: 279 grün (22 neu: `test/ai/harmonia-skills.test.js`, `test/ai/harmonia-files.test.js`, `test/platform/shell-actions.test.js`), Agent-Prüfungen 24/24.
+- Live contelosuxdemo 25.11.2026: Mehrfachauswahl (3 Teile) und Foto-Upload ok; Harmonia las das Foto, erkannte Werkstoff-Abweichung und schlug einen PR vor; Anlegen per Klick → PR-000265 (82/34408) mit Verknüpfungsfeld und beiden Betroffenen Items. Bildfeld blieb leer → Upload an `routes/plm.js uploadImage` angeglichen, Nachholen lädt bei leerem Feld erneut hoch; Nachtest offen.
+- Offen: Codex-Inspektion in frischer Sitzung, danach Commit.
+- 26.11.2026 Nachträge nach Nutzerwunsch: Item-Links im Chat (Prompt-Regel + `homeAppendLinks`, nur `/api/v3/workspaces/<ws>/items/<dms>` klickbar), Zurück-Button im Item-Kopf mit Browser-Verlauf (`pushState`/`popstate`), abgeleitete Felder (`derivedFieldSource`, Pivot-Abfrage) beim Anlegen.
+- Live-Nachtest: Bild im Bildfeld ok (82/34409, IMAGE_1); „Starten … Design Review“ an Schalenhalter → DR-000033 (307/34410), vorher „Derived value does not match“; Harmonia setzt Links (25 Links in einer Verwendungs-Antwort); Zurück Teil → Baugruppe ok.
+- Testdaten auf contelosuxdemo: PR-000265 (82/34408), 82/34409, DR-000033 (307/34410).
+- Codex-Inspektion 1 gestartet vor diesen Nachträgen; Nachträge brauchen eine weitere Inspektion.
+
+## Harmonia Inspektion 1 (Codex, frische Sitzung, 431 s, gpt-5.6-luna high)
+
+- Ergebnis `scratchpad/claudex-harmonia/inspect-1/claudex-9tx_j216/result.json`: **REVISE**, 10 Befunde; vom Runner verworfen („Code changed during inspection“), weil die Nachträge (Links, Zurück, abgeleitete Felder) während der Prüfung entstanden. Befunde trotzdem bewertet:
+- Angenommen und behoben: REV-001 (unklare Anlage nie automatisch neu anlegen, Test angepasst), REV-002 (Generationsprüfung unmittelbar vor dem PATCH in `applyProposal`), REV-006 (alle Datei-Endpunkte als registrierte Vorgänge), REV-007 (mit Dateien im Kontext keine Vorauswahl ohne belegte Quelle), REV-008 (Felder der Qualitätsregeln im erzeugten Wissen), REV-009 (Auswahllisten in der Karte als Auswahlfeld, Item-Auswahl bleibt fest aus dem Kontext), REV-010 (Bildzuordnung erfüllt Pflicht-Bildfeld; leere Werte gelten als nicht gesetzt).
+- Abgelehnt: REV-003 (der Server lädt nur den eigenen, per environment konfigurierten Mandanten, kein Nutzereingang; Generator prüft gegen tenants.json), REV-004 (gespeicherte Ergebnisse stammen aus bestätigten FM-Antworten; der Plan verlangt die Prüfung vor der Wiederholung eines Schritts, nicht erneute Prüfung bestätigter Schritte), REV-005 (Listen gehören zu frisch angelegten Datensätzen mit höchstens 10 Items/5 eigenen Anhängen bzw. Bulk-Endpunkt ohne Paging; `totalCount` > Länge führt bereits zu needs-review).
+- Tests danach: 280 grün, Agent-Prüfungen 24/24. Inspektion 2 (frisch) gestartet auf diesem Stand.
+
+## Harmonia Inspektion 2 (Codex, frische Sitzung, 499 s, gpt-5.6-luna) – Inspektionsbudget erschöpft
+
+- Ergebnis `scratchpad/claudex-harmonia/inspect-2b/…/result.json`: **REVISE**, 11 Befunde, Lauf gültig (Code während der Prüfung unverändert).
+- Angenommen und behoben: REV2-002 (Vorschlag synchron an die erste operationId gebunden), REV2-003 (Reset löscht nur Dateien früherer Generationen, `files.removeOlder`), REV2-004 (Anmeldung wartet nach 30 s weiter auf alte Vorgänge, alle haben Zeitgrenzen), REV2-005 (Marker-Anhang nur mit bestätigter Größe), REV2-006 (Nachkommastellen nach `fieldPrecision`, Geld 2), REV2-007 (Pflichtfelder, die FM setzt, gelten nicht als fehlend), REV2-009 (handgepflegtes Wissen bleibt vollständig, gekürzt wird der erzeugte Teil), REV2-011 („Verwerfen“ auf allen Vorschlagskarten, `POST /agent/proposals/:id/discard`).
+- Abgelehnt: REV2-001 (`cx` wird vor dem `try` gesetzt, ein Fehler davor beendet mit 400), REV2-008 (`IMAGE_1…3` sind die Standardfelder der Autodesk-Change-Management-App; zur Laufzeit gegen Feldtyp „Image“ im Ziel-Workspace geprüft), REV2-010 (jeder `mousedown` setzt den Zustand neu, auch auf `false`).
+- Danach ohne unabhängige Prüfung (Budget erschöpft): diese Korrekturen sowie „Details bearbeiten“ (`editable : true` am Details-Panel). Tests 281 grün, Agent-Prüfungen 24/24.

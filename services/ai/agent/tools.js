@@ -6,7 +6,8 @@ const axios = require('axios');
 const LINK          = /^\/api\/v3\/workspaces\/(\d+)\/items\/(\d+)$/;
 const FIELD_ID      = /^[A-Z0-9_]{1,64}$/;
 const MAX_RESULT    = 12000;
-const EDIT_TYPES    = ['Single Line Text', 'Paragraph', 'Paragraph w/o Line Breaks', 'Integer', 'Float'];
+const EDIT_TYPES    = ['Single Line Text', 'Paragraph', 'Paragraph w/o Line Breaks', 'Integer', 'Float', 'Date'];   // Date: HARM-005
+const ISO_DATE      = /^\d{4}-\d{2}-\d{2}$/;
 const VIEWABLE_EXT  = ['dwf', 'dwfx', 'nwd', 'ipt', 'iam', 'stp', 'step', 'sldprt', 'pdf'];
 
 class ToolError extends Error {}
@@ -41,11 +42,33 @@ const TOOLS = [
       input_schema : { type : 'object', additionalProperties : false, required : ['link'], properties : { link : linkProp } } },
     { name : 'check_data_quality', description : 'Prüft das Item gegen feste Datenqualitäts-Regeln. Die Befundliste sieht der Nutzer direkt; du erläuterst und priorisierst nur.',
       input_schema : { type : 'object', additionalProperties : false, required : ['link'], properties : { link : linkProp } } },
-    { name : 'propose_change', description : 'Schlägt Feldänderungen vor. Schreibt NICHT; der Nutzer sieht Vorher/Nachher und entscheidet per Klick. Nur freigegebene Felder.',
+    { name : 'skill_laden', description : 'Lädt die Anleitung eines Skills aus der Liste im System-Prompt. Vor einer Aufgabe, die zu einem Skill passt, zuerst laden.',
+      input_schema : { type : 'object', additionalProperties : false, required : ['name'], properties : { name : { type : 'string', maxLength : 63 } } } },
+    { name : 'get_file_info', description : 'Liste der Dateien im Kontext dieser Frage: fileId, Name, Typ, Seiten (PDF), Absätze/Tabellen (Word), Blätter (Excel).',
+      input_schema : { type : 'object', additionalProperties : false, required : [], properties : {} } },
+    { name : 'propose_attachment', description : 'Schlägt vor, eine Datei aus dem Kontext an ein Item anzuhängen. Schreibt NICHT; der Nutzer hängt per Klick an.',
+      input_schema : { type : 'object', additionalProperties : false, required : ['link', 'fileId'],
+        properties : { link : linkProp, fileId : { type : 'string', maxLength : 32 }, reason : { type : 'string', maxLength : 500 } } } },
+    { name : 'propose_item', description : 'Schlägt einen neuen Datensatz vor (z. B. Problem Report zu Item). Schreibt NICHT; der Nutzer prüft die Karte und legt per Klick an. Ohne gültige actionId liefert das Ergebnis die Liste der Aktionen und Pflichtfelder.',
+      input_schema : { type : 'object', additionalProperties : false, required : ['actionId', 'fields'],
+        properties : {
+          actionId : { type : 'string', maxLength : 64 },
+          fields   : { type : 'array', minItems : 1, maxItems : 40, items : { type : 'object', additionalProperties : false, required : ['fieldId', 'value'],
+                       properties : { fieldId : { type : 'string', maxLength : 64 }, value : { description : 'Text, Zahl, true/false, JJJJ-MM-TT, { link } oder [{ link }]' } } } },
+          items    : { type : 'array', maxItems : 10, items : linkProp, description : 'Betroffene Items; ohne Angabe alle Kontext-Items' },
+          files    : { type : 'array', maxItems : 5, items : { type : 'string', maxLength : 32 }, description : 'fileIds, die angehängt werden' },
+          images   : { type : 'array', maxItems : 5, items : { type : 'object', additionalProperties : false, required : ['fieldId', 'fileId'],
+                       properties : { fieldId : { type : 'string', maxLength : 64 }, fileId : { type : 'string', maxLength : 32 } } } },
+          reason   : { type : 'string', maxLength : 500 } } } },
+    { name : 'propose_change', description : 'Schlägt Feldänderungen vor. Schreibt NICHT; der Nutzer sieht Vorher/Nachher und entscheidet per Klick. Nur freigegebene Felder. Werte aus Dateien immer mit quellen.',
       input_schema : { type : 'object', additionalProperties : false, required : ['link', 'fields'],
         properties : { link : linkProp, reason : { type : 'string', maxLength : 500 },
           fields : { type : 'array', minItems : 1, maxItems : 10, items : { type : 'object', additionalProperties : false, required : ['fieldId', 'value'],
-            properties : { fieldId : { type : 'string', maxLength : 64 }, value : { type : ['string', 'number'] } } } } } } }
+            properties : { fieldId : { type : 'string', maxLength : 64 }, value : { type : ['string', 'number'], description : 'Datum als JJJJ-MM-TT' },
+              quellen : { type : 'array', maxItems : 5, items : { type : 'object', additionalProperties : false, required : ['fileId'],
+                properties : { fileId : { type : 'string', maxLength : 32 }, seite : { type : 'integer' }, absatz : { type : 'integer' }, tabelle : { type : 'integer' },
+                  zeile : { type : 'integer' }, zelle : { type : 'string', maxLength : 12 }, blatt : { type : 'string', maxLength : 100 },
+                  bereich : { type : 'string', maxLength : 200 }, zitat : { type : 'string', maxLength : 500 } } } } } } } } } }
 ];
 
 
@@ -69,15 +92,35 @@ function checkArgs(name, input) {
     if(input.reason !== undefined && (typeof input.reason !== 'string' || input.reason.length > 500)) throw new ToolError('reason zu lang');
 
     if(input.fields !== undefined) {
-        if(!Array.isArray(input.fields) || input.fields.length < 1 || input.fields.length > 10) throw new ToolError('fields: 1–10 Einträge');
+        const max = name === 'propose_item' ? 40 : 10;
+        if(!Array.isArray(input.fields) || input.fields.length < 1 || input.fields.length > max) throw new ToolError('fields: 1–' + max + ' Einträge');
         for(let f of input.fields) {
             if(typeof f !== 'object' || f === null) throw new ToolError('fields: Objekt erwartet');
-            for(let key of Object.keys(f)) if(!['fieldId', 'value'].includes(key)) throw new ToolError('fields: unbekanntes Argument ' + key);
+            const keys = name === 'propose_change' ? ['fieldId', 'value', 'quellen'] : ['fieldId', 'value'];
+            for(let key of Object.keys(f)) if(!keys.includes(key)) throw new ToolError('fields: unbekanntes Argument ' + key);
             if(typeof f.fieldId !== 'string' || !FIELD_ID.test(f.fieldId)) throw new ToolError('fieldId ungültig');
-            if(!['string', 'number'].includes(typeof f.value) || String(f.value).length > 2000) throw new ToolError('value ungültig (max. 2.000 Zeichen)');
+            if(name === 'propose_item') checkTypedValue(f.value);
+            else if(!['string', 'number'].includes(typeof f.value) || String(f.value).length > 2000) throw new ToolError('value ungültig (max. 2.000 Zeichen)');
+            if(f.quellen !== undefined && (!Array.isArray(f.quellen) || f.quellen.length > 5 || f.quellen.some(q => typeof q !== 'object' || q === null || typeof q.fileId !== 'string'))) throw new ToolError('quellen ungültig');
         }
     }
+    if(input.fileId !== undefined && (typeof input.fileId !== 'string' || !/^[a-f0-9]{32}$/.test(input.fileId))) throw new ToolError('fileId ungültig');
+    if(input.name !== undefined && (typeof input.name !== 'string' || !/^[a-z0-9-]{1,63}$/.test(input.name))) throw new ToolError('name ungültig');
+    if(input.items !== undefined) { if(!Array.isArray(input.items) || input.items.length > 10) throw new ToolError('items: höchstens 10'); input.items.forEach(parseLink); }
+    if(input.files !== undefined && (!Array.isArray(input.files) || input.files.length > 5 || input.files.some(f => !/^[a-f0-9]{32}$/.test(String(f))))) throw new ToolError('files ungültig');
+    if(input.images !== undefined && (!Array.isArray(input.images) || input.images.length > 5 || input.images.some(i => !i || !FIELD_ID.test(String(i.fieldId)) || !/^[a-f0-9]{32}$/.test(String(i.fileId))))) throw new ToolError('images ungültig');
 
+}
+
+// Typisierte Werte für neue Datensätze (HARM-009): Text, Zahl, true/false, Datum, { link }, [{ link }]
+function checkTypedValue(value) {
+    const isLink = (v) => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && typeof v.link === 'string' && /^\/api\/v3\/[A-Za-z0-9/_.-]{1,200}$/.test(v.link);
+    if(typeof value === 'string') { if(value.length > 10000) throw new ToolError('value zu lang (max. 10.000 Zeichen)'); return; }
+    if(typeof value === 'number' && Number.isFinite(value)) return;
+    if(typeof value === 'boolean') return;
+    if(isLink(value)) return;
+    if(Array.isArray(value) && value.length <= 20 && value.every(isLink)) return;
+    throw new ToolError('value ungültig');
 }
 
 function parseLink(link) {
@@ -89,15 +132,17 @@ function parseLink(link) {
 
 // ---------- FM-Zugriff ----------
 
-function headers(req, accept) {
+// Autorisierung aus der festen Kopie des Vorgangs (ctx.auth, HARM-019), nie aus der veränderlichen Sitzung
+function headers(ctx, accept) {
+    const auth = ctx.auth || ctx.req.session.headers;
     const h = {
         'Content-Type'  : 'application/json',
         'Accept'        : accept || 'application/json',
-        'X-Tenant'      : req.app.locals.tenant,
-        'token'         : req.session.headers.token,
-        'Authorization' : req.session.headers.Authorization
+        'X-Tenant'      : ctx.req.app.locals.tenant,
+        'token'         : auth.token,
+        'Authorization' : auth.Authorization
     };
-    if(req.session.headers['X-user-id']) h['X-user-id'] = req.session.headers['X-user-id'];
+    if(auth['X-user-id']) h['X-user-id'] = auth['X-user-id'];
     return h;
 }
 
@@ -113,7 +158,7 @@ async function fm(ctx, path, opt = {}) {
         data    : opt.data,
         timeout : 20000,
         signal  : ctx.signal,
-        headers : Object.assign(headers(ctx.req, opt.accept), opt.headers || {})
+        headers : Object.assign(headers(ctx, opt.accept), opt.headers || {})
     });
     const result = (response) => opt.full ? { data : response.data, headers : response.headers } : response.data;
 
@@ -221,6 +266,14 @@ async function getItem(ctx, { link }) {
     }
     let result = { title : text(item.title), workspace : text(item.workspace?.title), lifecycle : text(item.lifecycle?.title), workflowState : text(item.currentState?.title),
                    version : text(item.version), link, fields };
+    // Item-Gedächtnis (Abschnitt "Harmonia Memory"): eigene Angabe, nicht auf 300 Zeichen gekürzt
+    const mem = (ctx.cfg.agent || {}).memoryFields;
+    if(mem && mem.summary) {
+        const all = itemFields(item);
+        const val = (id) => id && all[id] ? text(all[id].value) : '';
+        if(val(mem.summary)) result.gedaechtnis = { inhalt : val(mem.summary).slice(0, 4000), quelle : val(mem.source), version : val(mem.version), aktualisiert : val(mem.updated) };
+        result.fields = result.fields.filter(f => ![mem.summary, mem.source, mem.version, mem.updated].includes(f.id));
+    }
     while(JSON.stringify(result).length > 8000 && result.fields.length > 1) { result.fields = result.fields.slice(0, Math.floor(result.fields.length * 0.75)); result.truncated = true; }
     return result;
 }
@@ -438,7 +491,7 @@ async function resolveEditable(ctx, link, fieldIds) {
         if(def.derived || def.formulaField || def.isSystemField || fields[id].isSystemField || fields[id].sectionLocked || def.editability !== 'ALWAYS' || def.visibility === 'NEVER')
                                                          throw new ToolError('Feld nicht editierbar: ' + id);
         if(!EDIT_TYPES.includes(def.type?.title))        throw new ToolError('Feldtyp nicht unterstützt: ' + id);
-        out[id] = { title : def.name || fields[id].title, sectionId : fields[id].sectionId, value : fields[id].value ?? '' };
+        out[id] = { title : def.name || fields[id].title, sectionId : fields[id].sectionId, value : fields[id].value ?? '', type : def.type?.title };
     }
     return { item, out, etag : itemRes.headers?.etag || null };
 
@@ -448,11 +501,18 @@ async function proposeChange(ctx, { link, fields, reason }) {
     const ids = fields.map(f => f.fieldId);
     if(new Set(ids).size !== ids.length) throw new ToolError('Feld doppelt');
     const { item, out } = await resolveEditable(ctx, link, ids);
+    for(const f of fields) if(out[f.fieldId].type === 'Date' && !isIsoDate(f.value)) throw new ToolError('Datum als JJJJ-MM-TT angeben: ' + f.fieldId);
     return {
         link, item : text(item.title), reason : reason || '',
         fields : fields.map(f => ({ fieldId : f.fieldId, title : out[f.fieldId].title, sectionId : out[f.fieldId].sectionId,
-                                    before : out[f.fieldId].value === null ? '' : out[f.fieldId].value, after : f.value }))
+                                    before : out[f.fieldId].value === null ? '' : out[f.fieldId].value, after : f.value, quellen : f.quellen || [] }))
     };
+}
+
+function isIsoDate(value) {
+    if(typeof value !== 'string' || !ISO_DATE.test(value)) return false;
+    const d = new Date(value + 'T00:00:00Z');
+    return !isNaN(d) && d.toISOString().slice(0, 10) === value;
 }
 
 // Exakter Vergleich der FM-Darstellung; nur null/undefined gelten als leer (kein Trimmen)
@@ -471,6 +531,7 @@ async function applyProposal(ctx, proposal) {
         (sections[sectionLink] = sections[sectionLink] || { link : sectionLink, fields : [] }).fields.push({
             __self__ : proposal.link + '/views/1/fields/' + f.fieldId, title : out[f.fieldId].title, value : f.after });
     }
+    if(ctx.check && !ctx.check()) throw new ToolError('Anmeldung oder Gespräch hat gewechselt, nichts gespeichert');
     try {
         await fm(ctx, proposal.link, { method : 'patch', data : { sections : Object.values(sections) }, headers : etag ? { 'If-Match' : etag } : {} });
     } catch(error) {
@@ -524,4 +585,4 @@ async function runTool(ctx, name, input) {
     return RUN[name](ctx, input);
 }
 
-module.exports = { TOOLS, runTool, _tabCache : tabCache, checkArgs, parseLink, isFieldRequired, applyProposal, probeProposal, ToolError, text, cap, _fm : fm };
+module.exports = { TOOLS, runTool, checkTypedValue, isIsoDate, itemFields, fieldId, listOf, _tabCache : tabCache, checkArgs, parseLink, isFieldRequired, applyProposal, probeProposal, ToolError, text, cap, _fm : fm };

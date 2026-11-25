@@ -103,7 +103,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
         modules : platform.compat ? null : platform.modules,
         start : (settings.common.startActions || [])
             .filter(function(a) { return platform.isModuleEnabled(a.module); })
-            .map(function(a) { const ids = settings.common.workspaceIds || {}; return { title : a.title, field : a.field, toWsId : Number(ids[a.to]), wsIds : a.from.map(function(r) { return Number(ids[r]); }).filter(Boolean) }; })
+            .map(function(a) { const ids = settings.common.workspaceIds || {}; return { id : a.id, title : a.title, field : (a.link && a.link.field) || a.field, imageFields : a.imageFields || [], toWsId : Number(ids[a.to]), wsIds : a.from.map(function(r) { return Number(ids[r]); }).filter(Boolean) }; })
             .filter(function(a) { return a.toWsId; }),
         apps : require('./settings/catalog').apps
             .filter(function(a) { return a.context && a.context.roles.length && platform.enabledApps.has(a.id); })
@@ -129,6 +129,15 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.locals.agent = Object.assign({ enabled : false, model : 'claude-opus-5-5', effort : 'medium', effortDeep : 'high', maxTurns : 8,
                                        maxQuestionsPerHour : 30, maxConcurrent : 4, maxQuestionsPerDay : 500 }, environment.agent || {});
     if(!keySource || !platform.isModuleEnabled('assistant')) app.locals.agent.enabled = false;
+    // Harmonia-Arbeitsbereich (harmonia/): Prompt, Skills, Wissen; ein fehlerhafter Skill bricht den Start ab
+    if(platform.isModuleEnabled('assistant')) {
+        const harmonia = require('./services/ai/agent/skills').init({
+            tenant       : app.locals.tenant,
+            knownTools   : require('./services/ai/agent/tools').TOOLS.map(function(t) { return t.name; }),
+            knownModules : require('./settings/catalog').modules.concat(['core'])
+        });
+        console.log(' Harmonia: ' + harmonia.skills + ' Skills, Wissen ' + harmonia.knowledge + ' Zeichen');
+    }
     console.log(' AI: Anthropic key ' + (keySource ? 'loaded from ' + keySource : 'not configured'));
 
     // Interne Zustandsdateien je Tenant unter data/<tenant>/ (Plan Phase 0 Schritt 7b); alte storage/erp-Dateien
@@ -196,6 +205,9 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.use('/erp/webhooks/lean-change-order', guards.erpIngress);
 
     app.use('/agent', require('./lib/modules').requireModule('assistant'), guards.csrfProtection, require('./routes/agent'));   // eigener 32-kB-Parser, daher vor dem globalen
+    app.use('/shell', guards.csrfProtection, require('./routes/shell'));   // Anlage-Endpunkt, eigener 64-kB-Parser (Plan Harmonia §5.4)
+    require('./services/ai/agent/actions').startCleanup();
+    require('./services/ai/agent/files').startCleanup();
     app.use(bodyParser.json({limit: "50mb"}));
     app.use(bodyParser.urlencoded({limit: "50mb", extended: true, parameterLimit:50000}));
     app.use(guards.csrfProtection);   // Herkunftsprüfung für Nicht-GET, Ajax-Pflicht für verändernde GETs (Schritt 6)
@@ -286,7 +298,7 @@ function mergeSettingsProperty(master, custom, property) {
                         }
                     }
                 }
-            } else if(typeof keyProperty === 'object'){
+            } else if(keyProperty !== null && typeof keyProperty === 'object' && master[property][key] !== null){   // null auf einer Seite: Wert ersetzt (z. B. stockField, memoryFields)
                 mergeSettingsProperty(master[property], custom[property], key);
             } else {
                 master[property][key] = keyProperty;

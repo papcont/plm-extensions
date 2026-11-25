@@ -9,7 +9,10 @@ let homeParts = { list : true, details : false, viewer : true, bom : true, map :
 let homeAgentBusy = false;
 let homeDetailsFallback = false;
 let homeSelection = null;    // { link, title } aus Stückliste oder Modell
-let homeAgentFocus = null;   // Bezug für Harmonia, sonst das geöffnete Item   // ohne Viewer und Bilder stehen die Details in der Mitte, auch wenn der Schalter aus ist
+let homeBack      = [];     // zuvor geöffnete Items für "Zurück" (z. B. vom Teil zur Baugruppe)
+let homeMulti     = [];     // Mehrfachauswahl (Strg/Umschalt-Klick in der Stückliste)
+let homeMultiKey  = false;
+let homeCtx       = { open : true, items : [], files : [] };   // Kontext für Harmonia: geöffnetes Item (abwählbar), Teile, Dateien   // ohne Viewer und Bilder stehen die Details in der Mitte, auch wenn der Schalter aus ist
 
 const HOME_STORE       = 'shell:' + tenant + ':home:v1';
 const HOME_DESTRUCTIVE = /cancel|abort|reject|delete|withdraw|storn|abbrech|ablehn/i;
@@ -99,14 +102,18 @@ $(document).ready(function() {
     homeAgentEvents();
 
     $('#hm-sel-open').click(function() { if(homeSelection) homeOpenItem(homeSelection.link); });
-    $('#hm-sel-clear').click(function() { $('#bom .bom-item').removeClass('selected'); if(typeof viewerResetSelection === 'function') viewerResetSelection(); homeSetSelection(null); });
+    $('#hm-sel-clear').click(function() { $('#bom .bom-item').removeClass('selected hm-multi'); if(typeof viewerResetSelection === 'function') viewerResetSelection(); homeMulti = []; homeSetSelection(null); });
     $('#hm-sel-ask').click(function() {
         if(!homeSelection) return;
         if(!homeParts.agent) { homeParts.agent = true; homeApplyParts(); }
-        homeSetAgentFocus(homeSelection);
+        for(const sel of homeMulti.length ? homeMulti : [homeSelection]) {
+            if(sel.link !== homeLink && !homeCtx.items.some(function(i) { return i.link === sel.link; }) && homeCtx.items.length < 9) homeCtx.items.push(sel);
+        }
+        homeRenderContext();
         $('#hm-input').focus();
     });
-    $('#hm-focus-clear').click(function() { homeSetAgentFocus(null); $('#hm-input').focus(); });
+    // Strg/Umschalt beim Klick merken: das Framework reicht das Ereignis nicht an onClickItem weiter
+    document.addEventListener('mousedown', function(e) { homeMultiKey = e.ctrlKey || e.metaKey || e.shiftKey; }, true);
     // Assistent nur, wenn das Modul gebucht und ein Key eingerichtet ist
     $.get('/agent/status').done(function(data) {
         if(data && data.enabled) { $('body').addClass('has-agent'); homeApplyParts(); }
@@ -117,6 +124,22 @@ $(document).ready(function() {
     if(!isBlank(urlParameters.link)) homeOpenItem(urlParameters.link);
 
 });
+
+// Zurück: Button im Kopf und Zurück-Taste des Browsers nutzen denselben Verlauf
+$(function() {
+    $('#hm-back').on('click', function() { if(homeBack.length) window.history.back(); });
+    window.addEventListener('popstate', function(e) {
+        const link = e.state && e.state.link;
+        if(!link) return;
+        if(homeBack.length && homeBack[homeBack.length - 1].link === link) homeBack.pop();
+        homeOpenItem(link, 'history');
+    });
+});
+
+function homeRenderBack() {
+    const prev = homeBack[homeBack.length - 1];
+    $('#hm-back').toggleClass('hidden', !prev).text(prev ? '← ' + prev.title : '').attr('title', prev ? 'Zurück zu ' + prev.title : '');
+}
 
 // Die Shell-Suche öffnet Treffer hier statt neu zu laden
 function shellOpenItem(link) { homeOpenItem(link); }
@@ -161,10 +184,15 @@ function homeApplyParts() {
 
 // ---------- Item ----------
 
-function homeOpenItem(link) {
+function homeOpenItem(link, via) {
 
     if(isBlank(link) || link === homeLink) return;
 
+    const previous = homeLink;
+    if(previous && via !== 'history') {
+        homeBack.push({ link : previous, title : $('#hm-title').text() || previous });
+        if(homeBack.length > 30) homeBack.shift();
+    }
     homeLink = link;
 
     const split     = link.split('/');
@@ -172,7 +200,10 @@ function homeOpenItem(link) {
     const itemDmsId = split[6];
     const geometryRole = (config.viewerRoles || []).some(function(role) { return String(common.workspaceIds[role]) === itemWsId; });
 
-    window.history.replaceState(null, '', '/home?wsId=' + itemWsId + '&dmsId=' + itemDmsId + '&theme=' + theme);
+    const url = '/home?wsId=' + itemWsId + '&dmsId=' + itemDmsId + '&theme=' + theme;
+    if(previous && via !== 'history') window.history.pushState({ link }, '', url);
+    else window.history.replaceState({ link }, '', url);
+    homeRenderBack();
     shellSetContext(link);
 
     $('#hm-empty').addClass('hidden');
@@ -190,8 +221,10 @@ function homeOpenItem(link) {
     });
     $('#hm-map').empty();
     homeHideHistory();
+    homeMulti = [];
     homeSetSelection(null);
-    homeSetAgentFocus(null);
+    homeCtx.items = []; homeCtx.open = true;   // Teile gehören zum vorigen Item, Dateien bleiben
+    homeRenderContext();
 
     $('#hm-open-fm').attr('href', 'https://' + tenant + '.autodeskplm360.net/plm/workspaces/' + itemWsId
         + '/items/itemDetails?view=full&tab=details&mode=view&itemId=urn%60adsk,plm%60tenant,workspace,item%60' + tenant.toUpperCase() + ',' + itemWsId + ',' + itemDmsId);
@@ -205,7 +238,7 @@ function homeOpenItem(link) {
 
     homeInsertDetails(link);
 
-    const failed = function() { if(homeLink === link) { $('#hm-title').text('Dieses Item konnte nicht geladen werden.'); } };
+    const failed = function() { if(homeLink === link) { $('#hm-title').text('Dieses Item konnte nicht geladen werden.'); homeRenderContext(); } };
 
     // Erst Reiter des Workspaces und Details, dann nur die Bereiche laden, die es dort gibt (keine Abfragen ins Leere)
     $.when($.get('/plm/tabs', { wsId : itemWsId, useCache : true }), $.get('/plm/details', { link : link })).done(function(tabsResponse, detailsResponse) {
@@ -221,6 +254,7 @@ function homeOpenItem(link) {
 
         const status = item.currentState ? item.currentState.title : (item.lifecycle ? item.lifecycle.title : '');
         $('#hm-title').text(item.title || '').attr('title', item.title || '');
+        homeRenderContext();
         $('#hm-workspace').text(item.workspace ? item.workspace.title : '');
         $('#hm-status').text(status).toggleClass('hidden', !status);
         homeShowStock($('#hm-stock'), item);
@@ -344,12 +378,25 @@ function homeInsertMyProcesses() {
 
 // Klick in der Stückliste: das Framework markiert die Zeile und (viewerSelection) das Modell
 function homeOnBomItem(elem) {
-    if(elem.hasClass('selected')) homeSetSelection({ link : elem.attr('data-link'), title : elem.attr('data-title') || elem.attr('data-part-number') || '' });
+    const sel = { link : elem.attr('data-link'), title : String(elem.attr('data-title') || elem.attr('data-part-number') || '').replace(/\s*\[REV:[^\]]*\]$/, '') };
+    if(homeMultiKey && sel.link) {
+        if(homeSelection && !homeMulti.length) homeMulti.push(homeSelection);
+        const i = homeMulti.findIndex(function(s) { return s.link === sel.link; });
+        if(i >= 0) homeMulti.splice(i, 1); else homeMulti.push(sel);
+        $('#bom .bom-item').each(function() { const row = $(this); row.toggleClass('hm-multi', homeMulti.some(function(s) { return s.link === row.attr('data-link'); })); });
+        homeSetSelection(homeMulti[homeMulti.length - 1] || null);
+        return;
+    }
+    homeMulti = [];
+    $('#bom .bom-item').removeClass('hm-multi');
+    if(elem.hasClass('selected')) homeSetSelection(sel);
     else homeSetSelection(null);
 }
 
 // Klick im Modell: passende Zeile der Stückliste markieren und einblenden (Hook des Frameworks)
 function onViewerSelectionChangedDone(viewerInstance, partNumbers) {
+    homeMulti = [];
+    $('#bom .bom-item').removeClass('hm-multi');
     if(!partNumbers || !partNumbers.length) { $('#bom .bom-item').removeClass('selected'); homeSetSelection(null); return; }
     const result = bomDisplayItemByPartNumber(partNumbers[0], true, true);
     const elem   = result && result.elements[0];
@@ -361,7 +408,8 @@ function homeSetSelection(selection) {
     homeSelection = (selection && selection.link) ? { link : selection.link, title : String(selection.title || '').replace(/\s*\[REV:[^\]]*\]$/, '') } : null;
     $('#hm-selection').toggleClass('hidden', !homeSelection);
     if(!homeSelection) return;
-    $('#hm-sel-title').text(homeSelection.title).attr('title', homeSelection.title);
+    const label = homeMulti.length > 1 ? homeMulti.length + ' Teile' : homeSelection.title;
+    $('#hm-sel-title').text(label).attr('title', homeMulti.length > 1 ? homeMulti.map(function(s) { return s.title; }).join('\n') : homeSelection.title);
     // "Problem Report …" aus "Starten …" der Shell, falls für den Workspace des Teils vorhanden
     $('#hm-sel-stock').addClass('hidden');
     if(config.stockField) {
@@ -389,17 +437,58 @@ function homeShowStock(elem, item) {
     }
 }
 
-// Bezug für Harmonia: Fragen gehen dann zu diesem Teil statt zum geöffneten Item
-function homeSetAgentFocus(selection) {
-    homeAgentFocus = selection;
-    $('#hm-focus').toggleClass('hidden', !selection);
-    $('#hm-focus-title').text(selection ? selection.title : '');
-    $('#hm-input').attr('placeholder', selection ? 'Frage zu ' + selection.title + ' …' : 'Frage an Harmonia …');
+// Kontext-Chips über dem Eingabefeld: geöffnetes Item (an/aus), hinzugefügte Teile und Dateien (entfernbar)
+function homeRenderContext() {
+    const box    = $('#hm-context').empty();
+    const chip   = function(label, title) { return $('<span class="hm-cchip"></span>').attr('title', title || label).appendTo(box).append($('<span class="hm-cchip-label"></span>').text(label)); };
+    const remove = function(elem, label, fn) { $('<button type="button" class="hm-link"></button>').text('×').attr('aria-label', label + ' entfernen').appendTo(elem).on('click', fn); };
+    if(homeLink) {
+        const title = $('#hm-title').text() || 'Geöffnetes Item';
+        const elem  = chip(title, 'Geöffnetes Item im Kontext (Klick schaltet um): ' + title).addClass('hm-cchip-open').toggleClass('off', !homeCtx.open)
+            .attr({ role : 'button', tabindex : 0, 'aria-pressed' : homeCtx.open });
+        elem.on('click keydown', function(e) {
+            if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault(); homeCtx.open = !homeCtx.open; homeRenderContext();
+        });
+    }
+    homeCtx.items.forEach(function(item, i) { remove(chip(item.title), item.title, function() { homeCtx.items.splice(i, 1); homeRenderContext(); }); });
+    homeCtx.files.forEach(function(file, i) {
+        const elem = chip(file.name, file.name + ' (' + Math.max(1, Math.round(file.size / 1024)) + ' kB)').addClass('hm-cchip-file');
+        if(/^image\//.test(file.type)) $('<img alt="">').attr('src', '/agent/files/' + file.fileId + '/preview').prependTo(elem);
+        remove(elem, file.name, function() {
+            homeCtx.files.splice(i, 1); homeRenderContext();
+            $.ajax({ url : '/agent/files/' + file.fileId, method : 'DELETE' });
+        });
+    });
+    box.toggleClass('hidden', box.children().length === 0);
+    const n = homeCtx.items.length + (homeCtx.open && homeLink ? 1 : 0);
+    $('#hm-input').attr('placeholder', homeCtx.files.length ? 'Was soll Harmonia mit den Dateien tun?' : n > 1 ? 'Frage zu ' + n + ' Items …' : 'Frage an Harmonia …');
+}
+
+// Hochladen (Büroklammer, Ziehen und Ablegen, Einfügen); Typ und Größe prüft der Server nach Inhalt
+async function homeUpload(list) {
+    for(const file of Array.from(list || [])) {
+        if(homeCtx.files.length >= 5) { $('<div class="hm-error"></div>').text('Höchstens 5 Dateien je Gespräch.').appendTo('#hm-log'); break; }
+        const step = $('<div class="hm-note"></div>').text(file.name + ' wird geladen …').appendTo('#hm-log');
+        homeScrollLog();
+        const body = new FormData();
+        body.append('file', file, file.name);
+        try {
+            const response = await fetch('/agent/files', { method : 'POST', body });
+            const data = await response.json().catch(function() { return {}; });
+            if(!response.ok) throw new Error(data.error || ('Fehler ' + response.status));
+            homeCtx.files.push(data);
+            step.remove();
+        } catch(error) {
+            step.addClass('hm-error').text(file.name + ': ' + error.message);
+        }
+        homeRenderContext();
+    }
 }
 
 function homeInsertDetails(link) {
     insertDetails(link, {
-        id : 'details', headerLabel : 'Details', contentSize : 'xs', editable : false, hideComputed : true, toggles : true,
+        id : 'details', headerLabel : 'Details', contentSize : 'xs', editable : true, saveButtonLabel : 'Speichern', hideComputed : true, toggles : true,   // direkt bearbeiten; Rechte und Sperren prüft FM
         collapseContents : false, useCache : false, sectionsEx : config.detailsSectionsEx || []
     });
 }
@@ -550,11 +639,32 @@ $(window).on('resize', function() {
 
 function homeAgentEvents() {
 
+    // Zurücksetzen bricht eine laufende Frage ab; antwortet der Server "pending", wird nachgefragt
     $('#hm-agent-reset').click(function() {
-        if(homeAgentBusy) return;
-        $.post('/agent/reset');
-        $('#hm-log').children('.hm-msg, .hm-acard, .hm-step, .hm-error').remove();
+        const button = $(this).prop('disabled', true);
+        const done   = function() { button.prop('disabled', false).text('Neues Gespräch'); };
+        const reset  = function() {
+            $.post('/agent/reset').done(function(r, text, xhr) {
+                if(xhr.status === 202) { button.text('wird zurückgesetzt …'); setTimeout(reset, 3000); return; }
+                $('#hm-log').children('.hm-msg, .hm-acard, .hm-step, .hm-error, .hm-note').remove();
+                homeCtx.files = []; homeCtx.items = []; homeCtx.open = true; homeRenderContext();
+                done();
+                homeLoadOpenOps();
+            }).fail(done);
+        };
+        reset();
     });
+
+    $('#hm-attach').on('click', function() { $('#hm-file').val('').trigger('click'); });
+    $('#hm-file').on('change', function() { homeUpload(this.files); });
+    $('#hm-agent').on('dragover', function(e) { e.preventDefault(); $(this).addClass('hm-drop'); })
+                  .on('dragleave drop', function() { $(this).removeClass('hm-drop'); })
+                  .on('drop', function(e) { e.preventDefault(); homeUpload(e.originalEvent.dataTransfer.files); });
+    $('#hm-input').on('paste', function(e) {
+        const list = e.originalEvent.clipboardData && e.originalEvent.clipboardData.files;
+        if(list && list.length) { e.preventDefault(); homeUpload(list); }
+    });
+    homeLoadOpenOps();
 
     $('.hm-ask').click(function() { homeAsk($(this).text()); });
 
@@ -589,7 +699,9 @@ async function homeAsk(question) {
         const response = await fetch('/agent/chat', {
             method  : 'POST',
             headers : { 'Content-Type' : 'application/json' },
-            body    : JSON.stringify({ message : question, link : (homeAgentFocus && homeAgentFocus.link) || homeLink || undefined, deep : $('#hm-deep').is(':checked') })
+            body    : JSON.stringify({ message : question, deep : $('#hm-deep').is(':checked'), context : {
+                items : (homeCtx.open && homeLink ? [homeLink] : []).concat(homeCtx.items.map(function(i) { return i.link; })),
+                files : homeCtx.files.map(function(f) { return f.fileId; }) } })
         });
 
         if(!response.ok || !response.body) {
@@ -616,11 +728,15 @@ async function homeAsk(question) {
                 const payload = JSON.parse(data);
                 switch(event) {
                     case 'step'    : $('<li></li>').text(payload.label).appendTo(steps); break;
-                    case 'text'    : answer = answer || homeAddMessage('assistant', ''); homeAppendText(answer, payload.text); break;
+                    case 'text'    : answer = answer || homeAddMessage('assistant', ''); homeAppendText(answer, payload.text);
+                                     if(payload.quellen && payload.quellen.length) $('<p class="hm-cite"></p>').text('Quelle: ' + [...new Set(payload.quellen)].join('; ')).appendTo(answer);
+                                     break;
+                    case 'attachment': pendingProposals.push(homeAddAttachment(payload)); answer = null; break;
+                    case 'item'    : pendingProposals.push(homeAddItem(payload)); answer = null; break;
                     case 'findings': homeAddFindings(payload); answer = null; break;
                     case 'proposal': pendingProposals.push(homeAddProposal(payload)); answer = null; break;
                     case 'error'   : $('<div class="hm-error"></div>').text(payload.error).appendTo('#hm-log'); break;
-                    case 'done'    : for(let button of pendingProposals) button.prop('disabled', false); break;
+                    case 'done'    : for(let button of pendingProposals) { const ok = button.data('enable'); button.prop('disabled', ok ? !ok() : false); } break;
                 }
                 homeScrollLog();
             }
@@ -651,10 +767,25 @@ function homeAppendText(elem, content) {
         if(line.trim() === '') { p.addClass('hm-gap'); continue; }
         if(/^\s*[-*] /.test(line)) { p.addClass('hm-li'); line = line.replace(/^\s*[-*] /, ''); }
         line.split('**').forEach(function(part, i) {
-            if(i % 2) $('<strong></strong>').text(part).appendTo(p);
-            else p.append(document.createTextNode(part));
+            homeAppendLinks(i % 2 ? $('<strong></strong>').appendTo(p) : p, part);
         });
     }
+}
+
+// Item-Links in Antworten ([Titel](/api/v3/workspaces/57/items/1) oder nackter Link) öffnen das Item auf dieser Seite;
+// andere Links bleiben Text (keine fremden Ziele aus Modell- oder FM-Inhalten)
+function homeAppendLinks(elem, text) {
+    const re = /\[([^\]]{1,200})\]\((\/api\/v3\/workspaces\/\d+\/items\/\d+)\)|(\/api\/v3\/workspaces\/\d+\/items\/\d+)/g;
+    let last = 0, m;
+    while((m = re.exec(text))) {
+        elem.append(document.createTextNode(text.slice(last, m.index)));
+        const link  = m[2] || m[3];
+        const split = link.split('/');
+        $('<a class="hm-itemlink"></a>').text(m[1] || 'Item ' + split[6]).attr({ href : '/home?wsId=' + split[4] + '&dmsId=' + split[6], title : 'Öffnen' })
+            .appendTo(elem).on('click', function(e) { if(e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); homeOpenItem(link); });
+        last = re.lastIndex;
+    }
+    elem.append(document.createTextNode(text.slice(last)));
 }
 
 function homeAddFindings(result) {
@@ -676,6 +807,7 @@ function homeAddFindings(result) {
 
 }
 
+// Änderungsvorschlag: je Feld Vorher/Nachher, Quellen (belegt / nicht belegt) und Auswahl; ohne belegte Quelle nicht vorausgewählt
 function homeAddProposal(proposal) {
 
     const card = $('<section class="hm-acard hm-proposal"></section>').appendTo('#hm-log');
@@ -683,24 +815,35 @@ function homeAddProposal(proposal) {
     if(proposal.reason) $('<p></p>').text(proposal.reason).appendTo(card);
 
     const table = $('<table></table>').appendTo(card);
-    $('<tr><th>Feld</th><th>Vorher</th><th>Nachher</th></tr>').appendTo(table);
+    $('<tr><th></th><th>Feld</th><th>Vorher</th><th>Nachher</th></tr>').appendTo(table);
     for(let f of proposal.fields || []) {
         const tr = $('<tr></tr>').appendTo(table);
+        $('<td></td>').appendTo(tr).append($('<input type="checkbox">').attr({ 'data-field' : f.fieldId, 'aria-label' : 'Übernehmen: ' + (f.title || f.fieldId) }).prop('checked', f.selected !== false));
         $('<td></td>').text(f.title || f.fieldId).appendTo(tr);
         $('<td class="hm-before"></td>').text(f.before === '' ? '(leer)' : f.before).appendTo(tr);
-        $('<td class="hm-after"></td>').text(f.after).appendTo(tr);
+        const after = $('<td class="hm-after"></td>').text(f.after).appendTo(tr);
+        for(const q of f.quellen || []) {
+            $('<span class="hm-source"></span>').toggleClass('hm-source-ok', q.belegt === true).appendTo(after)
+                .text((q.belegt ? 'belegt' : q.art) + [q.datei, q.ort].filter(Boolean).map(function(x) { return ', ' + x; }).join('') + (q.grund ? ' (' + q.grund + ')' : ''));
+        }
     }
 
     const status = $('<p class="hm-note"></p>').text('Wird unmittelbar vor dem Speichern gegen Fusion Manage geprüft.').appendTo(card);
     const button = $('<button type="button" class="hm-go"></button>').text('Übernehmen').prop('disabled', true).appendTo(card);
+    const picked = function() { return card.find('input[data-field]:checked').map(function() { return $(this).attr('data-field'); }).get(); };
+    card.on('change', 'input[data-field]', function() { button.prop('disabled', picked().length === 0); });
 
     button.click(function() {
+        const fields = picked();
+        if(!fields.length) return;
         button.prop('disabled', true);
         status.text('Wird gespeichert …');
-        $.ajax({ url : '/agent/apply/' + encodeURIComponent(proposal.id), method : 'POST' })
+        $.ajax({ url : '/agent/apply/' + encodeURIComponent(proposal.id), method : 'POST', contentType : 'application/json', data : JSON.stringify({ fields }) })
             .done(function() {
                 status.text('Übernommen.');
                 button.remove();
+                card.find('.hm-discard').remove();
+                card.find('input[data-field]').prop('disabled', true);
                 if(homeLink === proposal.link) homeInsertDetails(homeLink);
             })
             .fail(function(xhr) {
@@ -710,8 +853,157 @@ function homeAddProposal(proposal) {
             });
     });
 
-    return button;
+    homeAddDiscard(card, proposal.id, button);
+    return button.data('enable', function() { return picked().length > 0; });
 
+}
+
+// Anhang vorschlagen: Datei aus dem Kontext an ein Item hängen (eigene Operation, Wiederholung legt nicht doppelt an)
+function homeAddAttachment(p) {
+    const card = $('<section class="hm-acard hm-proposal"></section>').appendTo('#hm-log');
+    $('<h3></h3>').text('Anhängen an ' + (p.item || '')).appendTo(card);
+    $('<p></p>').text((p.file && p.file.name) || '').appendTo(card);
+    if(p.reason) $('<p class="hm-note"></p>').text(p.reason).appendTo(card);
+    const operationId = crypto.randomUUID();
+    const button = $('<button type="button" class="hm-go"></button>').text('Anhängen').prop('disabled', true).appendTo(card);
+    button.click(function() {
+        button.prop('disabled', true);
+        homeRunOp(card, '/shell/actions/attach', { operationId, proposalId : p.id }, button);
+        card.find('.hm-discard').remove();
+    });
+    homeAddDiscard(card, p.id, button);
+    return button;
+}
+
+// Neuer Datensatz (z. B. Problem Report): Felder in der Karte bearbeitbar, offene Pflichtfelder sperren "Anlegen"
+function homeAddItem(p) {
+    const card = $('<section class="hm-acard hm-proposal hm-newitem"></section>').appendTo('#hm-log');
+    $('<h3></h3>').text(p.title || 'Neuer Datensatz').appendTo(card);
+    if(p.reason) $('<p></p>').text(p.reason).appendTo(card);
+
+    const form = $('<div class="hm-fields"></div>').appendTo(card);
+    for(const f of p.fields || []) {
+        const row   = $('<label class="hm-field"></label>').appendTo(form);
+        $('<span></span>').text(f.title + (f.offen ? ' *' : '')).appendTo(row);
+        const value = f.value;
+        let input;
+        if(Array.isArray(f.options) && f.options.length && !Array.isArray(value)) {
+            input = $('<select></select>').append($('<option value=""></option>').text('–'));
+            for(const o of f.options) $('<option></option>').attr('value', o.link).text(o.title).appendTo(input);
+            input.val(value && value.link ? value.link : '');
+        } else if(value && typeof value === 'object') {
+            const titleOf = function(link) {
+                const hit = homeCtx.items.find(function(i) { return i.link === link; });
+                return hit ? hit.title : (link === homeLink ? $('#hm-title').text() : link);
+            };
+            input = $('<span class="hm-fixed"></span>').text(Array.isArray(value) ? value.map(function(v) { return titleOf(v.link); }).join(', ') : titleOf(value.link || '')).attr('title', 'Auswahl, in der Karte nicht änderbar');
+        } else if(f.type === 'Check Box' || typeof value === 'boolean') {
+            input = $('<input type="checkbox">').prop('checked', value === true);
+        } else if(f.type === 'Date') {
+            input = $('<input type="date">').val(value || '');
+        } else if(['Integer', 'Float', 'Money', 'Decimal'].includes(f.type) || typeof value === 'number') {
+            input = $('<input type="number" step="any">').val(value === '' ? '' : value);
+        } else if(/Paragraph/.test(f.type) || String(value).length > 60) {
+            input = $('<textarea rows="3"></textarea>').val(value);
+        } else {
+            input = $('<input type="text">').val(value);
+        }
+        input.attr('data-field', f.fieldId).attr('data-kind', f.type || '').data('original', value).appendTo(row);
+        if(f.offen && input.is('span')) $('<span class="hm-note"></span>').text('Bitte Harmonia den Wert nennen').appendTo(row);
+    }
+
+    const linked = p.linked || {};
+    const items  = linked.many && linked.many.length ? linked.many.length + ' Items über „Betroffene Items“' + (linked.field ? ', erstes im Feld ' + linked.field : '') : (linked.field ? 'Item im Feld ' + linked.field : '');
+    if(items) $('<p class="hm-note"></p>').text('Verknüpfung: ' + items).appendTo(card);
+    if((p.files || []).length) $('<p class="hm-note"></p>').text('Anhänge: ' + p.files.map(function(f) { return f && f.name; }).filter(Boolean).join(', ')).appendTo(card);
+    if((p.images || []).length) $('<p class="hm-note"></p>').text('Bildfelder: ' + p.images.map(function(i) { return i.fieldId; }).join(', ')).appendTo(card);
+
+    const operationId = crypto.randomUUID();
+    const button = $('<button type="button" class="hm-go"></button>').text('Anlegen').prop('disabled', true).appendTo(card);
+
+    const values = function() {
+        const out = {}; let open = false;
+        form.find('[data-field]').each(function() {
+            const elem = $(this), id = elem.attr('data-field'), kind = elem.attr('data-kind'), original = elem.data('original');
+            if(elem.is('span')) return;
+            let v;
+            if(elem.is(':checkbox')) v = elem.prop('checked');
+            else if(elem.is('select')) v = elem.val() ? { link : elem.val() } : '';
+            else if(elem.attr('type') === 'number') v = elem.val() === '' ? '' : Number(elem.val());
+            else v = elem.val();
+            if(v === '' && (p.fields.find(function(f) { return f.fieldId === id; }) || {}).offen) open = true;
+            const same = (v && v.link) ? (original && original.link === v.link) : v === original;
+            if(!same) out[id] = v;
+        });
+        return { fields : out, open };
+    };
+    const refresh = function() { button.prop('disabled', values().open || button.data('running') === true); };
+    form.on('input change', '[data-field]', refresh);
+
+    button.click(function() {
+        const v = values();
+        if(v.open) return;
+        button.data('running', true).prop('disabled', true);
+        form.find('[data-field]').prop('disabled', true);
+        homeRunOp(card, '/shell/actions/create', { operationId, proposalId : p.id, fields : v.fields }, button);
+        card.find('.hm-discard').remove();
+    });
+    homeAddDiscard(card, p.id, button);
+
+    return button.data('enable', function() { return !values().open; });
+}
+
+// Operation ausführen bzw. nachholen und den Stand in der Karte zeigen (dauerhaft, auch nach 15 Minuten oder Neustart)
+function homeRunOp(card, url, body, button) {
+    const status = card.children('.hm-opstatus').length ? card.children('.hm-opstatus') : $('<div class="hm-opstatus hm-note"></div>').appendTo(card);
+    status.text('Wird in Fusion Manage ausgeführt …');
+    $.ajax({ url, method : 'POST', contentType : 'application/json', data : JSON.stringify(body) })
+        .done(function(op) { homeShowOp(card, op); if(button && op.status === 'done') button.remove(); })
+        .fail(function(xhr) {
+            const r = xhr.responseJSON || {};
+            status.text((r.error || ('Fehler ' + xhr.status)) + (r.missing ? ': ' + r.missing.map(function(m) { return m.title; }).join(', ') : ''));
+            if(button) button.data('running', false).prop('disabled', false);
+            card.find('[data-field]').prop('disabled', false);
+        });
+}
+
+function homeShowOp(card, op) {
+    const status = card.children('.hm-opstatus').length ? card.children('.hm-opstatus').empty() : $('<div class="hm-opstatus hm-note"></div>').appendTo(card);
+    const labels = { done : 'Erledigt', created : 'Angelegt, noch nicht vollständig', linked : 'Angelegt und verknüpft, noch nicht vollständig', failed : 'Fehlgeschlagen', 'needs-review' : 'Bitte prüfen', creating : 'Unklar, ob angelegt', reserved : 'Noch nicht ausgeführt' };
+    $('<span></span>').text(labels[op.status] || op.status).appendTo(status);
+    if(op.link) $('<button type="button" class="hm-link"></button>').text('Öffnen').appendTo(status).on('click', function() { homeOpenItem(op.link); });
+    if(op.message) $('<div></div>').text(op.message).appendTo(status);
+    if(op.status === 'done') return;
+    if(op.missing && op.missing.length) $('<div></div>').text('Offen: ' + op.missing.join(', ')).appendTo(status);
+    $('<button type="button" class="hm-go"></button>').text('Nachholen').appendTo(status).on('click', function() {
+        $(this).prop('disabled', true);
+        homeRunOp(card, '/shell/actions/' + op.operationId + '/retry', {});
+    });
+    $('<button type="button" class="hm-link"></button>').text('Erledigt').attr('title', 'Nicht mehr anbieten; der Datensatz in Fusion Manage bleibt').appendTo(status).on('click', function() {
+        $.post('/shell/actions/' + op.operationId + '/dismiss').done(function() { card.remove(); });
+    });
+}
+
+// Offene Vorgänge (Teilerfolg, unklar) beim Laden anzeigen, damit "Nachholen" auch nach Neustart möglich ist
+function homeLoadOpenOps() {
+    $.get('/shell/actions').done(function(r) {
+        $('#hm-log .hm-openop').remove();
+        for(const op of (r && r.operations) || []) {
+            const card = $('<section class="hm-acard hm-proposal hm-openop"></section>').appendTo('#hm-log');
+            $('<h3></h3>').text('Offener Vorgang: ' + op.title).appendTo(card);
+            homeShowOp(card, op);
+        }
+    });
+}
+
+// "Verwerfen" je Vorschlagskarte: Server sperrt den Vorschlag, die Karte wird ausgegraut
+function homeAddDiscard(card, id, button) {
+    $('<button type="button" class="hm-link hm-discard"></button>').text('Verwerfen').appendTo(card).on('click', function() {
+        const link = $(this).prop('disabled', true);
+        $.post('/agent/proposals/' + encodeURIComponent(id) + '/discard')
+            .done(function() { card.addClass('hm-discarded'); button.remove(); link.remove(); card.find('input, select, textarea').prop('disabled', true); })
+            .fail(function(xhr) { link.prop('disabled', false); $('<p class="hm-note"></p>').text((xhr.responseJSON || {}).error || 'Nicht möglich').appendTo(card); });
+    });
 }
 
 function homeScrollLog() {

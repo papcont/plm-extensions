@@ -79,3 +79,6 @@
 #header #shell-search-input:focus { background : rgba(255,255,255,0.16); color : inherit; }
 /* gleiche Höhe und Lage wie die Knöpfe der Kopfleiste (34 px, 4 px Abstand oben) */
 #shell-search-input { font-size : 14px; margin-top : 4px; }
+
+/* Shell-Anlage ohne Bildfelder: Fotos kommen nur über Harmonia (Plan Harmonia §5.4, HARM-021) */
+#shell-create .field:has(.field-value.image) { display : none; }

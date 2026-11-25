@@ -42,12 +42,13 @@ exports.common = {
 
     // "Starten …" in der Kopfleiste (framework/shell.js): legt aus dem geöffneten Datensatz einen neuen an und verknüpft ihn.
     // from/to = Rollen aus workspaceIds, field = Feld im neuen Datensatz, das auf den Ausgangsdatensatz zeigt (je Mandant prüfen),
-    // module = Modul aus settings/catalog.js, das gebucht sein muss.
+    // module = Modul aus settings/catalog.js, das gebucht sein muss. id = feste Kennung für /shell/actions/create,
+    // link.many = Reiter, über den alle Kontext-Items verknüpft werden (nur wenn der Ziel-Workspace ihn hat), imageFields = Bildfelder für Fotos aus Harmonia.
     startActions : [
-        { title : 'Problem Report zu diesem Item' , from : ['items']         , to : 'problemReports', field : 'AFFECTED_ITEM' , module : 'change-quality' },
-        { title : 'Change Request zu diesem Item' , from : ['items']         , to : 'changeRequests', field : 'AFFECTED_ITEM' , module : 'change-quality' },
-        { title : 'Design Review zu diesem Item'  , from : ['items']         , to : 'designReviews' , field : 'ITEM'          , module : 'change-quality' },
-        { title : 'Change Request aus diesem Problem Report', from : ['problemReports'], to : 'changeRequests', field : 'PROBLEM_REPORT', module : 'change-quality' }
+        { id : 'pr-item', title : 'Problem Report zu diesem Item' , from : ['items']         , to : 'problemReports', field : 'AFFECTED_ITEM' , link : { many : 'LINKEDITEMS' }, imageFields : ['IMAGE_1', 'IMAGE_2', 'IMAGE_3'], module : 'change-quality' },
+        { id : 'cr-item', title : 'Change Request zu diesem Item' , from : ['items']         , to : 'changeRequests', field : 'AFFECTED_ITEM' , link : { many : 'LINKEDITEMS' }, module : 'change-quality' },
+        { id : 'dr-item', title : 'Design Review zu diesem Item'  , from : ['items']         , to : 'designReviews' , field : 'ITEM'          , module : 'change-quality' },
+        { id : 'cr-pr', title : 'Change Request aus diesem Problem Report', from : ['problemReports'], to : 'changeRequests', field : 'PROBLEM_REPORT', module : 'change-quality' }
     ],
 
     workspaceIds : {
@@ -1089,7 +1090,8 @@ exports.applications = {
                        mpnField : 'MANUFACTURER_PN', supplierField : 'VENDOR', supplierSource : 'SOURCING', classField : 'CLASS_NAME', classification : true, revisionBias : 'release' }
             }
         },
-        agent : { editableFields : { items : ['DESCRIPTION', 'MATERIAL', 'MANUFACTURER_PN', 'ITEM_WEIGHT'] } }
+        // memoryFields: Item-Gedächtnis (Abschnitt "Harmonia Memory"), z. B. { summary : 'AI_MEMORY_SUMMARY', source : 'AI_MEMORY_SOURCE', version : 'AI_MEMORY_VERSION', updated : 'AI_MEMORY_LAST_UPDATED' }; null = aus
+        agent : { memoryFields : null, editableFields : { items : ['DESCRIPTION', 'MATERIAL', 'MANUFACTURER_PN', 'ITEM_WEIGHT'] } }
     },
     portal : {
         workspaceId      : null,  // uses common.workspaceIds.items per default

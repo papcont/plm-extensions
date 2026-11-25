@@ -47,7 +47,9 @@ block body
 
                 #hm-item.hidden
                     header#hm-head
-                        span#hm-workspace
+                        .hm-head-row
+                            button#hm-back.hm-link.hidden(type='button')
+                            span#hm-workspace
                         h1#hm-title
 
                     #hm-todo
@@ -71,7 +73,7 @@ block body
                         span#hm-sel-title
                         span#hm-sel-stock.hm-chip.hidden
                         button#hm-sel-open.hm-link(type='button') Öffnen
-                        button#hm-sel-ask.hm-link.hm-agent-only(type='button') Harmonia fragen
+                        button#hm-sel-ask.hm-link.hm-agent-only(type='button' title='Strg- oder Umschalt-Klick in der Stückliste wählt mehrere Teile') Zu Harmonia hinzufügen
                         button#hm-sel-pr.hm-link.hidden(type='button') Problem Report …
                         span.hm-grow
                         button#hm-sel-clear.hm-link(type='button' aria-label='Auswahl aufheben') ×
@@ -98,13 +100,14 @@ block body
                         button.hm-ask(type='button') Was ist betroffen, wenn ich dieses Teil ändere?
                         button.hm-ask(type='button') Fasse das Item kurz zusammen.
                 form#hm-form
-                    #hm-focus.hidden
-                        span.hm-todo-label Bezug
-                        span#hm-focus-title
-                        button#hm-focus-clear.hm-link(type='button' aria-label='Bezug entfernen') ×
+                    //- Kontext der Frage: geöffnetes Item (abwählbar), hinzugefügte Teile, Dateien (Plan Harmonia §4.5, §5.1)
+                    #hm-context.hidden(aria-label='Kontext für Harmonia')
                     label.hm-sr(for='hm-input') Frage an Harmonia
                     textarea#hm-input(rows='2' maxlength='4000' placeholder='Frage an Harmonia …')
                     .hm-form-row
+                        button#hm-attach.hm-link(type='button' title='Foto oder Dokument hinzufügen: JPG, PNG, PDF, Word, Excel (auch Ziehen oder Einfügen)') Datei …
+                        input#hm-file.hm-sr(type='file' accept='image/*,application/pdf,.docx,.xlsx' tabindex='-1' aria-hidden='true')
+                        span.hm-grow
                         label.hm-deep
                             input#hm-deep(type='checkbox')
                             |  Tiefe Analyse

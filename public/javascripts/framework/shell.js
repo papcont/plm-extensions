@@ -156,5 +156,39 @@ function shellStart(action, link) {
         createContextItemFields : [action.field],
         afterCreation           : function(id, newLink) { $('#shell-create, #overlay').hide(); shellOpen(newLink); }
     });
+    // Speichern über den gemeinsamen Anlage-Endpunkt (Plan Harmonia §5.4): Ziel und Verknüpfung bestimmt der Server aus actionId.
+    // Eine operationId je Dialog: Doppelklick oder Wiederholung legt nicht doppelt an.
+    const operationId = crypto.randomUUID();
+    $('#shell-create-action-save').off('click').on('click', function() {
+        const elemContent = $('#shell-create-content');
+        if(!validateForm(elemContent)) { showErrorMessage('Fehler', 'Bitte Pflichtfelder prüfen'); return; }
+        const button = $(this).addClass('disabled');
+        $.ajax({ url : '/shell/actions/create', method : 'POST', contentType : 'application/json',
+                 data : JSON.stringify({ operationId, actionId : action.id, contextLink : link, fields : shellTypedFields(elemContent) }) })
+            .done(function(op) {
+                if(op.link) { $('#shell-create, #overlay').hide(); shellOpen(op.link); }
+                if(op.status !== 'done') showErrorMessage('Nicht vollständig', op.message || ('Offen: ' + (op.missing || []).join(', ')));
+            })
+            .fail(function(xhr) {
+                const r = xhr.responseJSON || {};
+                showErrorMessage('Anlegen nicht möglich', (r.error || 'Fehler') + (r.missing ? ': ' + r.missing.map(function(m) { return m.title; }).join(', ') : ''));
+            })
+            .always(function() { button.removeClass('disabled'); });
+    });
     $('#shell-create').show();   // .dialog ist per CSS ausgeblendet
+}
+
+// Formularwerte des Frameworks als typisierte Werte (Text, Zahl, true/false, JJJJ-MM-TT, { link }, [{ link }]); Bildfelder gibt es hier nicht
+function shellTypedFields(elemParent) {
+    const out = {};
+    for(const f of getFieldValues(elemParent)) {
+        let v = f.value;
+        if(v === null || v === undefined || v === '' || f.type === 'image') continue;
+        if(f.type === 'checkbox') v = (v === 'true');
+        else if(['radio', 'single-select', 'buom'].includes(f.type)) v = { link : v };
+        else if(f.type === 'multi-select') v = v.map(function(l) { return { link : l }; });
+        else if(f.type === 'date') v = String(v).replace(/\//g, '-');
+        out[f.fieldId] = v;
+    }
+    return out;
 }
