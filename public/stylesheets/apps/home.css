@@ -203,3 +203,5 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 #hm-list .panel-content { gap : 0; padding : 2px 0; }
 #hm-list .panel-content .tile { height : 28px; }
 #hm-list .panel-content .tile-details { height : 28px; }
+#hm-bookmark[aria-pressed='true'] { color : var(--c-ink); }
+#hm-bookmark:disabled { color : var(--c-faint); cursor : default; text-decoration : none; }

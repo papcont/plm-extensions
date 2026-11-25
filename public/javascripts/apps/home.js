@@ -50,6 +50,20 @@ $(document).ready(function() {
         homeApplyParts();
     });
 
+    // Lesezeichen des geöffneten Items: Stand aus /plm/bookmarks, Umschalten per add-/remove-bookmark
+    $('#hm-bookmark').click(function() {
+        const elem = $(this), link = homeLink, on = elem.attr('aria-pressed') === 'true';
+        elem.prop('disabled', true);
+        $.get(on ? '/plm/remove-bookmark' : '/plm/add-bookmark', on ? { dmsId : link.split('/')[6] } : { dmsId : link.split('/')[6], comment : ' ' })
+            .done(function(response) {
+                if(homeLink !== link) return;
+                if(response && response.error) return homeSetBookmark(on, 'Lesezeichen konnte nicht geändert werden');
+                homeSetBookmark(!on);
+                if(typeof settings !== 'undefined' && settings.bookmarks) settings.bookmarks.load();
+            })
+            .fail(function() { if(homeLink === link) homeSetBookmark(on, 'Lesezeichen konnte nicht geändert werden'); });
+    });
+
     $('#hm-history-toggle').click(function() {
         const show = $('#hm-history').hasClass('hidden');
         $('#hm-history').toggleClass('hidden', !show);
@@ -131,6 +145,12 @@ function homeOpenItem(link) {
     $('#hm-status').addClass('hidden');
     $('#hm-confirm').addClass('hidden').empty();
     $('#hm-history-toggle').addClass('hidden');
+    $('#hm-bookmark').prop('disabled', true);
+    $.get('/plm/bookmarks', { timestamp : Date.now() }, function(response) {
+        if(homeLink !== link) return;
+        const list = (response && response.data && response.data.bookmarks) || [];
+        homeSetBookmark(list.some(function(entry) { return entry.item && entry.item.link === link; }));
+    });
     $('#hm-map').empty();
     homeHideHistory();
 
@@ -189,9 +209,14 @@ function homeOpenItem(link) {
 
 function homeInsertDetails(link) {
     insertDetails(link, {
-        id : 'details', headerLabel : 'Details', contentSize : 'xs', editable : false, bookmark : true, hideComputed : true, toggles : true,
+        id : 'details', headerLabel : 'Details', contentSize : 'xs', editable : false, hideComputed : true, toggles : true,
         collapseContents : false, useCache : false, sectionsEx : config.detailsSectionsEx || []
     });
+}
+
+function homeSetBookmark(on, error) {
+    $('#hm-bookmark').prop('disabled', false).attr('aria-pressed', String(on))
+        .text(on ? '★ Lesezeichen' : '☆ Lesezeichen setzen').attr('title', error || (on ? 'Lesezeichen entfernen' : 'Als Lesezeichen merken'));
 }
 
 // Statuswechsel ist in PLM nicht rücknehmbar: die Auswahl schlägt ihn nur vor, "Abbrechen" hat den Fokus.
