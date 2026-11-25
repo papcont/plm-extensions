@@ -18,6 +18,7 @@ $(document).ready(function() {
 
     setApplicationLabels();
     setUIEvents();
+    enableKeyboard();
     insertMenu();
 
     workspaces = config.mappingTables.types;
@@ -193,6 +194,25 @@ function setUIEvents() {
         $('#mcad-sync').hide();
         pendingGridSaveProcesses = workspaces.length;
         for(let workspace of workspaces) saveGridData(workspace.id);
+    });
+
+}
+// Framework buttons and tabs are divs: make them reachable with the Tab key and usable with Enter / Space
+function enableKeyboard() {
+
+    let timer = null;
+    let apply = function() {
+        $('#header .button, #main .button').not('[tabindex]').not('.panel-search').attr('tabindex', 0).attr('role', 'button');
+        $('#tabs > div').not('[tabindex]').attr('tabindex', 0).attr('role', 'tab');
+    };
+
+    new MutationObserver(function() { clearTimeout(timer); timer = setTimeout(apply, 200); }).observe(document.body, { childList : true, subtree : true });
+
+    $(document).on('keydown', '.button[tabindex], #tabs > div[tabindex]', function(e) {
+        if(e.target !== this) return;   // typing in a field inside a button
+        if((e.key !== 'Enter') && (e.key !== ' ')) return;
+        e.preventDefault();
+        $(this).click();
     });
 
 }
