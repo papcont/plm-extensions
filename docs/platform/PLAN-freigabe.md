@@ -115,6 +115,29 @@ Jeder Schritt erst nach Generationsprüfung; „Nachholen“ führt nur fehlende
 - Skill `harmonia/skills/freigabe-pruefen.md` (Werkzeuge `get_item`, `get_bom`, `check_data_quality`, `check_release`, `propose_release`; Modul `change-quality`), erklärt Befunde und schlägt Weg und Reihenfolge vor.
 - Tests: Skill lädt mit den neuen Werkzeugen, `check_release` mit simuliertem FM, Karte und Öffnen der Ansicht im Browser.
 
+### B10 Fehler und Sperren erklären (Wunsch des Nutzers, 26.11.2026)
+Anlass: FM meldet z. B. „There has been a problem running a custom action (Lean Change Orders WF Actions) … Error reference: 1057“. Die Ursache steht weder in der Meldung noch an einer anderen Stelle, die der Nutzer sieht. Auch im Skript-Editor muss man raten. Harmonia soll in Klartext sagen, **was** fehlt oder sperrt, **woher** das kommt und **was** zu tun ist.
+- **Einstieg:**
+  - Jede Fehlermeldung aus FM in Startseite, Freigabe-Ansicht und Shell-Karten bekommt „Warum?“. Das übergibt Item, versuchte Aktion (Übergangs-Link), HTTP-Status und Meldungstext an Harmonia.
+  - Freie Frage im Chat mit Item im Kontext („Warum ist das gesperrt?“, „Warum kann ich nicht freigeben?“).
+- **Neues Lesewerkzeug `explain_problem`** (`services/ai/agent/tools.js`, schreibt nie). Eingabe `{ item : link, transition? : link, status?, message? }`. Der Server sammelt mit dem Token der Person:
+  1. **Zustand und Sperre:** Workflow-Zustand, `itemLocked`, Lebenszyklus, Arbeitsversion.
+  2. **Übergänge:** die für die Person angebotenen Übergänge. Fehlt der gewünschte, sagt Harmonia das (Berechtigung oder Zustand).
+  3. **Pflichtfelder:** Validatoren `required` gegen die aktuellen Werte, mit Feldnamen und Abschnitt.
+  4. **In diesem Zustand gesperrte Abschnitte:** Abschnitte mit Workflow-Sperre. Die REST-Meldung „Could not find section …“ wird so übersetzt.
+  5. **Übergangsdefinition** aus `/api/rest/workflows/<ws>.json`: Bedingungs-, Validierungs- und Aktionsskript-ID, Pflichtkommentar.
+  6. **Skriptquelle** dieser Skripte, nur lesend und nur, wenn die Person sie lesen darf (sonst 403 → Erklärung ohne Skript). Schutz der Zugangsdaten:
+     - Der Server entfernt vor der Übergabe an das Modell jede Zeile mit Zugangsdaten-Mustern (secret, client id, token, password, authorization, bearer, api key) und ersetzt sie durch `[ausgeblendet]`.
+     - Ein Test belegt, dass kein Wert aus der Testkonfiguration im Prompt landet.
+  7. **Lebenszyklus-Freischaltung** je Change-Workspace (Übergang `workspaces`). Die Meldung „no lifecycle transitions are available“ wird so übersetzt.
+- **Muster für bekannte Meldungen** (Handpflege in `harmonia/wissen/<mandant>.md`, je Eintrag Meldung, Ursache, Beleg und Abhilfe), zuerst die aus S0:
+  - „Expected: [APPROVED]“ beim LCO-„Approve“: Das Skript schaltet in einem Lauf „Upon (final) Approval“ und „Close“. Tritt auf, wenn „Responsible“ leer ist; Abhilfe: „Responsible“ vor „Submit to Approvers“ setzen.
+  - „not a working version“: Der Link zeigt auf eine freigegebene Revision. Die Arbeitsversion steht in `/versions`.
+  - „Could not find section“: Der Abschnitt ist in diesem Zustand gesperrt.
+  - 412: Jemand hat das Item inzwischen geändert.
+- **Antwortform:** Ursache in einem Satz, Beleg (Feld, Zustand, Skriptzeile mit Nummer), Abhilfe als konkrete Schritte, dazu ein Vorschlag mit Klick, wo möglich (z. B. Feld setzen über `propose_change`). Harmonia trennt „belegt“ von „vermutet“. Die Fehlerreferenz (z. B. 1057) kann sie nicht auflösen, weil das Server-Log von Autodesk nicht abrufbar ist, und sagt das.
+- **Skill** `harmonia/skills/fehler-erklaeren.md` (Werkzeuge `get_item`, `explain_problem`, `propose_change`). Er ist für alle Workspaces freigegeben, nicht nur für Freigaben.
+
 ### B9 Shell (FREIGABE-011)
 `settings/contelosuxdemo.js` bekommt die **vollständige** gewünschte `startActions`-Liste (PR zu Item, Design Review zu Item, „Freigeben …“ als `lco-release`) und die Rolle `leanChangeOrders : 1033`. `cr-item` und `cr-pr` entfallen für contelosuxdemo (F2, FREIGABE-R2-002). Ein Test prüft das zusammengeführte `app.locals.shell.start` für contelosuxdemo: keine Aktion mit Ziel Change Request oder Change Order, Release vorhanden.
 
@@ -127,6 +150,7 @@ Jeder Schritt erst nach Generationsprüfung; „Nachholen“ führt nur fehlende
 | S2 | B7 Meine Freigaben | ja (auf Klick) |
 | S3 | A1/A2 Skriptkorrektur und Validierung in FM; **gesperrt bis A3-Vorbedingung erfüllt** | Konfiguration |
 | S4 | B8 Harmonia-Skill | nein |
+| S5 | B10 Fehler und Sperren erklären (unabhängig von S1–S4, kann vorgezogen werden) | nein |
 
 ## 7. Nicht-Ziele
 
@@ -161,6 +185,10 @@ Jeder Schritt erst nach Generationsprüfung; „Nachholen“ führt nur fehlende
 22. Dieselbe Vorprüfung aus zwei Tabs mit gleicher Auswahl und verschiedenen `operationId` → ein LCO; mit anderer Auswahl → 409.
 23. Request ohne Pflichtfeld oder mit leerem `APPROVERS` bei einer Änderung wird vor dem Anlegen abgelehnt, auch wenn die Oberfläche umgangen wird.
 24. „Nachholen“ funktioniert auch, nachdem die Vorprüfung abgelaufen und gelöscht ist.
+25. „Warum?“ an der LCO-Meldung „Expected: [APPROVED]“ nennt als Ursache das leere „Responsible“ mit Verweis auf die Skriptzeile und schlägt vor, es vor der Abgabe zu setzen.
+26. „Warum ist das gesperrt?“ an einem Item mit leerem Pflichtfeld nennt Feld und Abschnitt; an einem Item im gesperrten Zustand nennt es Zustand und gesperrte Abschnitte.
+27. Kein Wert aus Zugangsdaten-Zeilen eines Skripts erscheint im Prompt, in der Antwort oder im Log (Test mit präpariertem Skript).
+28. Darf die Person keine Skripte lesen, erklärt Harmonia ohne Skript und sagt, dass die Skriptquelle fehlt.
 
 ## 9. Prüfung
 

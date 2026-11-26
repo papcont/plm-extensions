@@ -15,6 +15,8 @@ Probe zu `docs/platform/PLAN-freigabe.md` §6 S0. Alle Aufrufe auf contelosuxdem
 | LCO 2 „Erstfreigabe Baugruppe + Kinder“ | 1033/34447 | Closed |
 | LCO 3 „Änderung mit Freigeber“ | 1033/34452 | **Review**, offen zum Nachstellen von Befund 9 |
 | LCO 4 „Änderung (Revise, Production Revision)“ | 1033/34454 | Closed; Baugruppe danach B (Arbeitsversion 34456), PRT-03 danach 3 (Arbeitsversion 34455) |
+| S0-PRT-05 | 57/34457 | Released A über LCO 5, Arbeitsversion 34459 |
+| LCO 5 „Freigeber mit Responsible“ | 1033/34458 | Closed (Approve über den Umweg, danach Close) |
 
 ## Ergebnisse
 
@@ -57,7 +59,13 @@ Probe zu `docs/platform/PLAN-freigabe.md` §6 S0. Alle Aufrufe auf contelosuxdem
    - **Abgabe:** „Submit to Approvers“ (1777) läuft synchron, der LCO steht danach in „Review“ und `PENDING_APPROVALS` ist gesetzt.
    - **Freigabe:** „Approve“ (1780) bricht mit **409** ab. Quelle ist das Aktionsskript „Lean Change Orders WF Actions“, Meldung „Item is not in correct state. Current state: [REVIEW]. Expected: [APPROVED]“, Fehlerreferenz 1056.
    - **Weitere Aktionen:** Angeboten werden nur Approve, Cancel (Kommentar Pflicht) und Return (Kommentar Pflicht). „Upon (final) Approval“ (1789) ist nicht direkt erreichbar.
-   - **Offen:** Ob das auch beim Klick in der FM-Oberfläche passiert, ist nicht geprüft (LCO 3 steht bereit).
+   - **In der Oberfläche bestätigt:** Ein Klick auf „Approve“ an LCO-000012 (1033/34452) bringt dieselbe Meldung (Fehlerreferenz 1057). Am API-Zugriff liegt es also nicht.
+   - **Ursache** (Skript 1047, nur gelesen): Im Fall `APPROVE` ruft `performFinalApproval()` zuerst `performWorkflowTransitionByCustomID('UPON_FINAL_APPROVAL')`. Ist `IMPLEMENTATION_RESPONSIBLE` leer, ruft `skipImplementation()` im selben Lauf noch `'CLOSE'`. FM prüft „Close“ gegen den noch gültigen Zustand Review und bricht ab. Bei „Perform Direct Approval“ läuft das Skript schon im Zustand Approved, deshalb geht es dort.
+   - **Umweg ohne Skriptänderung (belegt mit LCO 5, 1033/34458):** „Responsible“ (`IMPLEMENTATION_RESPONSIBLE`) beim Anlegen setzen.
+     - Ablauf: Submit to Approvers → Approve → „Upon (final) Approval“ läuft durch, der LCO steht auf Approved und das Teil ist Released A.
+     - Danach ist „Close“ (1788) ein eigener Schritt.
+     - In Review ist der Abschnitt gesperrt: Ein späteres Setzen scheitert mit „Could not find section 2327“.
+   - **Aufräumen:** LCO 3 wurde abgebrochen (Cancel, mit Kommentar).
 10. **Direkte Freigabe läuft asynchron:**
     - **Antwort:** „Perform Direct Approval“ (1778) antwortet mit **202** und `location: /api/v3/task-chains/<id>`. Die Kette enthält je Item eine Aufgabe `RELEASE` (mit `transitionId` und `nextReleaseOverrideValue`) und am Ende `WORKFLOW_TRANSITION`.
     - **Ende erkennen:** Bei 4 Items dauerte es etwa 3 Sekunden. Danach antwortet `GET` auf die Task-Chain mit **204**; das ist das Ende-Signal. Ob ein Fehlschlag anders aussieht, ist nicht geprüft.
