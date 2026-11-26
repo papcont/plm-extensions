@@ -13,7 +13,7 @@ Probe zu `docs/platform/PLAN-freigabe.md` §6 S0. Alle Aufrufe auf contelosuxdem
 | S0-PRT-04 | 57/34453 | Unreleased, in LCO 3 |
 | LCO 1 „Pre-Release“ | 1033/34445 | Closed |
 | LCO 2 „Erstfreigabe Baugruppe + Kinder“ | 1033/34447 | Closed |
-| LCO 3 „Änderung mit Freigeber“ | 1033/34452 | **Review**, offen zum Nachstellen von Befund 9 |
+| LCO 3 „Änderung mit Freigeber“ | 1033/34452 | Cancelled (Approve scheiterte, Befund 9) |
 | LCO 4 „Änderung (Revise, Production Revision)“ | 1033/34454 | Closed; Baugruppe danach B (Arbeitsversion 34456), PRT-03 danach 3 (Arbeitsversion 34455) |
 | S0-PRT-05 | 57/34457 | Released A über LCO 5, Arbeitsversion 34459 |
 | LCO 5 „Freigeber mit Responsible“ | 1033/34458 | Closed (Approve über den Umweg, danach Close) |
@@ -107,5 +107,6 @@ Probe zu `docs/platform/PLAN-freigabe.md` §6 S0. Alle Aufrufe auf contelosuxdem
 - **B6 Schritt 5 (Endprüfung):** Der Einzel-PUT mit `If-Match` je Item ist belegt; der Bulk-PATCH hat keine Prüfung je Item. Das Restfenster zwischen letzter Prüfung und Übergang 1778 bleibt (Risiko unverändert).
 - **B6 Schritt 6:** Task-Chain abfragen, bis 204 kommt; danach `/versions` je Item lesen (Revision und Zustand) und den LCO-Zustand (`Closed` ist zulässig).
 - **B7 „Meine Freigaben“:** Kein Paging nötig. Bei `recalculating : true` den Hinweis „wird aktualisiert“ zeigen.
-- **B7 Entscheiden:** Erst nutzbar, wenn Befund 9 im Mandanten behoben ist (Skriptkorrektur gehört zu S3, das wegen des Klartext-Secrets gesperrt ist).
+- **B5/B7 Freigeber-Weg:** Bis zur Skriptkorrektur (S3) setzt der Assistent bei einer Änderung „Responsible“ beim Anlegen (Umweg aus Befund 9). Danach braucht der LCO nach Approved noch „Close“. Die Liste „Meine Freigaben“ zeigt solche LCOs bis dahin mit dem Hinweis „abschließen“.
+- **B10 Fehler erklären:** neu im Plan (Wunsch des Nutzers); Befund 9 ist der erste Eintrag im Musterkatalog.
 - **F1 Freigeber:** Zuordnung Person → Lookup-Option klären (Befund 13).
