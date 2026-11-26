@@ -77,6 +77,7 @@ test('Fingerabdruck erkennt andere Transition-IDs gleicher Anzahl', () => {
 });
 
 test('Abgeschaltet ohne Dienstkonto-Token: Abmeldung bleibt ausstehend, Registrierung gelöscht', async () => {
+    process.env.ERP_WEBHOOK_AUTOREGISTER = 'true';   // altes Verhalten nur mit ausdrücklichem Schalter
     dataStore.setTenant(T1);
     regs.save('fp', 'https://cb', [{ transitionId : 1778, hookId : 'h1' }, { transitionId : 1787, hookId : 'h2' }]);
     const app = { locals : { tenant : 'T', erpServiceAccountEmail : 'svc@x.de', clientId : 'c', applications : { erp : { leanChangeOrderWebhook : { transitionIds : [1778], callbackUrl : 'https://cb' } } } } };
@@ -84,6 +85,40 @@ test('Abgeschaltet ohne Dienstkonto-Token: Abmeldung bleibt ausstehend, Registri
     assert.deepEqual(result, { done : false, pending : 2 });
     assert.equal(regs.get(), null);
     assert.deepEqual(regs.getCleanup().map(p => p.hookId).sort(), ['h1', 'h2']);
+    delete process.env.ERP_WEBHOOK_AUTOREGISTER;
+});
+
+// Schritt 0 PLAN-integration (PLAT-INT-008/013): ohne Schalter keine Anfrage an Autodesk und kein geänderter Zustand
+test('Schalter aus: Start-Abgleich fasst weder Autodesk noch gespeicherte Registrierung an', async () => {
+    delete process.env.ERP_WEBHOOK_AUTOREGISTER;
+    dataStore.setTenant(T1);
+    regs.clear(); regs.setCleanup([]);
+    regs.save('fp', 'https://cb', [{ transitionId : 1778, hookId : 'h1' }]);
+    const calls = [], orig = { get : manager._http.get, post : manager._http.post, delete : manager._http.delete };
+    for(const m of ['get', 'post', 'delete']) manager._http[m] = async (...a) => { calls.push(m); throw new Error('darf nicht aufgerufen werden'); };
+    try {
+        const app = { locals : { tenant : 'T', erpServiceAccountEmail : 'svc@x.de', clientId : 'c', applications : { erp : { leanChangeOrderWebhook : { transitionIds : [1778], callbackUrl : 'https://cb' } } } } };
+        assert.deepEqual(await manager.ensureWebhooksRegistered(app, false), { skipped : true });
+        assert.deepEqual(await manager.ensureWebhooksRegistered(app, true), { skipped : true });
+        assert.deepEqual(calls, []);
+        assert.deepEqual(regs.get().registrations.map(r => r.hookId), ['h1'], 'Registrierung unverändert');
+        assert.deepEqual(regs.getCleanup(), [], 'nichts zum Löschen vorgemerkt');
+    } finally { Object.assign(manager._http, orig); }
+});
+
+test('Schalter aus: Aufräumen (z. B. nach Dienstkonto-Login) sendet kein DELETE; nur ausdrückliche Admin-Aktion räumt auf', async () => {
+    delete process.env.ERP_WEBHOOK_AUTOREGISTER;
+    dataStore.setTenant(T1);
+    regs.setCleanup([]);
+    regs.addCleanup(['h9'], 'test');
+    const app = { locals : { tenant : 'T', erpServiceAccountEmail : 'svc@x.de', clientId : 'c' } };
+    const result = await manager.runCleanup(app);
+    assert.equal(result.skipped, true);
+    assert.deepEqual(regs.getCleanup().map(p => p.hookId), ['h9'], 'Vormerkung bleibt');
+    const forced = await manager.runCleanup(app, { force : true });   // ohne Dienstkonto-Token bleibt es ausstehend, aber der Versuch läuft
+    assert.equal(forced.skipped, undefined);
+    assert.equal(forced.pending, 1);
+    regs.setCleanup([]);
 });
 
 test('Dienstkonto-Token: gleichzeitige Transfers tauschen das Refresh-Token nur einmal (PLAT-REV-016)', async () => {

@@ -126,6 +126,12 @@ router.get('/webhooks/cleanup-status', require('../lib/admin-auth').requireSyste
     res.json({ success: true, data: { pending: pending.length, entries: pending.map(function(p) { return { hookId: p.hookId, reason: p.reason || '', attempts: p.attempts || 0, since: p.since || null }; }) } });
 });
 
+// Vorgemerkte Abmeldungen ausdrücklich abarbeiten (auch ohne ERP_WEBHOOK_AUTOREGISTER), nur Systemadministratoren
+router.post('/webhooks/cleanup', require('../lib/admin-auth').requireSystemAdmin, async function(req, res) {
+    try { res.json({ success: true, data: await webhookManager.runCleanup(req.app, { force: true }) }); }
+    catch (error) { res.status(500).json({ success: false, message: 'Abmeldung fehlgeschlagen' }); }
+});
+
 router.post('/webhooks/unregister/:hookId', require('../lib/admin-auth').requireSystemAdmin, async function(req, res) {
     try {
         await webhookManager.unregisterWebhook(req, req.params.hookId);

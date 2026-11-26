@@ -134,9 +134,18 @@ async function hookExists(fakeReq, hookId) {
 
 // Ausstehende Abmeldungen abarbeiten (beim Start und nach Login des Dienstkontos). Ohne Dienstkonto-Token bleiben sie
 // „ausstehend“ und werden als Warnung gemeldet; „erledigt“ erst, wenn alle bekannten Hooks weg sind (PLAT-032).
-async function runCleanup(app) {
+// Automatischer Abgleich mit Autodesk (Registrieren, Ersetzen, Abmelden) nur mit ausdrücklichem Schalter je Installation
+// (PLAN-integration Schritt 0, PLAT-INT-007/008/013). Aus = keine Anfrage an Autodesk und keine Änderung am gespeicherten Zustand.
+function autoRegisterEnabled() { return process.env.ERP_WEBHOOK_AUTOREGISTER === 'true'; }
+
+// opts.force: ausdrücklich ausgelöste Admin-Aktion (POST /erp/webhooks/cleanup), gilt auch ohne Schalter
+async function runCleanup(app, opts) {
     const pending = registrations.getCleanup();
     if (!pending.length) return { done: true, pending: 0 };
+    if (!autoRegisterEnabled() && !(opts && opts.force)) {
+        console.log(' ERP: ' + pending.length + ' Webhook-Abmeldung(en) vorgemerkt, automatisches Aufräumen aus (ERP_WEBHOOK_AUTOREGISTER) - nur per Admin-Aktion');
+        return { done: false, pending: pending.length, skipped: true };
+    }
     let headers;
     try { headers = await getServiceHeaders({ app: app }); }
     catch (error) {
@@ -161,6 +170,11 @@ async function runCleanup(app) {
 // Beim Serverstart (app.js): Registrierung mit der Konfiguration abgleichen. enabled=false (Modul integration aus oder
 // kein Secret) -> vorhandene Hooks abmelden. Sonst bei jeder Abweichung oder fehlendem Hook alt abmelden, neu registrieren.
 async function ensureWebhooksRegistered(app, enabled) {
+
+    if (!autoRegisterEnabled()) {
+        console.log(' ERP: Webhook-Abgleich beim Start aus (ERP_WEBHOOK_AUTOREGISTER nicht "true") - keine Anfrage an Autodesk');
+        return { skipped: true };
+    }
 
     const config = app.locals.applications.erp && app.locals.applications.erp.leanChangeOrderWebhook;
     const stored = registrations.get();
@@ -208,6 +222,6 @@ function getWebhookSecret() {
     return typeof process.env.LEAN_CO_WEBHOOK_SECRET === 'string' ? process.env.LEAN_CO_WEBHOOK_SECRET : '';
 }
 
-module.exports = { registerTransitionWebhooks, unregisterWebhook, getServiceHeaders, verifySignature, ensureWebhooksRegistered, getWebhookSecret, fingerprint, runCleanup };
+module.exports = { registerTransitionWebhooks, unregisterWebhook, getServiceHeaders, verifySignature, ensureWebhooksRegistered, getWebhookSecret, fingerprint, runCleanup, autoRegisterEnabled };
 module.exports._http = axios;   // Test-Naht (test/platform/erp-state.test.js)
 module.exports._resetServiceToken = function() { serviceToken = null; serviceExchange = null; };
