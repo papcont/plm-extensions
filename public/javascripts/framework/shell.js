@@ -59,6 +59,7 @@ if(shellEmbedded) $(function() {
     check();
     new MutationObserver(check).observe(bar, { childList : true, subtree : true, attributes : true, attributeFilter : ['class', 'style'] });
     if(document.getElementById('header')) new MutationObserver(check).observe(document.getElementById('header'), { attributes : true, attributeFilter : ['class'] });
+    new MutationObserver(check).observe(document.body, { attributes : true, attributeFilter : ['class'] });   // z. B. screen-landing blendet Knöpfe per CSS aus
 });
 
 // Sprache der eigenen Oberfläche (Shell, Startseite, Harmonia), je Browser gemerkt; Framework-Panels bleiben unverändert

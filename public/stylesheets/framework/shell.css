@@ -194,24 +194,30 @@ html.shell-embed-side.shell-side-no-viewer.shell-app-service #panel { left : 0 !
 html.shell-embedded .panel-title, html.shell-embedded .panel-title-main { font-size : 13px; font-weight : 600; }
 /* Alle Knöpfe und Eingaben einer Familie gleich (nicht nur in Panelköpfen): 26 px, Text 12/600, Icon 26×26 bei 16 px.
    :not(#header-toolbar) lässt die schmale App-Leiste oben wie die Kopfleiste der Startseite (28 px) */
-html.shell-embedded :not(#header-toolbar) > .button { box-sizing : border-box; font-size : 12px; font-weight : 600; height : 26px; line-height : 24px; min-height : 26px; }
-html.shell-embedded :not(#header-toolbar) > .button.icon { font-size : 16px; min-width : 26px; padding : 0; width : 26px; }
-html.shell-embedded :not(#header-toolbar) > .button.with-icon::before { font-size : 16px; }
+html.shell-embedded :not(#header-toolbar):not(.panel-search) > .button { box-sizing : border-box; font-size : 12px; font-weight : 600; height : 26px; line-height : 24px; min-height : 26px; padding-bottom : 0; padding-top : 0; }
+html.shell-embedded :not(#header-toolbar):not(.panel-search) > .button.icon { font-size : 16px; min-width : 26px; padding : 0; width : 26px; }
+html.shell-embedded :not(#header-toolbar):not(.panel-search) > .button.with-icon::before { font-size : 16px; }
 html.shell-embedded .panel-search { box-sizing : border-box; height : 26px; min-height : 26px; }
 html.shell-embedded .panel-search > .button { font-size : 15px; height : 20px; line-height : 20px; min-height : 20px; min-width : 20px; width : 20px; }
 html.shell-embedded .panel-search input, html.shell-embedded .panel-content select, html.shell-embedded .panel-content input[type=text] { font-size : 12px; }
 html.shell-embedded .panel-search > input { height : 20px; line-height : 20px; min-height : 20px; }
-html.shell-embedded #header-toolbar > .button { box-sizing : border-box; font-size : 13px; height : 28px; line-height : 26px; }
-html.shell-embedded .panel-content th, html.shell-embedded .panel-content td { font-size : 12px; }
+html.shell-embedded #header-toolbar > .button { box-sizing : border-box; font-size : 13px; height : 28px; line-height : 26px; padding-bottom : 0; padding-top : 0; }
+html.shell-embedded #header-toolbar > :is(select, input) { box-sizing : border-box; height : 28px !important; min-height : 28px !important; }   /* Auswahl/Suche in der App-Leiste wie deren Knöpfe */
+html.shell-embedded :is(th, td) { font-size : 12px !important; }   /* alle Tabellen, nicht nur in .panel-content (ERP 14 px, Sourcing 13 px) */
 html.shell-embedded .tabs > div { font-size : 13px; font-weight : 600; }
-html.shell-embedded .tile-title { font-size : 13px; }
+html.shell-embedded .tile-title { font-size : 13px !important; font-weight : 600 !important; }   /* Apps setzen 14–18 px / 700–800 per Selektor */
 /* Spaltenansicht Service-Portal: auch Abstände wie unsere Spalten (Startseite: 1px-Linien statt 16/24 px Rand) */
 html.shell-embed-side.shell-app-service #main { --border-v : 8px; --border-h : 12px; }
 /* Hauptknöpfe (.button.default) in unserem Akzent wie .hm-go der Startseite, Text in Papierfarbe (Kontrast auch im Dunkeln) */
-html.shell-embedded body { --color-blue-500 : var(--c-accent); --color-blue-600 : color-mix(in srgb, var(--c-accent) 85%, #000); --color-blue-400 : color-mix(in srgb, var(--c-accent) 85%, #fff); }
 html.shell-embedded .button.default:not(.disabled), html.shell-embedded #header.dark .button.default:not(.disabled) { background : var(--c-accent) !important; border-color : var(--c-accent) !important; color : var(--c-paper) !important; }   /* custom.css setzt sonst Corporate-Blau fest, im Dunkeln zu dunkel */
-html.shell-embedded .button.default:not(.disabled):hover, html.shell-embedded #header.dark .button.default:not(.disabled):hover { background : var(--color-blue-600) !important; border-color : var(--color-blue-600) !important; }
+html.shell-embedded .button.default:not(.disabled):hover, html.shell-embedded #header.dark .button.default:not(.disabled):hover { background : color-mix(in srgb, var(--c-accent) 85%, #000) !important; border-color : color-mix(in srgb, var(--c-accent) 85%, #000) !important; }
+html.shell-embedded .button.default.disabled, html.shell-embedded #header.dark .button.default.disabled { background : var(--c-accent) !important; border-color : var(--c-accent) !important; color : var(--c-paper) !important; opacity : 0.4; }
 /* Eingabefelder und Auswahlen wie auf der Startseite 26 px, 12 px (nicht in Tabellenzellen und nicht im Suchfeld-Verbund) */
-html.shell-embedded :is(input[type=text], input[type=search], input:not([type]), select):not(td *):not(.panel-search *) { box-sizing : border-box; font-size : 12px !important; height : 26px !important; min-height : 26px !important; padding-bottom : 0; padding-top : 0; }   /* !important: Apps setzen Höhen per id (z. B. #filter-panel min-height 32 px) */
+html.shell-embedded :is(input[type=text], input[type=search], input:not([type]), select):not(td *):not(.panel-search *):not(#header-toolbar > *), html.shell-embedded .field-value :is(input[type=number], input[type=date]) {   /* Zahl/Datum nur in Formularen; Mengenfelder in Stücklistenzeilen bleiben klein */ box-sizing : border-box; font-size : 12px !important; height : 26px !important; min-height : 26px !important; padding-bottom : 0; padding-top : 0; }   /* !important: Apps setzen Höhen per id (z. B. #filter-panel min-height 32 px) */
 /* Icon-Knopf in der schmalen App-Leiste quadratisch wie die übrigen (vorher 28 × 40) */
 html.shell-embedded #header-toolbar > .button.icon { font-size : 16px; min-width : 28px; padding : 0; width : 28px; }
+html.shell-embedded .field-editable .picklist-controls { height : 26px !important; min-height : 26px !important; }
+/* Fertigungsstücklisten-Editor mit Details (Schalter oben): Spalten schmaler, sonst bleibt dem Viewer nichts */
+@media (max-width : 1900px) {
+    html.shell-app-mbom body.details-on { --width-mbom : 28vw; --width-ebom : 30vw; }
+}
