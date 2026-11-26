@@ -131,6 +131,30 @@ test('Maskierung (R6-005): Schreibweisen mit Leerzeichen, unquotierte Schlüssel
     assert.strictEqual(m("item.performWorkflowTransitionByCustomID('CLOSE');"), "item.performWorkflowTransitionByCustomID('CLOSE');");
 });
 
+test('Maskierung (REV-005): reine Buchstabenwerte in Anführungszeichen, Meldungstext', async () => {
+    const letters = 'QwErTyUiOpAsDfGhJkLzXcVbNmQwErTy';   // 32 Buchstaben, unauffällig benannt
+    assert.ok(!explain._internal.mask("var cfg = '" + letters + "';").join('').includes(letters));
+    assert.strictEqual(explain._internal.mask("x = 'IMPLEMENTATION_RESPONSIBLE';")[0], "x = 'IMPLEMENTATION_RESPONSIBLE';", 'Feld-ID bleibt');
+    const r = await explain.explainProblem({ stub : fake() }, { link : LINK, status : 500, message : 'Fehler mit client_secret=' + FAKE_SECRET + ' und Wert "' + letters + '"' });
+    assert.ok(!JSON.stringify(r).includes(FAKE_SECRET) && !JSON.stringify(r).includes(letters), 'Meldung wird maskiert');
+});
+
+test('Lebenszyklus-Freischaltung (REV-006): bei "no lifecycle transitions" je Übergang die freigeschalteten Workspaces', async () => {
+    const base = fake();
+    const stub = async (path, opt) => {
+        if(path === LINK) { const i = await base(path, opt); i.lifecycle = { title : 'Released' }; return i; }
+        if(path === '/api/v3/workspaces/1033/transitions') return { transitions : [
+            { __self__ : '/api/v3/workflows/9/transitions/15', name : 'Revise', fromState : { title : 'Released' }, toState : { title : 'Released' },
+              workspaces : [{ link : '/api/v3/workspaces/78', title : 'Quick Releases' }] },
+            { __self__ : '/api/v3/workflows/9/transitions/14', name : 'Release', fromState : { title : 'Unreleased' }, toState : { title : 'Released' }, workspaces : [] } ] };
+        return base(path, opt);
+    };
+    const r = await explain.explainProblem({ stub }, { link : LINK, status : 400, message : 'Item 5 cannot be added as no lifecycle transitions are available.' });
+    assert.deepStrictEqual(r.lebenszyklusUebergaenge, [{ name : 'Revise', nach : 'Released', link : '/api/v3/workflows/9/transitions/15', freigeschaltetFuer : ['Quick Releases'] }]);
+    const ohne = await explain.explainProblem({ stub }, { link : LINK });
+    assert.strictEqual(ohne.lebenszyklusUebergaenge, undefined, 'ohne Lebenszyklus-Bezug kein zusätzlicher Aufruf');
+});
+
 test('Lange Konstante im case (eigener Befund): Auszug findet den Block', () => {
     const code = "switch(customTransID) {\n    case \"PERFORM_DIRECT_APPROVAL\":\n        doIt();\n        break;\n}\nfunction doIt() { item.X = 1; }";
     const r = explain._internal.excerpt(code, 'PERFORM_DIRECT_APPROVAL');

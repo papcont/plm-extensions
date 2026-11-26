@@ -20,9 +20,19 @@ function looksLikeKey(s) {
     return /\d/.test(s) || /[+/=]/.test(s);
 }
 
+// Zeichenketten in Anführungszeichen ab 24 Zeichen ohne Leerzeichen gelten als möglicher Wert (FREIGABE-REV-005),
+// auch wenn sie nur aus Buchstaben bestehen; frei bleiben nur KONSTANTEN_MIT_UNTERSTRICH (Schritt- und Feld-IDs).
+const QUOTED_LONG = /(['"`])([^'"`\s]{24,})\1/g;
+const CONSTANT_ID = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/;
+
 // Zeilen mit Zugangsdaten-Mustern und lange Schlüssel-ähnliche Zeichenketten entfernen
+function maskLine(line) {
+    if(SECRET_LINE.test(line)) return '[ausgeblendet]';
+    return line.replace(QUOTED_LONG, (all, q, s) => CONSTANT_ID.test(s) ? all : q + '[ausgeblendet]' + q)
+               .replace(LONG_VALUE, s => looksLikeKey(s) ? '[ausgeblendet]' : s);
+}
 function mask(code) {
-    return String(code || '').split(/\r?\n/).map(line => SECRET_LINE.test(line) ? '[ausgeblendet]' : line.replace(LONG_VALUE, s => looksLikeKey(s) ? '[ausgeblendet]' : s));
+    return String(code || '').split(/\r?\n/).map(maskLine);
 }
 
 // Rumpf einer Funktion bzw. eines case-Blocks ab Zeile start (Klammern zählen bzw. bis break)
@@ -206,10 +216,25 @@ async function explainProblem(ctx, { link, transition, status, message }) {
         result.schritt = schritt;
     }
 
+    // Meldung geht wie Skripte nur maskiert an das Modell (FREIGABE-REV-005)
+    const safeMessage = mask(String(message || '').slice(0, 2000)).join('\n');
     if(status || message) {
-        const { erkannt, hinweise } = readMessage(status, message, secTitle);
-        result.meldung = { status : status || null, text : String(message || '').slice(0, 1000), erkannt };
+        const { erkannt, hinweise } = readMessage(status, safeMessage, secTitle);
+        result.meldung = { status : status || null, text : safeMessage.slice(0, 1000), erkannt };
         result.hinweise = hinweise;
+    }
+
+    // Lebenszyklus-Freischaltung je Change-Workspace (FREIGABE-REV-006): nur bei Lebenszyklus-Bezug, Item muss revisionsgesteuert sein
+    const lifecycleRelated = (transition && LIFECYCLE_LINK.test(transition)) || /lifecycle transitions|working version/i.test(safeMessage);
+    if(lifecycleRelated && item.lifecycle) {
+        const lt = await soft(fm('/api/v3/workspaces/' + wsId + '/transitions', { accept : 'application/vnd.autodesk.plm.transitions.bulk+json' }));
+        if(lt.ok) {
+            const from = tools.text(item.lifecycle.title);
+            const name = (w) => tools.text(w.title) || String(w.link || w).split('/').pop();
+            result.lebenszyklusUebergaenge = tools.listOf(lt.v, 'transitions')
+                .filter(t => !t.obsolete && tools.text(t.fromState?.title) === from)
+                .map(t => ({ name : tools.text(t.name), nach : tools.text(t.toState?.title), link : t.__self__, freigeschaltetFuer : (t.workspaces || []).map(name) }));
+        } else nichtLesbar.push('Lebenszyklus-Übergänge' + (lt.status === 403 ? ' (keine Berechtigung)' : ''));
     }
     if(nichtLesbar.length) result.nichtLesbar = nichtLesbar;
 

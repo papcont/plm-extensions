@@ -73,9 +73,8 @@ Die Optionen von `CUSTOM_LOOKUP_ALL_USERS_VIEW` sind keine User-IDs, Namen komme
 - **Vor S1 klären:** Wie lässt sich eine Lookup-Option eindeutig einer Person (`/api/v3/users/<id>`) zuordnen? Kandidaten:
   - die Lookup-Quelle selbst (Workspace-Sicht mit E-Mail oder User-Link);
   - der Abgleich über eine Aufgabe, die bei der Person ankommt (wie in S0 belegt).
-- **Ohne sichere Zuordnung:**
-  - **Server:** prüft die Regel „nicht nur die anlegende Person“ nicht nach Namen, sondern lehnt eine Änderung nur ab, wenn `APPROVERS` leer ist.
-  - **Ansicht:** zeigt bei Namensgleichheit „Freigeber nicht eindeutig“ und lässt die Person die Option bewusst wählen.
+- **Ohne sichere Zuordnung (FREIGABE-REV-001):** Der Weg **Änderung** ist serverseitig gesperrt. Die Ansicht zeigt dann „Änderungen über den Assistenten erst nach Einrichtung der Freigeber-Zuordnung“ und verweist auf den Weg in FM. Ein Rückfall auf „nur nicht leer“ wird nicht gebaut, weil sich sonst die anlegende Person über eine gleichnamige Option selbst freigeben könnte.
+- **Erstfreigaben** brauchen keine Freigeber und bleiben möglich.
 - **Abnahme 2** gilt erst nach dieser Klärung.
 
 ### B5 LCO-Felder (FREIGABE-007)
@@ -87,10 +86,15 @@ Eigener Ablauf neben `create`/`attach` in `services/ai/agent/actions.js`, eigene
 2. **Entscheidungen der Person:** `excluded` muss eine Teilmenge des gespeicherten Umfangs sein, `revisionOverrides` nur Items der endgültigen Auswahl betreffen. Endgültige Auswahl = gespeicherter Umfang ohne `excluded`. Auf ihr laufen Weg (B4), R5 mit Elternsperren (B2) und die Prüfung der Überschreibungen erneut; gesperrte Items fallen mit Grund heraus, bleibt nichts übrig, gilt B2 „Leerer Umfang“.
 Absichts-Hash = Hash der Vorprüfung + Hash der Entscheidungen (sortierte `excluded`, Überschreibungen, Felder). Vom Client kommen nur Abwahlen, zulässige Revisions-Überschreibungen und LCO-Felder.
 **Eine Vorprüfung, höchstens ein LCO (FREIGABE-R5-001, FREIGABE-R6-007):**
-- **Ein Datensatz:** Die Release-Operation wird in **einer** Datei reserviert, die nach der Vorprüfung benannt ist: `operations/release-<preflightId>.json`, angelegt mit `wx`. Sie enthält `operationId`, Absichts-Hash und den vollständigen Snapshot. Es gibt keine zweite Marker-Datei, also auch keinen Zwischenzustand mit nur einer von zwei Dateien.
+- **Ein Datensatz:** Die Release-Operation wird in **einer** Datei reserviert, die nach der Vorprüfung benannt ist: `operations/release-<preflightId>.json`. Sie enthält `operationId`, Absichts-Hash und den vollständigen Snapshot. Es gibt keine zweite Marker-Datei, also auch keinen Zwischenzustand mit nur einer von zwei Dateien.
+- **Atomar und vollständig (FREIGABE-REV-004):**
+  - Der Datensatz wird zuerst vollständig in eine Temp-Datei geschrieben und mit `fsync` gesichert. Danach wird sie per `fs.linkSync(tmp, ziel)` angelegt; das schlägt bei vorhandenem Ziel mit EEXIST fehl. Danach wird die Temp-Datei gelöscht.
+  - Die Zieldatei existiert also nur vollständig.
+  - Eine nicht lesbare Zieldatei (Fremdeinwirkung) führt zu `needs-review` mit Hinweis, nie zur Neuanlage.
+- **Ein Prozess (FREIGABE-REV-003):** Der Server läuft als **ein** Node-Prozess (harte Voraussetzung; kein Cluster, keine zweite Instanz auf demselben `data/`-Verzeichnis). Beim Start legt er `data/<tenant>/server.lock` mit `wx` an und bricht ab, wenn die Datei von einem lebenden Prozess stammt.
 - **Gleiche Absicht:** Existiert die Datei schon, bekommt eine Anfrage mit gleichem Absichts-Hash den Stand dieser Operation, auch bei anderer `operationId` (zweiter Tab oder Neuladen).
 - **Andere Absicht:** 409, nötig ist eine neue Vorprüfung.
-- **Parallele Aufrufe:** Start, Nachholen und Erneut prüfen derselben Operation laufen über dieselbe laufende Promise (wie `run` in `actions.js`). Ein zweiter Prozess sieht den gespeicherten Zustand und schreibt nur ab dem nächsten nicht bestätigten Schritt.
+- **Parallele Aufrufe:** Start, Nachholen und Erneut prüfen derselben Operation laufen innerhalb des einen Prozesses über dieselbe laufende Promise (wie `run` in `actions.js`).
 
 **Zustände (FREIGABE-R3-006).** Operation:
 
@@ -220,6 +224,7 @@ Entscheidungen des Nutzers (26.11.2026):
 1. Erstfreigabe: Auswahl von 3 Teilen + 2 unfreigegebenen Kindern → Tabelle zeigt 5 Items mit „Release“, w → A; „Freigeben“ legt **einen** LCO an (S0: Eltern und Kinder gemeinsam), trägt 5 Items mit Übergang und Revision ein und schaltet per „Perform Direct Approval“ weiter. Die Karte zeigt „Freigegeben“, sobald die Task-Chain fertig ist und `/versions` Revision A und Released für alle 5 bestätigt; der LCO darf dabei „Closed“ sein. ERP-Webhook wurde ausgelöst (Log; nur prüfbar mit laufendem Tunnel).
 2. Änderung: freigegebenes Teil → „Revise“, A → B, Freigeber Pflicht; ohne Freigeber ist „Freigeben“ gesperrt; mit Freigeber steht der LCO in Review und erscheint bei der Freigeberin unter „Meine Freigaben“; „Freigeben“ dort führt zu Approved; „Zurückgeben“ ohne Kommentar wird von Oberfläche und Server abgelehnt.
 3. Gemischte Auswahl (ein Item freigegeben) wird als Änderung behandelt.
+3a. Erstfreigabe mit einem Pre-Release-Item neben Unreleased-Items (FREIGABE-REV-002): ein LCO; die Unreleased-Items enden in Released, das Pre-Release-Item über „Release to Production“ in **Production**. Die Tabelle zeigt den Zielzustand je Item vor dem Klick, die Karte bestätigt beide Zielzustände getrennt.
 4. Blockierende Befunde (leeres oder nicht lesbares Pflichtfeld, unfreigegebenes Kind außerhalb der Auswahl, fehlender Übergang) sperren das betroffene Item und seine Eltern und nennen den Grund.
 5. Ändert jemand zwischen Vorprüfung und Endprüfung (B6 Schritt 5) Zustand, Revision, Arbeitsversion eines Items oder die Liste der betroffenen Items, wird nicht weitergeschaltet (`needs-review`). Unterstützt FM für einen Schreibaufruf ein ETag, verhindert `If-Match` zusätzlich Änderungen im Augenblick des Schreibens; ohne ETag bleibt ein kurzes Restfenster zwischen Endprüfung und Übergang (siehe Risiken).
 6. Teilfehler im Bulk-PATCH oder bei einem PUT: LCO wird **nicht** weitergeschaltet; „Nachholen“ schreibt nur die fehlenden Items.
