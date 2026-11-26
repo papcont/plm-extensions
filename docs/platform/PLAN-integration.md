@@ -27,7 +27,8 @@ Die Reihenfolge folgt den Abhängigkeiten: Die Kundenzweige enthalten Release 20
 
 | Schritt | Inhalt | Branch | Aufwand (grob) | Abhängig von |
 |---|---|---|---|---|
-| 1 | Release 2026-10 nachholen (A) | `feature/integration-upstream-2026-10` | 0,5 Tag | – |
+| 0 | Vorbedingungen: Zugangsdaten erneuern, Secret-Scan, KI-Routen der Erweiterungen entfernen, Webhook-Schalter | `feature/integration-vorbedingungen` | 0,5 Tag + Rotation durch den Nutzer | – |
+| 1 | Release 2026-10 nachholen (A) | `feature/integration-upstream-2026-10` | 0,5 Tag | 0 |
 | 2 | Kunden-Apps (C, D) über `feature/platform-kunden` | `feature/integration-kunden` | 1 Tag | 1 |
 | 3 | Upstream nach 2026-10 (B) | `feature/upstream-2026-11` | 1 Tag | 1 |
 | 4 | Revision-Policy (E), danach MCP-Freigaben (F) | `feature/integration-revision`, `…-mcp` | je 0,5–1 Tag + Tenant-Test | 1 |
@@ -36,6 +37,12 @@ Die Reihenfolge folgt den Abhängigkeiten: Die Kundenzweige enthalten Release 20
 | 7 | Presales und Startseiten-Ideen aus Harmonia-HDA (I) | `feature/presales` | 1 Tag | 2 |
 | 8 | Laufend: Skill `extension-news` je Upstream-Release | – | – | – |
 
+### Schritt 0: Vorbedingungen (nach Planprüfung, PLAT-INT-002/004/007)
+- **Zugangsdaten erneuern, Pflicht vor jedem Merge und Push:** Token und Webhook-Secret, die laut `MERGE_READINESS.md` (A12) im **öffentlichen** Repo `papcont/plm-extensions` liegen, widerrufen und neu ausstellen (macht der Nutzer selbst). Danach alle erreichbaren Refs (`git log --all -p`, alle Remotes) auf Zugangsdaten durchsuchen; Ergebnis nur als Fundstelle, nie mit Wert. Bereinigung der öffentlichen Git-Historie entscheidet der Nutzer (Abschnitt 4).
+- **KI nur über Harmonia, auch serverseitig (PLAT-INT-002/010):** Die Oberflächen sind entfernt, die Routen rufen aber weiter selbst ein Modell auf. Alle entfernen: `/iot/ai/explain`, `/iot/ai/technician-briefing`, `/iot/ai/chat`, `/sourcing/ai/explain`, `/sourcing/ai/briefing`, `/sourcing/ai/ask`, `/sourcing/ai/chat`, `/sourcing/ai/questions`, dazu die Importe von `services/ai/providers/anthropic.js` und der AI-Services in `routes/iot.js` und `routes/sourcing.js` sowie `public/javascripts/apps/ai-chat.js`, wenn nichts mehr darauf verweist. Die deterministischen Datenwege (`assetCondition`, `sourcingAnalysis`) bleiben für Harmonia und behalten ihre Tests. Tests in `test/sourcing/` und `test/iot/` anpassen.
+- **Externe Schreibvorgänge beim Start nur mit Schalter (PLAT-INT-007/008):** `ensureWebhooksRegistered()` (`app.js`, `services/erpWebhookManager.js`) registriert bzw. ersetzt Autodesk-Webhooks heute schon, sobald Modul „integration“, Callback, Secret und Dienstkonto gesetzt sind; ist es „inaktiv“, merkt es gespeicherte Hooks zum **Löschen** vor und ruft `runCleanup()` auf. Neuer Schalter je Installation (z. B. `ERP_WEBHOOK_AUTOREGISTER=true`, Standard aus) wird **vor** dieser Logik ausgewertet: aus = keine Anfrage an Autodesk (weder GET noch POST noch DELETE) und keine Änderung am gespeicherten Zustand, nur Log. Aufräumen alter Hooks nur als ausdrücklich ausgelöste Admin-Aktion. Test: vorhandene Registrierung + Schalter aus → kein HTTP-Aufruf, Zustand unverändert.
+- Prüfen: `npm test`; Server startet ohne Schalter ohne Webhook-Aufruf (Log) und ohne Löschung; alle oben genannten KI-Routen antworten 404; statische Suche findet in `routes/` und `public/javascripts/apps/` keine Modellanbindung mehr außer in Harmonia (`routes/agent.js`, `services/ai/agent/*`); Harmonia-Werkzeuge liefern weiter Daten.
+
 ### Schritt 1: Release 2026-10
 - `feature/upstream-2026-10` mergen. Konflikte: `app.js`, `package.json`, `routes/landing.js`, `routes/services.js`, `settings.js`. Unsere Fassungen (Shell, Katalog, `coveredByHome`, Auth aus `32aef2a4`) behalten, Upstream-Neues ergänzen.
 - Prüfen: `npm test`, alle 57 Apps eingebettet laden (Skript aus der Darstellungsprüfung), Konsistenzmessung der Einbettungs-Schicht, Startseite hell/dunkel.
@@ -43,7 +50,7 @@ Die Reihenfolge folgt den Abhängigkeiten: Die Kundenzweige enthalten Release 20
 ### Schritt 2: Kunden-Apps
 - `feature/platform-kunden` mergen (enthält VisiConsult bis `f1cca010`, Feige bis `00cdb34d`, beide vollständig). Konflikte nur in `app.js`, `settings.js`, `settings/catalog.js`, `views/framework/layout.pug`.
 - Katalog: `/mealign`, `/mepbom` mit `context.assembly` prüfen; Module `visiconsult-mep` und `feige-variants` nur in den Mandanten der Kunden freischalten, für die Demo auf contelosuxdemo, wenn Testdaten da sind.
-- `/applus` in `app.js` verdrahten (fehlt bisher), Katalogeintrag ergänzen.
+- `/applus` in `app.js` verdrahten (fehlt bisher), Katalogeintrag ergänzen. **Vorher** (PLAT-INT-003): Importe nicht in globalem `storage/applus/boms.json`, sondern je Mandant unter `data/<tenant>/applus/` mit atomarem Schreiben; Caches (`cache`, `plmCache`) mit Mandant als Schlüssel; festlegen, ob Importe je Nutzer oder je Mandant sichtbar sind. Test: zwei Mandanten sehen ihre Importe nicht gegenseitig. Alte globale Datei (PLAT-INT-012) **nicht** über die automatische Legacy-Migration des Data-Stores verschieben: sichern, einem Mandanten nur nach Bestätigung zuordnen oder je Mandant neu importieren; Test mit vorhandener Altdatei und Neustart.
 - Für jede neue App: Schalter-Zuordnung (`SHELL_EMBED_PARTS`), Breiten im Rahmen, deutsche Texte, Darstellung bei 1536 px.
 
 ### Schritt 3: Upstream nach 2026-10
@@ -51,8 +58,10 @@ Die Reihenfolge folgt den Abhängigkeiten: Die Kundenzweige enthalten Release 20
 - Danach Studio und Skill `fm-extensions-design` gegen die Registry abgleichen.
 
 ### Schritt 4: Revision-Policy und MCP-Freigaben
-- Reihenfolge laut Merge-Readiness: erst Revision-Policy, dann MCP-Freigaben. Release-Endpunkt bleibt gesperrt, bis die Vault/FM-Paarung geklärt ist.
-- MCP: Agentenkonto im Tenant wirklich nur lesend (A3) prüfen; Freigabe-Dialog (A14) fehlt noch.
+- Reihenfolge laut Merge-Readiness: erst Revision-Policy, dann MCP-Freigaben.
+- Gemeint ist der **Vault→FM-Release der Revision-Policy** (`routes/revision.js`, `services/revision/*`): bleibt serverseitig gesperrt, bis die Vault/FM-Paarung geklärt und der Mandant ausdrücklich freigegeben ist. Heute genügen dafür `releaseWrites` + Freigebende + Policy (PLAT-INT-009). Zusätzlich ein eigenes Gate einbauen: Standard aus, gebunden an konkreten FM-Mandanten und Vault, geprüft bei Vorschau **und** Ausführung; `releaseWrites` allein genügt nicht. Test: `releaseWrites=true` ohne Gate → Ausführung abgelehnt. Nicht betroffen ist unser bestehender Freigabe-Assistent (`/shell/actions/release`, Lean Change Order mit Bestätigung, Plan `PLAN-freigabe.md`).
+- Merge-Strategie (PLAT-INT-006): Der Branch basiert auf einem älteren Stand ohne Shell, Startseite und Harmonia. Ein 3-Wege-Merge löscht diese Dateien nicht, trotzdem nur die Revision-Dateien übernehmen (Cherry-Pick bzw. Merge mit Prüfung) und vorher eine Erhaltungsliste festhalten: `routes/agent.js`, `routes/shell.js`, `services/release.js`, `views/apps/home.pug`, `public/javascripts/apps/home*.js`, `public/javascripts/framework/shell*.js`, Tests. Nach dem Merge `git diff --stat` gegen die Liste prüfen.
+- MCP: nur nach Entscheidung des Nutzers (Abschnitt 4, Frage zur MCP-Linie). Dann: Agentenkonto im Tenant wirklich nur lesend (A3) prüfen; Freigabe-Dialog (A14) fehlt noch; keine weiteren MCP-Server oder Werkzeug-Registrierungen ohne Freigabe.
 
 ### Schritt 5: ACC-Issues mit Harmonia (neu gewünscht)
 Grundsatz wie bei Zustand und Sourcing: **die Erweiterung ohne eigene KI, Harmonia erklärt und empfiehlt.**
@@ -76,9 +85,10 @@ Grundsatz wie bei Zustand und Sourcing: **die Erweiterung ohne eigene KI, Harmon
 - Gefährliche Aktionen nur bis zur Bestätigung; keine echten Workflow-Schritte.
 
 ## 4. Vorher zu klären (Entscheidungen)
-1. **Zugangsdaten erneuern (dringend):** Laut `MERGE_READINESS.md` (A12) enthält das **öffentliche** Repo `papcont/plm-extensions` in zwei Branches ein Token und ein Webhook-Secret; Rotation ist offen. Ebenso `P73_Konsolidiert/_secret_treffer.txt`.
+1. **Öffentliche Git-Historie bereinigen?** Erneuern der Zugangsdaten ist Pflicht (Schritt 0); ob die betroffenen Branches in `papcont/plm-extensions` gelöscht bzw. die Historie bereinigt wird, entscheidet der Nutzer. Ebenso `P73_Konsolidiert/_secret_treffer.txt` sichten.
 2. Reihenfolge wie oben oder Kunden-Apps vor Upstream?
 3. Kunden-Module auf contelosuxdemo zur Demo freischalten?
 4. ACC-Issues: neue Erweiterung in der Plattform (Empfehlung) oder ACC-Sync-Oberfläche nur einbetten?
 5. Presales in die Plattform oder in Harmonia-HDA lassen?
 6. Aufräumen: verwaiste `wt-iot-*` entfernen, ungespeicherte Änderungen im Haupt-Checkout (`environments/template.js`, `NEW Releases/`, `design-review-closure.css`) sichten.
+7. **MCP-Linie (F):** Soll der MCP-Server aus plmdev (`integration/plmdev-mcp-approvals`) neben Harmonia-MCP / harmonia-inventor-2026 überhaupt in die Plattform, oder bleibt MCP ausschließlich Harmonia-MCP? Bis dahin wird F nicht übernommen.

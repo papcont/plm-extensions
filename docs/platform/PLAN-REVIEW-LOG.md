@@ -304,3 +304,17 @@ Plan-SHA256: 53EDE0AD7E9AE375C9BC9C0A1CA7E4BA23AFE714688B1936C784C991C60AA208
   - **Abgelehnt:** REL-HIGH-003 (Bulk-PATCH ohne `If-Match`). Der PATCH schreibt nur Zeilen der eben angelegten eigenen LCO; der Plan legt Bulk-PATCH fest und `If-Match` für den Einzel-PUT beim Nachholen. Die Endprüfung liest Übergang und Revision jeder Zeile vor dem Weiterschalten nach.
   - Tests 336 grün (Freigabe 35). Die 500er auf jedem Item-GET (ca. 11:55–12:10) kamen von einem per API angelegten Feld ME_CLASS einer anderen Sitzung, inzwischen behoben.
   - Live-Gegenprobe danach (nur lesend, Stand `51ae4c43`): Zielzustandsprüfung passt zu den echten Übergängen (Release → Released, Revise → Released); freigegebene Links werden auf die Arbeitsversion aufgelöst; Vorprüfung über 200 Items 14,6 s.
+
+---
+
+## Prüfung PLAN-integration.md (26.11.2026)
+
+- Rollen: Host Claude Code (Plan, Koordination), Prüfer Codex (nur lesend), kein Builder (Umsetzen nicht freigegeben), Inspektion aus (Nutzer: nur Planprüfung).
+- Modell: Codex mit eigener CLI-Einstellung, kein Modell vorgegeben.
+- Umfang: `docs/platform/PLAN-integration.md`; Prüfer soll Behauptungen gegen Git-Stand prüfen (feature/upstream-2026-10, feature/platform-kunden, plmdev/feature/revision-policy, UPSTREAM-NEWS-2026-11-26.md), Reihenfolge, Abhängigkeiten, Risiken, Lücken.
+- Runden: höchstens 2.
+
+- Runde 1, Versuch 1: Zeitüberschreitung nach 600 s (Prüfer aktiv: 108 Befehle, große Git-Vergleiche), kein Ergebnis, nicht als Freigabe gewertet. Neuer Versuch mit --timeout 1800.
+- Runde 1 (Codex, gpt-5.6-luna high, 361 s): **REVISE**, 7 Befunde (6 high, 1 medium). Bewertung: 002, 003, 004, 007 angenommen; 001 und 006 teilweise (Release-Endpunkt präzisiert, 3-Wege-Merge löscht nichts, Erhaltungsliste trotzdem); 005 nicht belegbar, als Nutzerentscheidung aufgenommen. Plan überarbeitet (neuer Schritt 0).
+- Runde 2 (Codex, gpt-5.6-luna, 224 s, gleiche Sitzung): **REVISE**, 5 Befunde. 008 (Schalter aus würde Hooks löschen), 009 (Release-Gate ohne Mandanten-/Paarungsbindung), 010 (weitere KI-Routen), 012 (Legacy-Migration ordnet Altdatei dem ersten Mandanten zu) angenommen und in den Plan übernommen. 011 (MCP nur Harmonia-MCP laut „Projektanweisung“ des Prüfers): Regel liegt dem Host nicht vor, bleibt Nutzerentscheidung Abschnitt 4 Punkt 7; F wird bis dahin nicht übernommen.
+- Rundenbudget (2) erschöpft. Der zuletzt geänderte Plan ist **nicht erneut geprüft und nicht freigegeben**.
