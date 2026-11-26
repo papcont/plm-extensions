@@ -155,7 +155,10 @@ block body
                             .surface-level-1#workflow-history
 
                     #hm-cols
-                        .hm-col.surface-level-1#details(data-part='details')
+                        //- Stückliste links, Details rechts wie in den meisten Erweiterungen (26.11.2026); Spalten folgen der Reihenfolge hier
+                        .hm-col.surface-level-1.hm-unused#bom(data-part='bom')
+                        .hm-col.surface-level-1.hm-unused#managed-items(data-part='bom')
+                        .hm-col.surface-level-1.hm-unused#attachments(data-part='bom')
                         //- Zelle um den Viewer: das Framework legt Lade- und Fehlermeldungen neben #viewer an, sie bleiben so in dieser Spalte
                         .hm-col.surface-level-1.hm-unused#hm-viewer-cell(data-part='viewer')
                             .viewer#viewer
@@ -168,9 +171,7 @@ block body
                                 button#hm-ext-close.hm-link(type='button' aria-label='Erweiterung schließen' data-en-aria-label='Close extension') ×
                             iframe#hm-ext-frame(title='Erweiterung')
                         .hm-col.surface-level-1.hm-unused#images(data-part='viewer')
-                        .hm-col.surface-level-1.hm-unused#bom(data-part='bom')
-                        .hm-col.surface-level-1.hm-unused#managed-items(data-part='bom')
-                        .hm-col.surface-level-1.hm-unused#attachments(data-part='bom')
+                        .hm-col.surface-level-1#details(data-part='details')
 
                     section#hm-map(aria-label='Verknüpft')
 
