@@ -1,6 +1,6 @@
 # Plan: „Mein Dashboard“ – Startseite aus eigenen Bausteinen
 
-Stand 26.11.2026. Status: Stufen 1 bis 4 gebaut (Commits eb562d3b, 3d2adba0, b4c506d4, 26cf8a73), Stufe 5 offen.
+Stand 26.11.2026. Status: Stufen 1 bis 5 gebaut (Commits eb562d3b, 3d2adba0, b4c506d4, 26cf8a73, dd4e1e9d). Offen: Abschnitt „Schwerpunkte“ in About me (Entscheidung 4), Ziehen zum Verschieben.
 
 Entschieden am 26.11.2026: Teamquelle People (TEAM), sonst erste passende Gruppe laut Liste je Mandant; Team-Vorlagen pflegen Teamleitung (TEAM_LEADER) und Admins; das eigene Layout gewinnt, „Zurücksetzen“ führt zur Team-Vorlage. Bausteine in Stufe 3: Ansicht, Bericht/Diagramm, Notiz, Kennzahl (Breiten Viertel/Halb/Ganz). Bezug: `PLAN-gedaechtnis.md` (About me, Teams), `PLAN-vorbefuellen.md`.
 
