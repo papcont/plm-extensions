@@ -189,3 +189,29 @@ html.shell-embed-side.shell-side-no-viewer.shell-app-service #panel { left : 0 !
 /* Spalte der Startseite */
 #hm-ext-cell { display : flex; flex-direction : column; }
 #hm-ext-frame { background : var(--c-canvas); border : 0; flex : 1; min-height : 0; width : 100%; }
+/* Eingebettete Erweiterungen in den Größen der Startseite (home.css .hm-body): Titel 13/600, Knöpfe 24–26 px, Tabellen 12 px.
+   Nur Schrift- und Knopfgrößen; Panelhöhen und -abstände bleiben je App, sonst verrutschen absolut positionierte Inhalte (Prüfung 26.11.2026) */
+html.shell-embedded .panel-title, html.shell-embedded .panel-title-main { font-size : 13px; font-weight : 600; }
+/* Alle Knöpfe und Eingaben einer Familie gleich (nicht nur in Panelköpfen): 26 px, Text 12/600, Icon 26×26 bei 16 px.
+   :not(#header-toolbar) lässt die schmale App-Leiste oben wie die Kopfleiste der Startseite (28 px) */
+html.shell-embedded :not(#header-toolbar) > .button { box-sizing : border-box; font-size : 12px; font-weight : 600; height : 26px; line-height : 24px; min-height : 26px; }
+html.shell-embedded :not(#header-toolbar) > .button.icon { font-size : 16px; min-width : 26px; padding : 0; width : 26px; }
+html.shell-embedded :not(#header-toolbar) > .button.with-icon::before { font-size : 16px; }
+html.shell-embedded .panel-search { box-sizing : border-box; height : 26px; min-height : 26px; }
+html.shell-embedded .panel-search > .button { font-size : 15px; height : 20px; line-height : 20px; min-height : 20px; min-width : 20px; width : 20px; }
+html.shell-embedded .panel-search input, html.shell-embedded .panel-content select, html.shell-embedded .panel-content input[type=text] { font-size : 12px; }
+html.shell-embedded .panel-search > input { height : 20px; line-height : 20px; min-height : 20px; }
+html.shell-embedded #header-toolbar > .button { box-sizing : border-box; font-size : 13px; height : 28px; line-height : 26px; }
+html.shell-embedded .panel-content th, html.shell-embedded .panel-content td { font-size : 12px; }
+html.shell-embedded .tabs > div { font-size : 13px; font-weight : 600; }
+html.shell-embedded .tile-title { font-size : 13px; }
+/* Spaltenansicht Service-Portal: auch Abstände wie unsere Spalten (Startseite: 1px-Linien statt 16/24 px Rand) */
+html.shell-embed-side.shell-app-service #main { --border-v : 8px; --border-h : 12px; }
+/* Hauptknöpfe (.button.default) in unserem Akzent wie .hm-go der Startseite, Text in Papierfarbe (Kontrast auch im Dunkeln) */
+html.shell-embedded body { --color-blue-500 : var(--c-accent); --color-blue-600 : color-mix(in srgb, var(--c-accent) 85%, #000); --color-blue-400 : color-mix(in srgb, var(--c-accent) 85%, #fff); }
+html.shell-embedded .button.default:not(.disabled), html.shell-embedded #header.dark .button.default:not(.disabled) { background : var(--c-accent) !important; border-color : var(--c-accent) !important; color : var(--c-paper) !important; }   /* custom.css setzt sonst Corporate-Blau fest, im Dunkeln zu dunkel */
+html.shell-embedded .button.default:not(.disabled):hover, html.shell-embedded #header.dark .button.default:not(.disabled):hover { background : var(--color-blue-600) !important; border-color : var(--color-blue-600) !important; }
+/* Eingabefelder und Auswahlen wie auf der Startseite 26 px, 12 px (nicht in Tabellenzellen und nicht im Suchfeld-Verbund) */
+html.shell-embedded :is(input[type=text], input[type=search], input:not([type]), select):not(td *):not(.panel-search *) { box-sizing : border-box; font-size : 12px !important; height : 26px !important; min-height : 26px !important; padding-bottom : 0; padding-top : 0; }   /* !important: Apps setzen Höhen per id (z. B. #filter-panel min-height 32 px) */
+/* Icon-Knopf in der schmalen App-Leiste quadratisch wie die übrigen (vorher 28 × 40) */
+html.shell-embedded #header-toolbar > .button.icon { font-size : 16px; min-width : 28px; padding : 0; width : 28px; }
