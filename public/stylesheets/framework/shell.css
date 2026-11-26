@@ -204,7 +204,6 @@ html.shell-embedded .panel-search > input { height : 20px; line-height : 20px; m
 html.shell-embedded #header-toolbar > .button { box-sizing : border-box; font-size : 13px; height : 28px; line-height : 26px; padding-bottom : 0; padding-top : 0; }
 html.shell-embedded #header-toolbar > :is(select, input) { box-sizing : border-box; height : 28px !important; min-height : 28px !important; }   /* Auswahl/Suche in der App-Leiste wie deren Knöpfe */
 html.shell-embedded :is(th, td) { font-size : 12px !important; }   /* alle Tabellen, nicht nur in .panel-content (ERP 14 px, Sourcing 13 px) */
-html.shell-embedded .tabs > div { font-size : 13px; font-weight : 600; }
 html.shell-embedded .tile-title { font-size : 13px !important; font-weight : 600 !important; }   /* Apps setzen 14–18 px / 700–800 per Selektor */
 /* Spaltenansicht Service-Portal: auch Abstände wie unsere Spalten (Startseite: 1px-Linien statt 16/24 px Rand) */
 html.shell-embed-side.shell-app-service #main { --border-v : 8px; --border-h : 12px; }
@@ -221,3 +220,14 @@ html.shell-embedded .field-editable .picklist-controls { height : 26px !importan
 @media (max-width : 1900px) {
     html.shell-app-mbom body.details-on { --width-mbom : 28vw; --width-ebom : 30vw; }
 }
+/* Reiter einer Familie (Framework .tabs und role=tab): links, Breite nach Inhalt, 13/600, Unterstrich 2 px im Akzent.
+   Vorher über die ganze Breite verteilt, 14–18 px, 4 px Unterstrich (Optik-Prüfung 26.11.2026) */
+html.shell-embedded .tabs { border-bottom : 1px solid var(--c-line); font-size : 13px; gap : 4px; justify-content : flex-start; line-height : 32px; padding-top : 0; }
+html.shell-embedded .tabs > div { border-bottom : 2px solid transparent !important; box-sizing : border-box; color : var(--c-slate); flex : 0 0 auto !important; font-size : 13px !important; font-weight : 600 !important; height : 32px !important; line-height : 32px; padding : 0 12px; }
+html.shell-embedded .tabs > .selected { border-bottom-color : var(--c-accent) !important; color : var(--c-ink); }
+html.shell-embedded [role=tab] { font-size : 13px !important; font-weight : 600; }
+/* Kennzahlen einer Familie wie "Mein Dashboard" (home.css .hm-kpi-value): Label 12 px gedämpft in normaler Schreibweise,
+   Wert 30 px leicht mit tabellarischen Ziffern. Cockpits/ERP/Export (.summary-*), Zustand/Sourcing (.cm-*), Lieferantenpakete (.pipeline-*) */
+html.shell-embedded :is(.summary-label, .cm-label, .pipeline-name) { color : var(--c-slate) !important; font-size : 12px !important; font-weight : 400 !important; letter-spacing : 0 !important; opacity : 1 !important; text-transform : none !important; }
+html.shell-embedded :is(.summary-value, .cm-value, .pipeline-count) { font-size : 30px !important; font-variant-numeric : tabular-nums; font-weight : 300 !important; letter-spacing : 0 !important; line-height : 1.1 !important; }
+html.shell-embedded .cm-status-value { font-size : 22px !important; font-weight : 400 !important; }
