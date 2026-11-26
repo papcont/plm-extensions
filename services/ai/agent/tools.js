@@ -167,7 +167,7 @@ async function fm(ctx, path, opt = {}) {
         signal  : ctx.signal,
         headers : Object.assign(headers(ctx, opt.accept), opt.headers || {})
     });
-    const result = (response) => opt.full ? { data : response.data, headers : response.headers } : response.data;
+    const result = (response) => opt.full ? { data : response.data, headers : response.headers, status : response.status } : response.data;
 
     if(!(await ctx.fresh(false))) throw new ToolError('Sitzung abgelaufen');
 
@@ -610,4 +610,4 @@ async function runTool(ctx, name, input) {
     return RUN[name](ctx, input);
 }
 
-module.exports = { TOOLS, runTool, checkTypedValue, isIsoDate, itemFields, fieldId, listOf, _tabCache : tabCache, checkArgs, parseLink, isFieldRequired, applyProposal, probeProposal, ToolError, text, cap, _fm : fm };
+module.exports = { TOOLS, runTool, checkTypedValue, isIsoDate, itemFields, fieldId, listOf, _tabCache : tabCache, checkArgs, parseLink, isFieldRequired, applyProposal, probeProposal, ToolError, text, cap, _fm : fm, _getAttachments : getAttachments };

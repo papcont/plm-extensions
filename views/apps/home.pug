@@ -4,6 +4,7 @@ block head
 
     link(rel='stylesheet', href='/stylesheets/apps/home.css')
     script(src='/javascripts/apps/home.js')
+    script(src='/javascripts/apps/home-release.js')
 
 block body
 
@@ -49,6 +50,7 @@ block body
                             p#hm-brief-since.hm-note
                         span.hm-grow
                         button#hm-brief-agent.hm-keep.hm-agent-only(type='button' data-en='Briefing by Harmonia') Briefing von Harmonia
+                        button#hm-brief-release.hm-keep.hidden(type='button')
                         button#hm-brief-reload.hm-keep(type='button' data-en='Refresh') Aktualisieren
                     #hm-brief-facts.hm-brief-facts(aria-live='polite')
                     .hm-brief-grid
@@ -76,6 +78,26 @@ block body
                         a#hm-embed-tab.hm-link(target='_blank' rel='noopener' data-en='Open in new tab') In neuem Tab öffnen
                     iframe#hm-embed-frame(title='Erweiterung')
 
+                //- Freigabe-Assistent (PLAN-freigabe.md B1–B6): Vorprüfung als Tabelle, Freigabe per Lean Change Order
+                #hm-release.hidden(aria-label='Freigeben')
+                    .hm-embed-bar
+                        button#hm-release-back.hm-link(type='button' data-en='← Back') ← Zurück
+                        span#hm-release-title(data-en='Release') Freigeben
+                        span.hm-grow
+                        label.hm-rel-children
+                            input#hm-release-children(type='checkbox' checked)
+                            span(data-en=' Include unreleased BOM items')  Unfreigegebene Positionen der Stückliste mitnehmen
+                        button#hm-release-check.hm-keep(type='button' data-en='Check again') Neu prüfen
+                    #hm-release-body
+                        #hm-release-ops
+                        p#hm-release-summary(aria-live='polite')
+                        .hm-rel-table-wrap
+                            table#hm-release-table
+                        #hm-release-form
+                        .hm-rel-actions
+                            button#hm-release-go.hm-go(type='button' disabled data-en='Release') Freigeben
+                            span#hm-release-hint.hm-note
+
                 #hm-item.hidden
                     header#hm-head
                         .hm-head-row
@@ -91,6 +113,7 @@ block body
                         select#hm-workflow-actions
                         #hm-confirm.hidden(role='alertdialog' aria-label='Statuswechsel bestätigen')
                         span#hm-todo-hint
+                        button#hm-release-open.hm-link.hidden(type='button' data-en='Release …') Freigeben …
                         button#hm-history-toggle.hm-link.hidden(type='button' aria-expanded='false' aria-controls='hm-history' data-en='History') Verlauf
                         span.hm-grow
                         //- Auswahl aus Stückliste oder Modell: rechts in derselben Leiste, damit sich darunter nichts verschiebt (Design-Review 26.11.2026)
@@ -100,6 +123,7 @@ block body
                             span#hm-sel-stock.hm-chip.hidden
                             button#hm-sel-open.hm-link(type='button' data-en='Open') Öffnen
                             button#hm-sel-pr.hm-link.hidden(type='button') Problem Report …
+                            button#hm-sel-release.hm-link.hidden(type='button' data-en='Release …') Freigeben …
                             button#hm-sel-ask.hm-go.hm-agent-only(type='button' title='Strg- oder Umschalt-Klick in der Stückliste wählt mehrere Teile' data-en-title='Ctrl or Shift click in the BOM selects several parts' data-en='+ To Harmonia') + Zu Harmonia
                             button#hm-sel-clear.hm-link(type='button' aria-label='Auswahl aufheben') ×
                         button#hm-bookmark.hm-link(type='button' aria-pressed='false' disabled data-en='Bookmark') Lesezeichen setzen

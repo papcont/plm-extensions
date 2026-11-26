@@ -103,7 +103,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
         modules : platform.compat ? null : platform.modules,
         start : (settings.common.startActions || [])
             .filter(function(a) { return platform.isModuleEnabled(a.module); })
-            .map(function(a) { const ids = settings.common.workspaceIds || {}; return { id : a.id, title : a.title, field : (a.link && a.link.field) || a.field, imageFields : a.imageFields || [], toWsId : Number(ids[a.to]), wsIds : a.from.map(function(r) { return Number(ids[r]); }).filter(Boolean) }; })
+            .map(function(a) { const ids = settings.common.workspaceIds || {}; return { id : a.id, kind : a.kind || 'create', title : a.title, field : (a.link && a.link.field) || a.field, imageFields : a.imageFields || [], toWsId : Number(ids[a.to]), wsIds : a.from.map(function(r) { return Number(ids[r]); }).filter(Boolean) }; })
             .filter(function(a) { return a.toWsId; }),
         apps : require('./settings/catalog').apps
             .filter(function(a) { return a.context && a.context.roles.length && platform.enabledApps.has(a.id); })
@@ -207,6 +207,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.use('/agent', require('./lib/modules').requireModule('assistant'), guards.csrfProtection, require('./routes/agent'));   // eigener 32-kB-Parser, daher vor dem globalen
     app.use('/shell', guards.csrfProtection, require('./routes/shell'));   // Anlage-Endpunkt, eigener 64-kB-Parser (Plan Harmonia §5.4)
     require('./services/ai/agent/actions').startCleanup();
+    if(require('./services/release').config(app)) { require('./services/release').serverLock(); require('./services/release').startCleanup(); }   // Freigabe: genau ein Prozess je Mandant
     require('./services/ai/agent/files').startCleanup();
     app.use(bodyParser.json({limit: "50mb"}));
     app.use(bodyParser.urlencoded({limit: "50mb", extended: true, parameterLimit:50000}));

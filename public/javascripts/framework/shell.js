@@ -264,6 +264,12 @@ function shellSetContext(link) {
 // Anlege-Dialog des Frameworks (insertCreate): der Nutzer sieht alle Felder, das Verknüpfungsfeld ist vorbelegt,
 // angelegt wird erst mit seinem Klick auf "Anlegen". Danach öffnet sich der neue Datensatz.
 function shellStart(action, link) {
+    // Freigabe (PLAN-freigabe.md B1): eigene Ansicht der Startseite statt Anlage-Dialog
+    if(action.kind === 'release') {
+        if(typeof homeReleaseOpen === 'function') return homeReleaseOpen([link]);
+        const split = link.split('/');
+        return void (document.location.href = '/home?wsId=' + split[4] + '&dmsId=' + split[6] + '&release=1&theme=' + theme);
+    }
     if(!$('#shell-create').length) $('<div id="shell-create"></div>').appendTo('body');
     insertCreate([], [action.toWsId], {
         id                      : 'shell-create',

@@ -36,7 +36,7 @@ function actions(app) {
     const ids      = (app.locals.common && app.locals.common.workspaceIds) || {};
     const platform = app.locals.platform;
     return ((app.locals.common && app.locals.common.startActions) || [])
-        .filter(a => a.id && (!platform || platform.isModuleEnabled(a.module)))
+        .filter(a => a.id && a.kind !== 'release' && (!platform || platform.isModuleEnabled(a.module)))   // Freigabe läuft über /shell/actions/release
         .map(a => ({
             id : a.id, title : a.title, module : a.module,
             toWsId    : Number(ids[a.to]) || null,
@@ -506,4 +506,4 @@ async function options(ctx, picklist) {
 }
 
 module.exports = { actions, action, prepare, options, prepareAttach, begin, resume, read, remove, listFor, publicOp, startCleanup, cleanup, ActionError,
-                   OPERATION_ID, _internal : { canonical, intentHash, sectionsPayload, marker, missingSteps, checkValue, running } };
+                   OPERATION_ID, _internal : { canonical, intentHash, sectionsPayload, marker, missingSteps, checkValue, running, workspaceMeta, fmMessage, dir } };

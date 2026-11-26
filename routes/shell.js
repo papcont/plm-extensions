@@ -163,6 +163,39 @@ router.post('/actions/attach', handle(async function(req, ctx) {
     return actions.begin(ctx, { operationId : req.body.operationId, intent, userId : ctx.userId });
 }));
 
+// Freigabe-Assistent (PLAN-freigabe.md B2–B6): Vorprüfung nur lesend, Freigabe nur auf Klick
+const release = require('../services/release');
+const linkList = (v, max) => Array.isArray(v) && v.length <= max && v.every(l => { try { tools.parseLink(l); return true; } catch(e) { return false; } });
+
+router.post('/release/preflight', handle(async function(req, ctx) {
+    const body = req.body;
+    if(!isPlainObject(body) || Object.keys(body).some(k => !['links', 'includeChildren'].includes(k))) throw new actions.ActionError(400, 'Ungültige Anfrage');
+    if(!linkList(body.links, 200) || (body.includeChildren !== undefined && typeof body.includeChildren !== 'boolean')) throw new actions.ActionError(400, 'Ein bis 200 Item-Links erwartet');
+    return release.preflight(ctx, body);
+}));
+
+router.post('/actions/release', handle(async function(req, ctx) {
+    const body = req.body;
+    checkBody(body, ['operationId', 'preflightId', 'excluded', 'revisionOverrides', 'fields']);
+    if(!release.PREFLIGHT_ID.test(String(body.preflightId))) throw new actions.ActionError(404, 'Vorprüfung unbekannt oder abgelaufen');
+    if(body.excluded !== undefined && !linkList(body.excluded, 200)) throw new actions.ActionError(400, 'excluded ungültig');
+    const ov = body.revisionOverrides;
+    if(ov !== undefined && (!isPlainObject(ov) || Object.keys(ov).length > 200 || !linkList(Object.keys(ov), 200) || Object.values(ov).some(v => typeof v !== 'string' || v.length > 10))) throw new actions.ActionError(400, 'revisionOverrides ungültig');
+    return release.begin(ctx, body);
+}));
+
+router.get('/release', handle(async function(req, ctx) {
+    return { status : 'done', operations : release.listFor(ctx.userId) };
+}));
+
+router.get('/release/:id', handle(async function(req, ctx) {
+    return release.status(ctx, req.params.id);
+}));
+
+// Nachholen (fehlende Schritte) bzw. Erneut prüfen (liest nur)
+router.post('/release/:id/retry', handle(async function(req, ctx) { return release.resume(ctx, req.params.id, 'resume'); }));
+router.post('/release/:id/recheck', handle(async function(req, ctx) { return release.resume(ctx, req.params.id, 'recheck'); }));
+
 router.post('/actions/:operationId/retry', handle(async function(req, ctx) {
     return actions.resume(ctx, req.params.operationId, ctx.userId);
 }));
