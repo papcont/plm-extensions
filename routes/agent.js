@@ -188,6 +188,7 @@ router.post('/chat', async function(req, res) {
 
     const message = req.body?.message;
     const deep    = req.body?.deep === true;
+    const english = req.body?.lang === 'en';   // Sprachumschalter der Oberfläche (Design-Review 26.11.2026)
     let   cx;
 
     if(typeof message !== 'string' || !message.trim()) return res.status(400).json({ error : 'Frage fehlt' });
@@ -247,7 +248,7 @@ router.post('/chat', async function(req, res) {
         const metas = cx.files.map(id => { const m = files.get(sid, id, binding); if(!m) throw new tools.ToolError('Datei nicht mehr verfügbar, bitte neu hochladen'); return m; });
         const intro = (titles.length ? 'Kontext-Items:\n' + titles.join('\n') + '\n\n' : '') +
                       (metas.length ? 'Dateien im Kontext:\n' + metas.map(files.placeholder).join('\n') + '\n\n' : '');
-        round.push({ role : 'user', content : [{ type : 'text', text : intro + message.trim() }] });
+        round.push({ role : 'user', content : [{ type : 'text', text : intro + message.trim() + (english ? '\n\n(Answer in English.)' : '') }] });
 
         // Echte Dateiblöcke nur für diese Anfrage, nie im gespeicherten Verlauf (HARM-001)
         const blocks     = files.toBlocks(sid, binding, cx.files);

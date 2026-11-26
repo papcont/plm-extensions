@@ -24,9 +24,9 @@ $(document).ready(function() {
     const open = function(elem) { homeOpenItem(elem.attr('data-link')); };
 
     // Drei Listen untereinander wie im PLM Portal (Nutzer 25.11.2026). Aufgaben mit längerer Wartezeit: die Abfrage dauert bei vielen Aufgaben.
-    insertRecentItems({ id : 'recents'  , headerLabel : 'Zuletzt angesehen', contentSize : 'xs', reload : true, onClickItem : open });
-    insertBookmarks  ({ id : 'bookmarks', headerLabel : 'Lesezeichen'      , contentSize : 'xs', reload : true, onClickItem : open });
-    insertMOW        ({ id : 'mow'      , headerLabel : 'Meine Aufgaben'   , contentSize : 'xs', layout : 'list', tileIcon : 'icon-problem', reload : true, timeout : 30000, onClickItem : open });
+    insertRecentItems({ id : 'recents'  , headerLabel : shellT('Zuletzt angesehen', 'Recently viewed'), contentSize : 'xs', reload : true, onClickItem : open });
+    insertBookmarks  ({ id : 'bookmarks', headerLabel : shellT('Lesezeichen', 'Bookmarks'), contentSize : 'xs', reload : true, onClickItem : open });
+    insertMOW        ({ id : 'mow'      , headerLabel : shellT('Meine Aufgaben', 'My tasks'), contentSize : 'xs', layout : 'list', tileIcon : 'icon-problem', reload : true, timeout : 30000, onClickItem : open });
 
     try { Object.assign(homeParts, JSON.parse(localStorage.getItem(HOME_STORE) || '{}')); } catch(e) {}
     homeParts.lists = Object.assign({ recents : true, bookmarks : true, mow : true, myproc : true }, homeParts.lists);   // neue Listen standardmäßig offen
@@ -94,7 +94,7 @@ $(document).ready(function() {
         const show = $('#hm-history').hasClass('hidden');
         $('#hm-history').toggleClass('hidden', !show);
         $(this).attr('aria-expanded', String(show));
-        if(show) insertWorkflowHistory(homeLink, { id : 'workflow-history', headerLabel : 'Verlauf', contentSize : 'xs' });
+        if(show) insertWorkflowHistory(homeLink, { id : 'workflow-history', headerLabel : shellT('Verlauf', 'History'), contentSize : 'xs' });
     });
 
     $(document).on('keydown', function(e) { if(e.key === 'Escape') homeHideHistory(); });
@@ -112,6 +112,7 @@ $(document).ready(function() {
         homeRenderContext();
         $('#hm-input').focus();
     });
+    homeHoverPreview();
     // Strg/Umschalt beim Klick merken: das Framework reicht das Ereignis nicht an onClickItem weiter
     document.addEventListener('mousedown', function(e) { homeMultiKey = e.ctrlKey || e.metaKey || e.shiftKey; }, true);
     // Assistent nur, wenn das Modul gebucht und ein Key eingerichtet ist
@@ -122,7 +123,93 @@ $(document).ready(function() {
     homeApplyParts();
 
     if(!isBlank(urlParameters.link)) homeOpenItem(urlParameters.link);
+    else homeBriefing();
+    $('#hm-brief-reload').on('click', function() { homeBriefing(true); });
+    // Sprachwechsel: Seite neu aufbauen, damit auch Panel-Titel und Listen die neue Sprache haben (Item bleibt über die URL)
+    $(document).on('shell-lang', function() { document.location.reload(); });
 
+});
+
+// ---------- Leere Startseite: Briefing (Design-Review 26.11.2026) ----------
+// "Seit dem letzten Besuch" = Zeitpunkt des vorigen Seitenaufrufs ohne Item (localStorage, je Browser); ohne Wert die letzten 7 Tage.
+const HOME_VISIT = 'home-last-visit';
+let homeBriefSince = null, homeBriefData = null;
+
+function homeBriefing(refresh) {
+    if(!homeBriefSince) {
+        try { homeBriefSince = localStorage.getItem(HOME_VISIT); localStorage.setItem(HOME_VISIT, new Date().toISOString()); } catch(e) {}
+    }
+    const hour = new Date().getHours();
+    $('#hm-brief-hello').text((hour < 11 ? shellT('Guten Morgen', 'Good morning') : hour < 18 ? shellT('Guten Tag', 'Hello') : shellT('Guten Abend', 'Good evening')) + (userAccount && userAccount.firstName ? ', ' + userAccount.firstName : ''));
+    $('#hm-brief-since').text(homeBriefSince ? shellT('Seit deinem letzten Besuch am ', 'Since your last visit on ') + new Date(homeBriefSince).toLocaleString(shellT('de-DE', 'en-GB'), { dateStyle : 'medium', timeStyle : 'short' }) : shellT('Die letzten 7 Tage', 'The last 7 days'));
+    $('#hm-brief-reload').prop('disabled', true).text(shellT('Wird geladen …', 'Loading …'));
+    $('#hm-brief-facts').text('');
+    $.get('/shell/briefing', { since : homeBriefSince || '' }).done(function(data) {
+        homeBriefData = data;
+        const a = data.aufgaben;
+        const facts = $('#hm-brief-facts').empty();
+        const fact = function(number, text, warn) { $('<span class="hm-fact"></span>').toggleClass('warn', !!warn).append($('<b></b>').text(number)).append(document.createTextNode(' ' + text)).appendTo(facts); };
+        fact(a.neu, a.neu === 1 ? shellT('neue Aufgabe', 'new task') : shellT('neue Aufgaben', 'new tasks'), a.neu > 0);
+        fact(a.gesamt, shellT('offene Aufgaben insgesamt', 'open tasks in total'));
+        fact(data.geaendert.length, data.geaendert.length === 1 ? shellT('beobachtetes Item geändert', 'watched item changed') : shellT('beobachtete Items geändert', 'watched items changed'));
+        if(a.wirdAktualisiert) $('<span class="hm-note"></span>').text(shellT('Aufgabenliste wird von Fusion Manage gerade aktualisiert.', 'Fusion Manage is updating the task list.')).appendTo(facts);
+        if(data.nichtLesbar.length) $('<span class="hm-note"></span>').text(shellT('Nicht lesbar: ', 'Not readable: ') + data.nichtLesbar.join(', ')).appendTo(facts);
+
+        const urgent = $('#hm-brief-urgent').empty();
+        for(const t of a.dringend) {
+            const due = t.faellig ? (Date.parse(t.faellig) < Date.now() ? shellT('überfällig seit ', 'overdue for ') + homeAgo(t.faellig) : shellT('fällig ', 'due ') + new Date(t.faellig).toLocaleDateString(shellT('de-DE', 'en-GB'))) : '';
+            homeBriefRow(t, (t.eskaliert ? shellT('Eskaliert · ', 'Escalated · ') : '') + t.state + ' · ' + (due || (t.seit ? shellT('seit ', 'for ') + homeAgo(t.seit) : '')))
+                .toggleClass('critical', t.meilenstein === 'CRITICAL' || t.eskaliert).appendTo(urgent);
+        }
+        if(!a.dringend.length) $('<li class="hm-note"></li>').text(shellT('Keine offenen Aufgaben.', 'No open tasks.')).appendTo(urgent);
+
+        const changed = $('#hm-brief-changed').empty();
+        for(const c of data.geaendert.slice(0, 6)) homeBriefRow(c, (c.von || shellT('Jemand', 'Someone')) + ' · ' + homeAgo(c.am)).appendTo(changed);
+        if(!data.geaendert.length) $('<li class="hm-note"></li>').text(shellT('Keine Änderungen anderer an deinen ' + data.beobachtet + ' Lesezeichen und zuletzt angesehenen Items.', 'No changes by others to your ' + data.beobachtet + ' bookmarked and recently viewed items.')).appendTo(changed);
+
+        const recent = $('#hm-brief-recent').empty();
+        for(const r of data.zuletzt) {
+            const tile = $('<button type="button" class="hm-tile"></button>').attr({ 'data-link' : r.link, title : r.title }).appendTo(recent)
+                .on('click', function() { homeOpenItem(r.link); });
+            // ohne Bild ein neutrales Bauteil-Symbol (Initialen aus Nummern wie "00" sagten nichts)
+            const pic = $('<span class="hm-tile-pic"></span>').html('<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>').appendTo(tile);
+            $('<span class="hm-tile-title"></span>').text(r.title).appendTo(tile);
+            $('<span class="hm-tile-ws"></span>').text(r.workspace).appendTo(tile);
+            homeItemImage(r.link).then(function(url) { if(url) pic.empty().append($('<img alt="">').attr('src', url)); });
+        }
+        if(!data.zuletzt.length) $('<p class="hm-note"></p>').text(shellT('Noch keine Items angesehen.', 'No items viewed yet.')).appendTo(recent);
+    }).fail(function(xhr) {
+        $('#hm-brief-facts').text((xhr.responseJSON && xhr.responseJSON.error) || shellT('Briefing nicht verfügbar', 'Briefing not available'));
+    }).always(function() { $('#hm-brief-reload').prop('disabled', false).text(shellT('Aktualisieren', 'Refresh')); });
+}
+
+function homeBriefRow(entry, meta) {
+    const li = $('<li></li>');
+    $('<button type="button" class="hm-link"></button>').text(entry.title).attr('title', entry.workspace).appendTo(li).on('click', function() { homeOpenItem(entry.link); });
+    $('<span class="hm-note"></span>').text(meta).appendTo(li);
+    return li;
+}
+
+function homeAgo(iso) {
+    const minutes = Math.round((Date.now() - Date.parse(iso)) / 60000);
+    if(!Number.isFinite(minutes)) return '';
+    if(minutes < 60) return minutes <= 1 ? shellT('gerade eben', 'just now') : minutes + ' min';
+    if(minutes < 1440) return Math.round(minutes / 60) + shellT(' Std.', ' h');
+    return Math.round(minutes / 1440) + shellT(' Tagen', ' days');
+}
+
+// Kurze KI-Zusammenfassung nur auf Knopfdruck: Harmonia bekommt die Fakten aus dem Briefing als Frage
+$(function() {
+    $('#hm-brief-agent').on('click', function() {
+        if(!homeBriefData) return;
+        const d = homeBriefData, a = d.aufgaben;
+        if(!homeParts.agent) { homeParts.agent = true; homeApplyParts(); }
+        const lines = ['Gib mir ein kurzes Briefing (höchstens 6 Sätze): Was ist seit meinem letzten Besuch passiert und womit sollte ich anfangen? Nenne Items als Link.',
+            'Seit: ' + d.seit, 'Offene Aufgaben: ' + a.gesamt + ', davon neu: ' + a.neu,
+            'Dringend: ' + a.dringend.map(function(t) { return t.title + ' (' + t.link + ', ' + t.state + ', seit ' + t.seit + (t.eskaliert ? ', eskaliert' : '') + ')'; }).join('; '),
+            'Von anderen geändert: ' + (d.geaendert.map(function(c) { return c.title + ' (' + c.link + ', ' + c.von + ', ' + c.am + ')'; }).join('; ') || 'nichts')];
+        homeAsk(lines.join('\n'));
+    });
 });
 
 // Zurück: Button im Kopf und Zurück-Taste des Browsers nutzen denselben Verlauf
@@ -281,17 +368,19 @@ function homeOpenItem(link, via) {
             insertViewer(link, { id : 'viewer', features : homeViewerFeatures() });
             homeWatchNoViewable(link);
         }
-        if(middle === 'images') insertImages(link, { id : 'images', headerLabel : 'Bilder', contentSize : 'xl', editable : false });
-        if(right === 'bom') insertBOM(link, { id : 'bom', headerLabel : 'Stückliste', contentSize : 'xs', bomViewName : config.bomViewName || 'Tree Navigator', search : true, toggles : true, openInPLM : false,
+        if(middle === 'images') insertImages(link, { id : 'images', headerLabel : shellT('Bilder', 'Images'), contentSize : 'xl', editable : false });
+        // Nur Benennung (enthält die Nummer) und Menge: passt in die schmale Spalte, auch bei Workspaces ohne Sicht "Tree Navigator" (Design-Review 26.11.2026)
+        if(right === 'bom') insertBOM(link, { id : 'bom', headerLabel : shellT('Stückliste', 'BOM'), contentSize : 'xs', bomViewName : config.bomViewName || 'Tree Navigator', search : true, toggles : true, openInPLM : false,
+            fieldsIn : config.bomFieldsIn || ['QUANTITY', 'Quantity'], hideDescriptorRev : true,
             viewerSelection : (middle === 'viewer'), onClickItem : homeOnBomItem });
-        if(right === 'managed-items') insertManagedItems(link, { id : 'managed-items', headerLabel : 'Betroffene Items', contentSize : 'xs', editable : false, onClickItem : open });
-        if(right === 'attachments') insertAttachments(link, { id : 'attachments', headerLabel : 'Dateien', contentSize : 'xs', editable : false });
+        if(right === 'managed-items') insertManagedItems(link, { id : 'managed-items', headerLabel : shellT('Betroffene Items', 'Affected items'), contentSize : 'xs', editable : false, onClickItem : open });
+        if(right === 'attachments') insertAttachments(link, { id : 'attachments', headerLabel : shellT('Dateien', 'Files'), contentSize : 'xs', editable : false });
 
         homeInsertMap(link, item, tabs, right);
 
         // Workflow nur bei Workspaces mit Workflow: sonst liefert /plm/transitions kein Array
         $('#hm-history-toggle').toggleClass('hidden', !has('WORKFLOW_ACTIONS'));
-        if(!has('WORKFLOW_ACTIONS')) { $('#hm-todo-hint').text('Kein Workflow. Änderungen laufen über Change-Prozesse.'); return; }
+        if(!has('WORKFLOW_ACTIONS')) { $('#hm-todo-hint').text(shellT('Kein Workflow. Änderungen laufen über Change-Prozesse.', 'No workflow. Changes go through change processes.')); return; }
         const params = { id : 'hm-workflow-actions', label : 'Status ändern …', hideIfEmpty : true, onComplete : function() {
             homeLink = ''; homeOpenItem(link);
         }};
@@ -357,7 +446,7 @@ function homeInsertMyProcesses() {
         const rows = [].concat.apply([], Array.prototype.slice.call(arguments))
             .filter(function(row) { return !closed.includes(String(row.state).toLowerCase()); })
             .sort(function(a, b) { return b.dmsId - a.dmsId; });
-        $('#myproc-title-main').text('Meine Vorgänge' + (rows.length ? ' · ' + rows.length : ''));
+        $('#myproc-title-main').text(shellT('Meine Vorgänge', 'My processes') + (rows.length ? ' · ' + rows.length : ''));
         if(!rows.length) return note('Keine offenen Vorgänge');
         elem.empty();
         for(const row of rows) {
@@ -408,7 +497,7 @@ function homeSetSelection(selection) {
     homeSelection = (selection && selection.link) ? { link : selection.link, title : String(selection.title || '').replace(/\s*\[REV:[^\]]*\]$/, '') } : null;
     $('#hm-selection').toggleClass('hidden', !homeSelection);
     if(!homeSelection) return;
-    const label = homeMulti.length > 1 ? homeMulti.length + ' Teile' : homeSelection.title;
+    const label = homeMulti.length > 1 ? homeMulti.length + shellT(' Teile', ' parts') : homeSelection.title;
     $('#hm-sel-title').text(label).attr('title', homeMulti.length > 1 ? homeMulti.map(function(s) { return s.title; }).join('\n') : homeSelection.title);
     // "Problem Report …" aus "Starten …" der Shell, falls für den Workspace des Teils vorhanden
     $('#hm-sel-stock').addClass('hidden');
@@ -490,11 +579,11 @@ async function homeUpload(list) {
 // Was bearbeitbar ist, entscheidet Fusion Manage (Rechte, Sperren, Feldeinstellungen).
 function homeInsertDetails(link, edit) {
     insertDetails(link, {
-        id : 'details', headerLabel : 'Details', contentSize : 'xs', editable : !!edit, saveButtonLabel : 'Speichern', hideComputed : true, toggles : true,
+        id : 'details', headerLabel : 'Details', contentSize : 'xs', editable : !!edit, saveButtonLabel : shellT('Speichern', 'Save'), hideComputed : true, toggles : true,
         collapseContents : false, useCache : false, sectionsEx : config.detailsSectionsEx || []
     });
     if(!edit) {
-        $('<div class="button xs" id="hm-details-edit" role="button" tabindex="0"></div>').text('Bearbeiten').prependTo('#details-controls')
+        $('<div class="button xs" id="hm-details-edit" role="button" tabindex="0"></div>').text(shellT('Bearbeiten', 'Edit')).prependTo('#details-controls')
             .on('click keydown', function(e) {
                 if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
                 e.preventDefault(); homeInsertDetails(link, true);
@@ -517,6 +606,48 @@ function homeInsertDetails(link, edit) {
             homeInsertDetails(link, false);
         });
     });
+}
+
+// ---------- Bild eines Items (Hover-Vorschau, Kacheln) ----------
+
+// Erstes Bildfeld des Items über /plm/details, dann /plm/image-cache; Ergebnis je Link gemerkt (null = kein Bild)
+const homeImages = new Map();
+function homeItemImage(link) {
+    if(homeImages.has(link)) return homeImages.get(link);
+    const promise = new Promise(function(resolve) {
+        $.get('/plm/details', { link : link, useCache : true }).done(function(response) {
+            let imageLink = null;
+            if(response && !response.error) for(const section of response.data.sections || []) for(const field of section.fields || []) {
+                if(!imageLink && field.type && field.type.title === 'Image' && field.value && field.value.link) imageLink = field.value.link;
+            }
+            if(!imageLink) return resolve(null);
+            $.get('/plm/image-cache', { imageLink : imageLink }).done(function(r) { resolve(r && !r.error && r.data && r.data.url ? r.data.url : null); }).fail(function() { resolve(null); });
+        }).fail(function() { resolve(null); });
+    });
+    homeImages.set(link, promise);
+    return promise;
+}
+
+// Beim Überfahren einer Zeile in den Listen links: kleines Bild neben der Liste, ohne Klick (Design-Review 26.11.2026)
+function homeHoverPreview() {
+    const box = $('<div id="hm-preview" class="hidden" role="tooltip"><img alt=""><span></span></div>').appendTo('body');
+    let timer = null, current = null;
+    const hide = function() { clearTimeout(timer); current = null; box.addClass('hidden'); };
+    $(document).on('mouseenter', '#hm-list .tile[data-link], .hm-carousel .hm-tile[data-link]', function() {
+        const tile = $(this), link = tile.attr('data-link');
+        clearTimeout(timer);
+        timer = setTimeout(function() {
+            current = link;
+            homeItemImage(link).then(function(url) {
+                if(current !== link || !url) return;
+                const r = tile[0].getBoundingClientRect();
+                box.find('img').attr('src', url);
+                box.find('span').text(tile.find('.tile-title').first().text() || tile.attr('title') || '');
+                box.css({ left : Math.min(r.right + 8, window.innerWidth - 228), top : Math.max(8, Math.min(r.top - 40, window.innerHeight - 228)) }).removeClass('hidden');
+            });
+        }, 350);
+    }).on('mouseleave', '#hm-list .tile[data-link], .hm-carousel .hm-tile[data-link]', hide);
+    $(document).on('scroll click', hide);
 }
 
 // ---------- Fehler erklären (PLAN-freigabe.md B10) ----------
@@ -557,7 +688,7 @@ function clickWorkflowActionDone(link, transition, response) {
 
 function homeSetBookmark(on, error) {
     $('#hm-bookmark').prop('disabled', false).attr('aria-pressed', String(on))
-        .text(on ? '★ Lesezeichen' : '☆ Lesezeichen setzen').attr('title', error || (on ? 'Lesezeichen entfernen' : 'Als Lesezeichen merken'));
+        .text(on ? shellT('★ Lesezeichen', '★ Bookmarked') : shellT('☆ Lesezeichen setzen', '☆ Bookmark')).attr('title', error || (on ? shellT('Lesezeichen entfernen', 'Remove bookmark') : shellT('Als Lesezeichen merken', 'Bookmark this item')));
 }
 
 // Statuswechsel ist in PLM nicht rücknehmbar: die Auswahl schlägt ihn nur vor, "Abbrechen" hat den Fokus.
@@ -626,12 +757,12 @@ function homeInsertMap(link, item, tabs, rightColumn) {
 
         if(parents.length) left.push(['Verwendet in', parents]);
         if(list(relationships).length) left.push(['Beziehungen', list(relationships).map(function(r) { return { title : (r.item || {}).title, link : (r.item || {}).link }; })]);
-        if(list(changes).length) right.push(['Change-Prozesse', list(changes).map(function(c) { return { title : c.item.title, link : c.item.link, note : (c['workflow-state'] || {}).title }; })]);
+        if(list(changes).length) right.push([shellT('Change-Prozesse', 'Change processes'), list(changes).map(function(c) { return { title : c.item.title, link : c.item.link, note : (c['workflow-state'] || {}).title }; })]);
         if(list(manages).length) right.push(['Betrifft', list(manages).map(function(m) { return { title : (m.item || {}).title, link : (m.item || {}).link }; })]);
         // Verweise aus Feldern nur, wenn sie nicht schon in einer anderen Gruppe stehen
         const shown  = left.concat(right).flatMap(function(group) { return group[1].map(function(entry) { return entry.link; }); });
         const extra  = related.filter(function(entry, index) { return !shown.includes(entry.link) && related.findIndex(function(r) { return r.link === entry.link; }) === index; });
-        if(extra.length) (left.length <= right.length ? left : right).push(['Verweise aus den Feldern', extra]);
+        if(extra.length) (left.length <= right.length ? left : right).push([shellT('Verweise aus den Feldern', 'Referenced in fields'), extra]);
 
         const elemMap = $('#hm-map').empty();
 
@@ -761,7 +892,7 @@ async function homeAsk(question) {
         const response = await fetch('/agent/chat', {
             method  : 'POST',
             headers : { 'Content-Type' : 'application/json' },
-            body    : JSON.stringify({ message : question, deep : $('#hm-deep').is(':checked'), context : {
+            body    : JSON.stringify({ message : question, deep : $('#hm-deep').is(':checked'), lang : (typeof shellLang === 'function' ? shellLang() : 'de'), context : {
                 items : (homeCtx.open && homeLink ? [homeLink] : []).concat(homeCtx.items.map(function(i) { return i.link; })),
                 files : homeCtx.files.map(function(f) { return f.fileId; }) } })
         });

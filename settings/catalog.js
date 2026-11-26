@@ -221,7 +221,7 @@ module.exports = {
             status : "ready",
             context : {
                 accepts : "item",
-                roles : []
+                roles : ["assets"]
             }
         },
         {

@@ -1,0 +1,49 @@
+# Design-Review Startseite und Shell (26.11.2026)
+
+Anlass: Hinweise des Nutzers mit Screenshots. Diese Punkte waren uneinheitlich:
+- Buttons;
+- abgeschnittene Stückliste;
+- die Auswahlleiste verschiebt das Layout;
+- „Zu Harmonia hinzufügen“ ist zu unscheinbar.
+
+Dazu kamen Wünsche:
+- Bild beim Überfahren;
+- Briefing auf der leeren Startseite;
+- „Weiterarbeiten in …“ mit allen Erweiterungen und Asset-Hinweis;
+- Schalter Hell/Dunkel und Deutsch/Englisch.
+
+## Entscheidungen des Nutzers
+
+- **Briefing:** Fakten sofort, KI-Zusammenfassung nur auf Knopfdruck („Briefing von Harmonia“).
+- **Menüname:** „Weiterarbeiten in …“ (statt „Öffnen in …“).
+- **Asset-Apps ohne Asset:** ausgegraut mit Hinweis, dazu „Asset aus diesem Item anlegen …“; angelegt wird erst per Klick im Formular.
+- **Sprache:** schaltet Shell, Startseite und Harmonias Antwortsprache um. Framework-Panels von Autodesk bleiben unverändert.
+
+## Umgesetzt
+
+| Punkt | Lösung |
+|---|---|
+| **Buttons** | Zwei Größen: S = 24 px (Panels, Karten, Vorschläge), M = 28 px (Kopfleiste, Leiste „Jetzt zu tun“, Senden). Primär = Akzent Blau (E-03), sekundär = Papier mit Linie |
+| **Rundung** | Shell-Token `--c-radius-control` an die CI angeglichen (6 px, Flächen 8 px) in `ci/contelos.css`. Zuvor 2 px gegenüber 6 px |
+| **Toolbars** | Abstand überall 4 px |
+| **Stückliste** | nur Benennung (enthält die Nummer) und Menge (`fieldsIn`, `hideDescriptorRev`). Die Benennung füllt die Breite, Tooltip bei Kürzung. Gilt auch für Workspaces ohne Sicht „Tree Navigator“ |
+| **Auswahl** | rechts in der Leiste „Jetzt zu tun“, feste Höhe 42 px (kein Verschieben). „+ Zu Harmonia“ als Primär-Button; Lesezeichen und FM-Link weichen, solange etwas ausgewählt ist |
+| **Bild beim Überfahren** | Listen links und Karussell: erstes Bildfeld des Items über `/plm/image-cache`, je Link zwischengespeichert |
+| **Leere Startseite** | Begrüßung, „Seit deinem letzten Besuch“ (je Browser gemerkt), Kennzahlen, „Dringend für dich“, „Geändert seit deinem letzten Besuch“ (Audit, nur Änderungen anderer), Karussell „Zuletzt angesehen“ mit Bild oder Bauteil-Symbol, „Aktualisieren“, „Briefing von Harmonia“. Endpunkt `GET /shell/briefing` (`services/briefing.js`) |
+| **„Dringend“** | Reihenfolge: eskaliert, dann Meilenstein kritisch/Warnung nach Fälligkeit, dann neueste. Der erste Entwurf zeigte die ältesten Aufgaben (über 2000 Tage); das wurde im Live-Test korrigiert |
+| **„Weiterarbeiten in …“** | Bei Items sucht `GET /shell/related-assets` die Assets über ENGINEERING_BOM, mit exaktem Link-Abgleich. Asset BOM Editor, Instances Editor (Katalog-Rolle `assets`) und Services Portal öffnen dann das Asset. Ohne Asset: ausgegraut und Starten-Aktion `asset-item` (in `settings/contelosuxdemo.js`, nicht eingecheckt) |
+| **Hell/Dunkel** | Schalter in der Kopfleiste aller Apps, live ohne Neuladen. Gemerkt im Browser, nicht im FM-Profil |
+| **DE/EN** | Umschalter in der Kopfleiste, `shellT()` und `data-en`-Attribute. Die Startseite baut sich nach dem Wechsel neu auf. Harmonia bekommt `lang` mit |
+
+## Gemessen (Konsistenzmessung, Hell und Dunkel)
+
+- **Startseite:** Kopfleiste 28 px; Panel-Steuerungen und Fuß-Buttons 24 px; „Senden“ und „+ Zu Harmonia“ 28 px; Rundung überall 6 px; Toolbar-Abstand überall 4 px.
+- **`/portal` nach der Token-Änderung:** alle Kopfleisten-Elemente 34 px, Rundung 6 px. Der Unterschied zur Startseite (28 px) bestand schon vorher.
+- **Kontrast:** „+ Zu Harmonia“ in Hell 8,0:1.
+
+## Offen
+
+- **Seltene Meldungen** auf Startseite und in Harmonia-Karten sind noch nur deutsch, ebenso der Seitentitel „Startseite“ aus dem Server.
+- **Anlege-Formular für Assets** zeigt alle 172 Felder in 17 Abschnitten. Eine Auswahl der Abschnitte (`createHideSections` o. ä.) wäre sinnvoll.
+- **Asset-Aktion:** Die neue Aktion „Asset aus diesem Item“ ist nur in der Mandantenkonfiguration contelosuxdemo hinterlegt.
+- **CI-Frage:** Framework-Buttons `.button.default` in anderen Apps sind laut CI schwarz-weiß, auf der Startseite blau (E-03). Ob die CI-Datei für alle Apps auf Blau umgestellt wird, ist offen.

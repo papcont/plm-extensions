@@ -35,9 +35,8 @@
 
 /* Mitte */
 #hm-stage { background : var(--c-canvas); display : flex; flex-direction : column; min-height : 0; min-width : 0; }
-#hm-empty { color : var(--c-slate); margin : 14vh auto 0; max-width : 56ch; padding : 0 24px; }
-#hm-empty h1 { color : var(--c-ink); font-size : 28px; font-weight : 300; letter-spacing : -0.02em; margin : 0 0 10px; }
-#hm-empty p  { font-size : 15px; line-height : 1.55; margin : 0; }
+#hm-empty { color : var(--c-slate); display : flex; flex-direction : column; gap : 16px; margin : 0 auto; max-width : 1100px; overflow : auto; padding : 24px 28px; width : 100%; box-sizing : border-box; }
+#hm-empty.hidden { display : none; }
 #hm-item  { display : flex; flex : 1; flex-direction : column; min-height : 0; }
 
 #hm-head { background : var(--c-paper); padding : 8px 14px 6px; }
@@ -223,7 +222,7 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 #hm-list .hm-list-panel { border-bottom : 1px solid var(--c-line); flex : none; height : 183px; }
 #hm-list .hm-list-panel.expanded { flex : 1; height : auto; }
 #hm-list .hm-list-panel.collapsed { height : 34px; }
-#hm-list .hm-list-all { font-size : 12px; margin-right : 4px; }
+#hm-list .hm-list-all { font-size : 12px; margin-right : 0; }
 #hm-todo { flex-wrap : nowrap; }
 .hm-todo-label, #hm-status, #hm-todo-hint, #hm-bookmark, #hm-open-fm, #hm-history-toggle { white-space : nowrap; }
 #hm-todo-hint { overflow : hidden; text-overflow : ellipsis; min-width : 0; }
@@ -238,9 +237,12 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 .hm-list-note { color : var(--c-faint); font-size : 13px; padding : 6px 10px 6px 26px; }
 
 /* Auswahlleiste (Stückliste/Modell) und Bezug im Harmonia-Formular */
-#hm-selection { align-items : center; background : var(--c-accent-bg); border-bottom : 1px solid var(--c-line); display : flex; font-size : 13px; gap : 10px; min-height : 30px; padding : 2px 14px; }
+/* Auswahl rechts in der Leiste "Jetzt zu tun" (Design-Review 26.11.2026): keine eigene Zeile, nichts verschiebt sich */
+#hm-selection { align-items : center; background : var(--c-accent-bg); border-radius : var(--c-radius-control); display : flex; flex : 0 1 auto; font-size : 13px; gap : 8px; min-width : 0; padding : 2px 4px 2px 10px; }
 #hm-selection.hidden, #hm-focus.hidden { display : none; }
-#hm-sel-title, #hm-focus-title { font-weight : 600; max-width : 40%; overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
+#hm-sel-title, #hm-focus-title { font-weight : 600; max-width : 220px; min-width : 40px; overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
+#hm-selection .hm-link { white-space : nowrap; }
+#hm-selection:not(.hidden) ~ #hm-bookmark, #hm-selection:not(.hidden) ~ #hm-open-fm { display : none; }   /* Platz für die Auswahl; Lesezeichen und FM-Link kommen nach "×" zurück */
 #hm-focus { align-items : center; background : var(--c-accent-bg); border-radius : var(--c-radius-control); display : flex; font-size : 12px; gap : 6px; padding : 2px 6px; }
 #hm-focus-title { flex : 1; max-width : none; }
 .hm-stock-empty { color : var(--c-faint); }
@@ -279,3 +281,69 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 .hm-why span { flex : 1 1 200px; }
 .hm-why-ask { background : var(--c-paper); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); color : var(--c-ink); cursor : pointer; font : inherit; height : 26px; padding : 0 12px; }
 .hm-why-ask:focus-visible { outline : 2px solid var(--c-accent); outline-offset : 1px; }
+
+/* ---------- Design-Review 26.11.2026: ein Button-Maßstab ----------
+   S = 24 px: Steuerungen in Panels und Karten (Icon, Bearbeiten, Speichern/Abbrechen, Karten-Buttons, Vorschläge)
+   M = 28 px: Kopfleiste, Leiste "Jetzt zu tun", Senden. Textlinks (.hm-link) sind keine Buttons und bleiben Zeilenhöhe.
+   Rundung überall var(--c-radius-control) (CI: 6px). Primär = Akzent (E-03), sekundär = Papier mit Linie. */
+.hm-body .panel-controls { align-items : center; gap : 4px; }
+.hm-body .panel-controls > * { margin-left : 0; margin-right : 0; }
+.hm-body .panel-controls > .button,
+.hm-body .panel-footer .button,
+#hm-confirm button, #hm-agent .hm-go, .hm-acard .hm-go, .hm-keep, .hm-why-ask, .hm-ask {
+    border-radius : var(--c-radius-control); box-sizing : border-box; height : 24px; line-height : 22px;
+}
+.hm-body .panel-controls > .button:not(.icon), .hm-body .panel-footer .button, #hm-confirm button, .hm-acard .hm-go, .hm-keep, .hm-why-ask {
+    font-size : 12px; font-weight : 600; padding : 0 12px;
+}
+.hm-ask { font-size : 12px; font-weight : 400; padding : 0 10px; }
+.hm-body .panel-footer { align-items : center; display : flex; gap : 8px; height : auto; justify-content : flex-end; padding : 8px 10px; }
+.hm-body .panel-footer .button { background : var(--c-paper); border : 1px solid var(--c-line); color : var(--c-ink); min-width : 0; }
+.hm-body .panel-footer .button.default { background : var(--c-accent) !important; border-color : var(--c-accent) !important; color : var(--c-paper); }
+#hm-workflow-actions, #hm-sel-ask, #hm-agent #hm-send { border-radius : var(--c-radius-control); box-sizing : border-box; height : 28px; }
+#hm-sel-ask, #hm-agent #hm-send { font-size : 13px; font-weight : 600; line-height : 26px; padding : 0 12px; white-space : nowrap; }
+#hm-sel-ask { cursor : pointer; }
+
+/* Stückliste: Benennung nimmt den Rest der Breite, Menge schmal rechts; abgeschnittene Benennung per Tooltip (title) */
+#bom table { table-layout : fixed; width : 100%; }
+#bom td.tree-first-col, #bom th:nth-child(2) { width : auto; }
+#bom td.tree-first-col .tree-descriptor { display : block; overflow : hidden; text-overflow : ellipsis; white-space : nowrap; width : auto; }
+#bom td:not(.tree-first-col):not(.tree-color), #bom th:not(:nth-child(-n+2)) { text-align : right; width : 72px; }
+
+/* Vorschau-Bild beim Überfahren (Listen links, Karussell) */
+#hm-preview { background : var(--c-paper); border : 1px solid var(--c-line); border-radius : var(--c-radius-surface); box-shadow : 0 8px 24px rgba(0,0,0,0.22); padding : 6px; pointer-events : none; position : fixed; width : 212px; z-index : 50; }
+#hm-preview.hidden { display : none; }
+#hm-preview img { background : var(--c-canvas); border-radius : var(--c-radius-control); display : block; height : 160px; object-fit : contain; width : 200px; }
+#hm-preview span { color : var(--c-ink); display : block; font-size : 12px; margin-top : 4px; overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
+/* Leiste "Jetzt zu tun" mit fester Höhe: Auswahl, Bestätigung und Hinweise passen hinein, darunter verschiebt sich nichts */
+#hm-todo { box-sizing : border-box; height : 42px; min-height : 0; padding : 0 14px; }
+#hm-selection { padding : 1px 2px 1px 10px; }
+#bom th:last-child, #bom td:last-child { width : 64px; }
+
+/* Leere Startseite: Briefing, dringende Aufgaben, Karussell (Design-Review 26.11.2026) */
+.hm-brief-head { align-items : flex-end; display : flex; gap : 8px; }
+.hm-brief-head h1 { color : var(--c-ink); font-size : 26px; font-weight : 300; letter-spacing : -0.02em; margin : 0; }
+.hm-brief-head .hm-note { margin : 4px 0 0; }
+.hm-brief-head button { border-radius : var(--c-radius-control); box-sizing : border-box; cursor : pointer; font : inherit; font-size : 13px; font-weight : 600; height : 28px; padding : 0 12px; }
+.hm-brief-head button:disabled { cursor : default; opacity : 0.6; }
+.hm-brief-facts { display : flex; flex-wrap : wrap; gap : 8px; min-height : 28px; }
+.hm-fact { background : var(--c-paper); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); color : var(--c-ink); font-size : 13px; padding : 4px 10px; }
+.hm-fact b { font-size : 15px; font-weight : 600; }
+.hm-fact.warn { border-color : var(--c-accent); }
+.hm-fact.warn b { color : var(--c-accent); }
+.hm-brief-grid { display : grid; gap : 16px; grid-template-columns : repeat(auto-fit, minmax(320px, 1fr)); }
+.hm-brief-box { background : var(--c-paper); border : 1px solid var(--c-line); border-radius : var(--c-radius-surface); padding : 12px 14px; }
+.hm-brief-box h2 { color : var(--c-ink); font-size : 13px; font-weight : 600; margin : 0 0 8px; }
+.hm-brief-list { display : flex; flex-direction : column; gap : 6px; list-style : none; margin : 0; padding : 0; }
+.hm-brief-list li { align-items : baseline; display : flex; gap : 8px; min-width : 0; }
+.hm-brief-list .hm-link { flex : 1 1 auto; min-width : 0; overflow : hidden; text-align : left; text-overflow : ellipsis; white-space : nowrap; }
+.hm-brief-list .hm-note { flex : none; margin : 0; white-space : nowrap; }
+.hm-brief-tip { margin : 0; }
+.hm-carousel { display : flex; gap : 10px; overflow-x : auto; padding-bottom : 6px; scroll-snap-type : x proximity; }
+.hm-tile { background : var(--c-canvas); border : 1px solid var(--c-line); border-radius : var(--c-radius-surface); color : var(--c-ink); cursor : pointer; display : flex; flex : 0 0 136px; flex-direction : column; font : inherit; gap : 2px; padding : 6px; scroll-snap-align : start; text-align : left; }
+.hm-tile:hover, .hm-tile:focus-visible { border-color : var(--c-accent); }
+.hm-tile-pic { align-items : center; background : var(--c-paper); border-radius : var(--c-radius-control); color : var(--c-faint); display : flex; font-size : 20px; font-weight : 300; height : 84px; justify-content : center; overflow : hidden; }
+.hm-tile-pic img { height : 100%; object-fit : contain; width : 100%; }
+.hm-tile-title { display : -webkit-box; font-size : 12px; font-weight : 600; line-height : 1.3; -webkit-line-clamp : 2; -webkit-box-orient : vertical; overflow : hidden; }
+.hm-tile-ws { color : var(--c-faint); font-size : 11px; overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
+.hm-brief-list li.critical .hm-note { color : var(--c-signal); }   /* Rot nur für „jetzt handeln“ (E-03) */

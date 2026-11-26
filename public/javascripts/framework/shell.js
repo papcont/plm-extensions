@@ -1,8 +1,42 @@
 // Shell: gemeinsame Kopfleisten-Funktionen aller Apps (docs/platform/PLAN-platform.md §7).
-// Mandant, Suche mit Vorschlägen (Strg+K), "Öffnen in …" mit Item-Kontext. Daten: Global `shell` aus layout.pug.
+// Mandant, Suche mit Vorschlägen (Strg+K), "Weiterarbeiten in …" mit Item-Kontext. Daten: Global `shell` aus layout.pug.
 // Apps melden ein anderes Item mit shellSetContext(link). PLM-Texte nur als Text einfügen.
 
 let shellContext = '';
+
+// Sprache der eigenen Oberfläche (Shell, Startseite, Harmonia), je Browser gemerkt; Framework-Panels bleiben unverändert
+function shellLang() { try { return localStorage.getItem('ui-lang') === 'en' ? 'en' : 'de'; } catch(e) { return 'de'; } }
+function shellT(de, en) { return shellLang() === 'en' && en ? en : de; }
+
+// Statische Texte mit data-en / data-en-title / data-en-placeholder umschalten; das Deutsche bleibt in data-de-* erhalten
+function shellApplyLang() {
+    const en = shellLang() === 'en';
+    document.documentElement.lang = en ? 'en' : 'de';
+    $('[data-en]').each(function() {
+        const e = $(this);
+        if(e.attr('data-de') === undefined) e.attr('data-de', e.text());
+        e.text(en ? e.attr('data-en') : e.attr('data-de'));
+    });
+    for(const attr of ['title', 'placeholder', 'aria-label']) {
+        $('[data-en-' + attr + ']').each(function() {
+            const e = $(this);
+            if(e.attr('data-de-' + attr) === undefined) e.attr('data-de-' + attr, e.attr(attr) || '');
+            e.attr(attr, en ? e.attr('data-en-' + attr) : e.attr('data-de-' + attr));
+        });
+    }
+    $(document).trigger('shell-lang', [en ? 'en' : 'de']);
+}
+
+// Hell/Dunkel ohne Neuladen: Theme-Klasse am body tauschen, URL-Parameter und Browser-Speicher nachziehen (kein FM-Profil)
+function shellSetTheme(name) {
+    $('body').removeClass('light-theme dark-theme black-theme fusion-theme').addClass(name + '-theme');
+    theme = name;
+    try { localStorage.setItem('ui-theme', name); } catch(e) {}
+    const url = new URL(document.location.href); url.searchParams.set('theme', name); window.history.replaceState(window.history.state, '', url);
+    $('#shell-theme').attr('aria-checked', String(name !== 'light'));
+    if(shellContext) shellSetContext(shellContext);   // Links in den Menüs tragen das Theme
+    $(document).trigger('shell-theme', [name]);
+}
 
 $(document).ready(function() {
 
@@ -11,9 +45,29 @@ $(document).ready(function() {
 
     $('<span id="shell-tenant"></span>').insertAfter('#header-title').text(tenant).attr('title', 'Mandant');
 
+    // Schalter Hell/Dunkel und DE/EN vor dem Profilbild (Design-Review 26.11.2026)
+    const elemPrefs = $('<div id="shell-prefs"></div>');
+    if($('#header-avatar').length) elemPrefs.insertBefore('#header-avatar'); else elemPrefs.appendTo(elemToolbar);
+    $('<button type="button" id="shell-theme" role="switch"></button>').appendTo(elemPrefs)
+        .attr({ 'aria-checked' : String(theme !== 'light'), 'aria-label' : 'Dunkles Design', 'data-en-aria-label' : 'Dark mode', title : 'Hell / Dunkel', 'data-en-title' : 'Light / dark' })
+        .append('<span class="shell-theme-knob" aria-hidden="true"></span>')
+        .on('click', function() { shellSetTheme(theme === 'light' ? 'dark' : 'light'); });
+    const elemLang = $('<div id="shell-lang" role="group" aria-label="Sprache"></div>').appendTo(elemPrefs);
+    for(const code of ['de', 'en']) {
+        $('<button type="button"></button>').appendTo(elemLang).text(code.toUpperCase()).attr('aria-pressed', String(shellLang() === code))
+            .on('click', function() {
+                try { localStorage.setItem('ui-lang', code); } catch(e) {}
+                elemLang.children().each(function() { $(this).attr('aria-pressed', String($(this).text().toLowerCase() === code)); });
+                shellApplyLang();
+                if(shellContext) shellSetContext(shellContext);
+            });
+    }
+    // gemerktes Theme anwenden, wenn die URL keins vorgibt
+    try { const saved = localStorage.getItem('ui-theme'); if(saved && saved !== theme && !new URLSearchParams(document.location.search).has('theme')) shellSetTheme(saved); } catch(e) {}
+
     const elemSearch = $('<div id="shell-search" role="search"></div>').prependTo(elemToolbar);
     const elemInput  = $('<input id="shell-search-input" type="search" autocomplete="off">').appendTo(elemSearch)
-        .attr('placeholder', 'Item suchen …  (Strg+K)').attr('aria-label', 'Item suchen').attr('aria-controls', 'shell-search-results');
+        .attr({ placeholder : 'Item suchen …  (Strg+K)', 'data-en-placeholder' : 'Search item …  (Ctrl+K)', 'aria-label' : 'Item suchen', 'data-en-aria-label' : 'Search item', 'aria-controls' : 'shell-search-results' });
     const elemList   = $('<div id="shell-search-results" role="listbox"></div>').appendTo(elemSearch).hide();
 
     let timer = null, request = 0;
@@ -52,7 +106,7 @@ $(document).ready(function() {
     });
 
     // div wie die übrigen Kopfleisten-Knöpfe des Frameworks (gleiche Maße), bedienbar per Tastatur
-    $('<div id="shell-open" class="button" role="button" tabindex="0" aria-haspopup="menu"></div>').insertAfter(elemSearch).text('Öffnen in …')
+    $('<div id="shell-open" class="button" role="button" tabindex="0" aria-haspopup="menu"></div>').insertAfter(elemSearch).text('Weiterarbeiten in …').attr('data-en', 'Continue in …')
         .on('click keydown', function(e) {
             if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
             e.preventDefault();
@@ -62,7 +116,7 @@ $(document).ready(function() {
         });
     $('<div id="shell-open-menu" role="menu"></div>').appendTo('body').hide();
 
-    $('<div id="shell-start" class="button" role="button" tabindex="0" aria-haspopup="menu"></div>').insertAfter('#shell-open').text('Starten …')
+    $('<div id="shell-start" class="button" role="button" tabindex="0" aria-haspopup="menu"></div>').insertAfter('#shell-open').text('Starten …').attr('data-en', 'Start …')
         .on('click keydown', function(e) {
             if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
             e.preventDefault();
@@ -81,6 +135,7 @@ $(document).ready(function() {
         if(!$(e.target).closest('#shell-start, #shell-start-menu').length) $('#shell-start-menu').hide();
     });
 
+    shellApplyLang();
     shellSetContext((!isBlank(wsId) && !isBlank(dmsId)) ? '/api/v3/workspaces/' + wsId + '/items/' + dmsId : '');
 
 });
@@ -92,7 +147,7 @@ function shellOpen(link) {
     if(shell.home) document.location.href = '/home?wsId=' + split[4] + '&dmsId=' + split[6] + '&theme=' + theme;
 }
 
-// Aktuelles Item der Seite melden: "Öffnen in …" bezieht sich darauf
+// Aktuelles Item der Seite melden: "Weiterarbeiten in …" bezieht sich darauf
 function shellSetContext(link) {
 
     shellContext = link || '';
@@ -104,24 +159,60 @@ function shellSetContext(link) {
         return app.wsIds.includes(Number(split[4])) && app.route !== document.location.pathname;
     });
 
-    const render = function(tabs) {
+    // Asset-Apps (Asset BOM Editor, Instances Editor, Services Portal) bei einem Item: über die Assets, die auf das Item verweisen.
+    // Ohne Asset ausgegraut mit Hinweis und "Asset aus diesem Item anlegen …" (Design-Review 26.11.2026)
+    const ids       = (typeof common !== 'undefined' && common.workspaceIds) || {};
+    const assetWs   = Number(ids.assets);
+    const isItem    = shellContext && Number(split[4]) === Number(ids.items) && assetWs;
+    const assetApps = !isItem ? [] : (shell.apps || []).filter(function(app) { return app.wsIds.includes(assetWs) && app.route !== document.location.pathname; });
+    let assets = null;   // null = noch nicht geladen
+
+    let tabsKnown = null;
+    const render = function() {
         if(current !== shellContext) return;   // inzwischen anderes Item
         // Apps, die einen Reiter brauchen (z. B. Stückliste), nur anbieten, wenn der Workspace ihn hat
-        const apps = candidates.filter(function(app) { return !app.tabs.length || (tabs && app.tabs.every(function(tab) { return tabs.includes(tab); })); });
+        const apps = candidates.filter(function(app) { return !app.tabs.length || (tabsKnown && app.tabs.every(function(tab) { return tabsKnown.includes(tab); })); });
         elemMenu.empty();
-        $('#shell-open').toggleClass('disabled', apps.length === 0).attr('aria-disabled', apps.length === 0)
-            .attr('title', apps.length ? 'Dieses Item in einer anderen Anwendung öffnen' : 'Keine passende Anwendung für das aktuelle Item');
+        const any = apps.length + assetApps.length;
+        $('#shell-open').toggleClass('disabled', any === 0).attr('aria-disabled', any === 0)
+            .attr('title', any ? 'Mit diesem Item in einer anderen Anwendung weiterarbeiten' : 'Keine passende Anwendung für das aktuelle Item');
         for(const app of apps) {
             $('<a role="menuitem"></a>').appendTo(elemMenu).text(app.title)
                 .attr('href', app.route + '?wsId=' + split[4] + '&dmsId=' + split[6] + '&theme=' + theme);
         }
+        if(!assetApps.length) return;
+        $('<div class="shell-menu-group" role="presentation"></div>').appendTo(elemMenu).text(assets && assets.length ? shellT('Mit dem Asset', 'With the asset') : shellT('Braucht ein Asset', 'Needs an asset'));
+        if(assets === null) { $('<div class="shell-menu-note"></div>').appendTo(elemMenu).text(shellT('Assets werden gesucht …', 'Looking for assets …')); return; }
+        for(const app of assetApps) {
+            if(!assets.length) {
+                $('<span role="menuitem" aria-disabled="true" class="shell-menu-off"></span>').appendTo(elemMenu).text(app.title)
+                    .attr('title', shellT('Zu diesem Item gibt es noch kein Asset', 'There is no asset for this item yet'));
+                continue;
+            }
+            for(const asset of assets.slice(0, 3)) {
+                const a = asset.link.split('/');
+                $('<a role="menuitem"></a>').appendTo(elemMenu).text(app.title + (assets.length > 1 ? ' · ' + asset.title : ''))
+                    .attr('title', asset.title).attr('href', app.route + '?wsId=' + a[4] + '&dmsId=' + a[6] + '&theme=' + theme);
+            }
+        }
+        const create = (shell.start || []).find(function(action) { return action.toWsId === assetWs && action.wsIds.includes(Number(split[4])); });
+        if(!assets.length && create) {
+            $('<a role="menuitem" href="#" class="shell-menu-action"></a>').appendTo(elemMenu).text(shellT('Asset aus diesem Item anlegen …', 'Create asset from this item …')).click(function(e) {
+                e.preventDefault(); elemMenu.hide(); shellStart(create, shellContext);
+            });
+        }
     };
 
-    render(null);
+    render();
     if(candidates.some(function(app) { return app.tabs.length; })) {
         $.get('/plm/tabs', { wsId : split[4], useCache : true }, function(response) {
-            render(((response && response.data) || []).map(function(tab) { return tab.workspaceTabName; }));
+            tabsKnown = ((response && response.data) || []).map(function(tab) { return tab.workspaceTabName; });
+            render();
         });
+    }
+    if(assetApps.length) {
+        $.get('/shell/related-assets', { link : current }).done(function(r) { assets = (r && r.assets) || []; render(); })
+            .fail(function() { assets = []; render(); });
     }
 
     // "Starten …": Aktionen, deren Ausgangs-Workspace zum aktuellen Datensatz passt

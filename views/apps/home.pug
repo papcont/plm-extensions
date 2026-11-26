@@ -14,13 +14,13 @@ block body
             #header-title= title
             #header-subtitle
             #header-toolbar
-                .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='list') Liste
+                .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='list' data-en='List') Liste
                 .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='details') Details
                 .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='viewer')
                     span.hm-label Viewer
                 .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='bom')
-                    span.hm-label Stückliste
-                .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='map') Verknüpft
+                    span.hm-label(data-en='BOM') Stückliste
+                .button.with-toggle.toggle-on.hm-toggle(role='button' tabindex='0' aria-pressed='true' data-part='map' data-en='Related') Verknüpft
                 .button.with-toggle.toggle-on.hm-toggle.hm-agent-only(role='button' tabindex='0' aria-pressed='true' data-part='agent') Harmonia
                 #header-avatar
 
@@ -34,16 +34,34 @@ block body
                 .hm-list-panel.surface-level-1.panel-top#myproc
                     .panel-header.single-line#myproc-header
                         .panel-title
-                            .panel-title-main#myproc-title-main Meine Vorgänge
+                            .panel-title-main#myproc-title-main(data-en='My processes') Meine Vorgänge
                         .panel-controls#myproc-controls
                             .button.icon.icon-refresh#myproc-reload(title='Neu laden' role='button' tabindex='0')
                     .panel-content.xs.tiles.list#myproc-content
 
             main#hm-stage
 
+                //- Leere Startseite: Briefing seit dem letzten Besuch, dringende Aufgaben, Karussell (Design-Review 26.11.2026)
                 #hm-empty
-                    h1 Item suchen oder aus der Liste wählen
-                    p Oben finden Sie jedes Item über die Suche (Strg+K). Links stehen Ihre zuletzt angesehenen Items, Ihre Lesezeichen und Ihre offenen Aufgaben.
+                    header.hm-brief-head
+                        div
+                            h1#hm-brief-hello Guten Tag
+                            p#hm-brief-since.hm-note
+                        span.hm-grow
+                        button#hm-brief-agent.hm-keep.hm-agent-only(type='button' data-en='Briefing by Harmonia') Briefing von Harmonia
+                        button#hm-brief-reload.hm-keep(type='button' data-en='Refresh') Aktualisieren
+                    #hm-brief-facts.hm-brief-facts(aria-live='polite')
+                    .hm-brief-grid
+                        section.hm-brief-box(aria-labelledby='hm-brief-urgent-h')
+                            h2#hm-brief-urgent-h(data-en='Most urgent for you') Dringend für dich
+                            ol#hm-brief-urgent.hm-brief-list
+                        section.hm-brief-box(aria-labelledby='hm-brief-changed-h')
+                            h2#hm-brief-changed-h(data-en='Changed since your last visit') Geändert seit deinem letzten Besuch
+                            ol#hm-brief-changed.hm-brief-list
+                    section.hm-brief-box.hm-brief-wide(aria-labelledby='hm-brief-recent-h')
+                        h2#hm-brief-recent-h(data-en='Recently viewed') Zuletzt angesehen
+                        .hm-carousel#hm-brief-recent
+                    p.hm-note.hm-brief-tip(data-en='Find any item with the search above (Ctrl+K).') Jedes Item findest du oben über die Suche (Strg+K).
 
                 #hm-item.hidden
                     header#hm-head
@@ -53,30 +71,29 @@ block body
                         h1#hm-title
 
                     #hm-todo
-                        span.hm-todo-label Jetzt zu tun
+                        span.hm-todo-label(data-en='To do') Jetzt zu tun
                         span#hm-status.hm-chip
                         span#hm-stock.hm-chip.hidden
                         label.hm-sr(for='hm-workflow-actions') Status ändern
                         select#hm-workflow-actions
                         #hm-confirm.hidden(role='alertdialog' aria-label='Statuswechsel bestätigen')
                         span#hm-todo-hint
-                        button#hm-history-toggle.hm-link.hidden(type='button' aria-expanded='false' aria-controls='hm-history') Verlauf
+                        button#hm-history-toggle.hm-link.hidden(type='button' aria-expanded='false' aria-controls='hm-history' data-en='History') Verlauf
                         span.hm-grow
-                        button#hm-bookmark.hm-link(type='button' aria-pressed='false' disabled) Lesezeichen setzen
-                        a#hm-open-fm.hm-link(target='_blank' rel='noopener') In Fusion Manage öffnen
+                        //- Auswahl aus Stückliste oder Modell: rechts in derselben Leiste, damit sich darunter nichts verschiebt (Design-Review 26.11.2026)
+                        #hm-selection.hidden(aria-live='polite')
+                            span.hm-todo-label(data-en='Selected') Ausgewählt
+                            span#hm-sel-title
+                            span#hm-sel-stock.hm-chip.hidden
+                            button#hm-sel-open.hm-link(type='button' data-en='Open') Öffnen
+                            button#hm-sel-pr.hm-link.hidden(type='button') Problem Report …
+                            button#hm-sel-ask.hm-go.hm-agent-only(type='button' title='Strg- oder Umschalt-Klick in der Stückliste wählt mehrere Teile' data-en-title='Ctrl or Shift click in the BOM selects several parts' data-en='+ To Harmonia') + Zu Harmonia
+                            button#hm-sel-clear.hm-link(type='button' aria-label='Auswahl aufheben') ×
+                        button#hm-bookmark.hm-link(type='button' aria-pressed='false' disabled data-en='Bookmark') Lesezeichen setzen
+                        a#hm-open-fm.hm-link(target='_blank' rel='noopener' data-en='Open in Fusion Manage') In Fusion Manage öffnen
                         #hm-history.hidden
                             .surface-level-1#workflow-history
 
-                    //- Auswahl aus Stückliste oder Modell: Aktionen zum gewählten Teil
-                    #hm-selection.hidden(aria-live='polite')
-                        span.hm-todo-label Ausgewählt
-                        span#hm-sel-title
-                        span#hm-sel-stock.hm-chip.hidden
-                        button#hm-sel-open.hm-link(type='button') Öffnen
-                        button#hm-sel-ask.hm-link.hm-agent-only(type='button' title='Strg- oder Umschalt-Klick in der Stückliste wählt mehrere Teile') Zu Harmonia hinzufügen
-                        button#hm-sel-pr.hm-link.hidden(type='button') Problem Report …
-                        span.hm-grow
-                        button#hm-sel-clear.hm-link(type='button' aria-label='Auswahl aufheben') ×
                     #hm-cols
                         .hm-col.surface-level-1#details(data-part='details')
                         //- Zelle um den Viewer: das Framework legt Lade- und Fehlermeldungen neben #viewer an, sie bleiben so in dieser Spalte
@@ -92,23 +109,23 @@ block body
             aside#hm-agent(aria-label='Harmonia, PLM-Assistent')
                 header.hm-agent-head
                     h2 Harmonia
-                    button#hm-agent-reset.hm-link(type='button') Neues Gespräch
+                    button#hm-agent-reset.hm-link(type='button' data-en='New conversation') Neues Gespräch
                 #hm-log(aria-live='polite')
-                    .hm-hint Fragen Sie zum geöffneten Item, zum Beispiel:
+                    .hm-hint(data-en='Ask about the open item, for example:') Fragen Sie zum geöffneten Item, zum Beispiel:
                     .hm-asks
-                        button.hm-ask(type='button') Was fehlt an diesem Item?
-                        button.hm-ask(type='button') Was ist betroffen, wenn ich dieses Teil ändere?
-                        button.hm-ask(type='button') Fasse das Item kurz zusammen.
+                        button.hm-ask(type='button' data-en='What is missing on this item?') Was fehlt an diesem Item?
+                        button.hm-ask(type='button' data-en='What is affected if I change this part?') Was ist betroffen, wenn ich dieses Teil ändere?
+                        button.hm-ask(type='button' data-en='Summarize the item briefly.') Fasse das Item kurz zusammen.
                 form#hm-form
                     //- Kontext der Frage: geöffnetes Item (abwählbar), hinzugefügte Teile, Dateien (Plan Harmonia §4.5, §5.1)
                     #hm-context.hidden(aria-label='Kontext für Harmonia')
                     label.hm-sr(for='hm-input') Frage an Harmonia
-                    textarea#hm-input(rows='2' maxlength='4000' placeholder='Frage an Harmonia …')
+                    textarea#hm-input(rows='2' maxlength='4000' placeholder='Frage an Harmonia …' data-en-placeholder='Ask Harmonia …')
                     .hm-form-row
                         button#hm-attach.hm-link(type='button' title='Foto oder Dokument hinzufügen: JPG, PNG, PDF, Word, Excel (auch Ziehen oder Einfügen)') Datei …
                         input#hm-file.hm-sr(type='file' accept='image/*,application/pdf,.docx,.xlsx' tabindex='-1' aria-hidden='true')
                         span.hm-grow
                         label.hm-deep
                             input#hm-deep(type='checkbox')
-                            |  Tiefe Analyse
-                        button#hm-send.hm-go(type='submit') Senden
+                            span(data-en=' Deep analysis')  Tiefe Analyse
+                        button#hm-send.hm-go(type='submit' data-en='Send') Senden

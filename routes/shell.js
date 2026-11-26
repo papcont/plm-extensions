@@ -57,6 +57,36 @@ function handle(work) {
 
 const isPlainObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
+// Assets zu einem Item (für "Weiterarbeiten in …": Asset BOM Editor, Instances Editor, Services Portal).
+// Suche über den Titel im Verknüpfungsfeld, danach exakter Abgleich des Links (Titel können doppelt vorkommen).
+router.get('/related-assets', handle(async function(req, ctx) {
+    const link = String(req.query.link || '');
+    tools.parseLink(link);
+    const ids     = (req.app.locals.common && req.app.locals.common.workspaceIds) || {};
+    const assetWs = Number(ids.assets);
+    const field   = ((req.app.locals.applications.abom || {}).assetFieldIDs || {}).ebom || 'ENGINEERING_BOM';
+    if(!assetWs || !/^[A-Z0-9_]{1,64}$/.test(field)) return { assets : [], workspaceId : null };
+    const item  = await tools._fm(ctx, link);
+    const title = tools.text(item.title).replace(/\s*\[REV:[^\]]*\]$/, '').replace(/["\\]/g, '');
+    if(!title) return { assets : [], workspaceId : assetWs };
+    const query = encodeURIComponent('workspaceId=' + assetWs + ' AND ITEM_DETAILS:' + field + '="' + title + '"');
+    const found = await tools._fm(ctx, '/api/v3/search-results?limit=10&offset=0&page=1&query=' + query).catch(() => null);
+    const hits  = tools.listOf(found, 'items').slice(0, 10);
+    const assets = [];
+    for(const hit of hits) {
+        const asset = await tools._fm(ctx, hit.__self__).catch(() => null);
+        const value = asset && tools.itemFields(asset)[field];
+        if(value && value.value && value.value.link === link) assets.push({ link : hit.__self__, title : tools.text(asset.title) });
+    }
+    return { assets, workspaceId : assetWs };
+}));
+
+// Briefing der leeren Startseite: Aufgaben, Änderungen an beobachteten Items, zuletzt angesehen (nur lesend)
+router.get('/briefing', handle(async function(req, ctx) {
+    const since = typeof req.query.since === 'string' ? req.query.since.slice(0, 40) : '';
+    return require('../services/briefing').briefing(ctx, since);
+}));
+
 function checkBody(body, allowed) {
     if(!isPlainObject(body)) throw new actions.ActionError(400, 'Ungültige Anfrage');
     for(const key of Object.keys(body)) if(!allowed.includes(key)) throw new actions.ActionError(400, 'Unbekanntes Argument: ' + key);

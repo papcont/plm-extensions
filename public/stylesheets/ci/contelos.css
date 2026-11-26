@@ -175,3 +175,6 @@ body.light-theme #guiviewer3d-toolbar .adsk-button.active { box-shadow : 0 0 0 3
 /* Shell-Suchfeld wie die Kopfleisten-Knöpfe dieser CI */
 #header #shell-search-input { background : rgba(255,255,255,0.06); border : 1px solid rgba(255,255,255,0.14); border-radius : 6px; }
 #shell-tenant { border-color : rgba(255,255,255,0.35); color : #a9c4e3; }
+
+/*  Rundung der Shell-Tokens an die CI angleichen (Design-Review 26.11.2026): Bedienelemente 6px wie .button, Flächen 8px */
+:root { --c-radius-control : 6px; --c-radius-surface : 8px; }

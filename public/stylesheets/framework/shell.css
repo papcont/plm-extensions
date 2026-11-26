@@ -82,3 +82,19 @@
 
 /* Shell-Anlage ohne Bildfelder: Fotos kommen nur über Harmonia (Plan Harmonia §5.4, HARM-021) */
 #shell-create .field:has(.field-value.image) { display : none; }
+/* "Weiterarbeiten in …": Gruppe "Mit dem Asset" / "Braucht ein Asset", ausgegraute Einträge, Anlege-Aktion (Design-Review 26.11.2026) */
+#shell-open-menu .shell-menu-group { border-top : 1px solid var(--c-line); color : var(--c-faint); font-size : 11px; font-weight : 600; letter-spacing : 0.04em; margin-top : 4px; padding : 8px 12px 2px; text-transform : uppercase; }
+#shell-open-menu .shell-menu-note { color : var(--c-faint); font-size : 12px; padding : 4px 12px; }
+#shell-open-menu .shell-menu-off { color : var(--c-faint); cursor : not-allowed; display : block; font-size : 13px; padding : 6px 12px; }
+#shell-open-menu .shell-menu-action { color : var(--c-accent); font-weight : 600; }
+/* Schalter Hell/Dunkel und Sprache DE/EN in der Kopfleiste (Design-Review 26.11.2026) */
+#shell-prefs { align-items : center; display : flex; flex : none; gap : 8px; margin : 0 10px 0 6px; }
+#shell-theme { background : rgba(255,255,255,0.10); border : 1px solid rgba(255,255,255,0.22); border-radius : 999px; cursor : pointer; flex : none; height : 22px; padding : 0; position : relative; width : 40px; }
+#shell-theme .shell-theme-knob { background : #ffffff; border-radius : 50%; height : 16px; left : 2px; position : absolute; top : 2px; transition : transform 160ms ease; width : 16px; }
+#shell-theme[aria-checked='true'] { background : var(--c-accent, #61A2F4); border-color : var(--c-accent, #61A2F4); }
+#shell-theme[aria-checked='true'] .shell-theme-knob { transform : translateX(18px); }
+#shell-lang { border : 1px solid rgba(255,255,255,0.22); border-radius : var(--c-radius-control); display : flex; height : 28px; overflow : hidden; }
+#shell-lang button { background : none; border : 0; color : rgba(255,255,255,0.72); cursor : pointer; font : inherit; font-size : 12px; font-weight : 600; padding : 0 8px; }
+#shell-lang button[aria-pressed='true'] { background : rgba(255,255,255,0.16); color : #ffffff; }
+#shell-theme:focus-visible, #shell-lang button:focus-visible { outline : 2px solid var(--c-accent, #61A2F4); outline-offset : 1px; }
+@media (prefers-reduced-motion : reduce) { #shell-theme .shell-theme-knob { transition : none; } }
