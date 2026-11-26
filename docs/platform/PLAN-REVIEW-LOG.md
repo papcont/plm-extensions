@@ -197,3 +197,15 @@ Plan-SHA256: 53EDE0AD7E9AE375C9BC9C0A1CA7E4BA23AFE714688B1936C784C991C60AA208
 - Angenommen und behoben: REV2-002 (Vorschlag synchron an die erste operationId gebunden), REV2-003 (Reset löscht nur Dateien früherer Generationen, `files.removeOlder`), REV2-004 (Anmeldung wartet nach 30 s weiter auf alte Vorgänge, alle haben Zeitgrenzen), REV2-005 (Marker-Anhang nur mit bestätigter Größe), REV2-006 (Nachkommastellen nach `fieldPrecision`, Geld 2), REV2-007 (Pflichtfelder, die FM setzt, gelten nicht als fehlend), REV2-009 (handgepflegtes Wissen bleibt vollständig, gekürzt wird der erzeugte Teil), REV2-011 („Verwerfen“ auf allen Vorschlagskarten, `POST /agent/proposals/:id/discard`).
 - Abgelehnt: REV2-001 (`cx` wird vor dem `try` gesetzt, ein Fehler davor beendet mit 400), REV2-008 (`IMAGE_1…3` sind die Standardfelder der Autodesk-Change-Management-App; zur Laufzeit gegen Feldtyp „Image“ im Ziel-Workspace geprüft), REV2-010 (jeder `mousedown` setzt den Zustand neu, auch auf `false`).
 - Danach ohne unabhängige Prüfung (Budget erschöpft): diese Korrekturen sowie „Details bearbeiten“ (`editable : true` am Details-Panel). Tests 281 grün, Agent-Prüfungen 24/24.
+
+# Freigabe-Plan (docs/platform/PLAN-freigabe.md)
+
+- Rollen: Claude plant und baut, Codex prüft (CLI, Modell laut Konfiguration). Runden max. 5. Auftrag: Plan (Nutzer „Jetzt der Plan zum Freigabewesen“), Bau erst nach Entscheidung des Nutzers.
+- Entscheidungen F1–F4 (26.11.2026): Freigeber je nach Fall, nur Lean Change Order, Revision automatisch, ERP bei Approved.
+- Runde 1: REVISE, 14 Befunde (FREIGABE-001…014), alle angenommen (`scratchpad/claudex-freigabe/feedback-r1.md`).
+- Runde 2: REVISE, 9 Befunde (R2-001…009), alle angenommen.
+- Runde 3: REVISE, Runde-1/2-Dispositionen als umgesetzt bestätigt; 9 Befunde (R3-001…009), alle angenommen; Restfenster ohne ETag als Risiko benannt statt versprochen.
+- Runde 4: REVISE, 5 Befunde (R4-001…005), alle angenommen.
+- Runde 5: REVISE, Runde-4 bestätigt; 5 Befunde (R5-001…005), vom Host eingearbeitet, **nicht mehr unabhängig geprüft**. Rundenbudget erschöpft, kein APPROVED.
+- Plan-SHA256 nach Einarbeitung Runde 5: c14e137ec229e03df69e1e94e52f4bd4483e577a6a4dae09a02a699b4cc49977
+- Sicherheitsbefund (nicht im Repo wiedergegeben): Klartext-APS-Zugangsdaten im Workflow-Aktionsskript des Mandanten; Nutzer informiert, Rotation empfohlen, S3 bis dahin gesperrt.
