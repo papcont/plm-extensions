@@ -1,0 +1,91 @@
+# S0 – API-Probe Freigabewesen (contelosuxdemo, 26.11.2026)
+
+Probe zu `docs/platform/PLAN-freigabe.md` §6 S0. Alle Aufrufe auf contelosuxdemo mit 2-legged-Token und Impersonation des Nutzers (Qb3Na), REST v3. Keine Änderung an Konfiguration oder Skripten.
+
+## Testdaten (bleiben im Mandanten, Beschreibung „Freigabe-Probe S0“)
+
+| Objekt | Link | Stand nach der Probe |
+|---|---|---|
+| S0-ASM-01 Baugruppe (Kinder PRT-01, PRT-02) | 57/34441 | Released A, Arbeitsversion 34449 |
+| S0-PRT-01 | 57/34442 | Released 1 (FM-Automatik), Arbeitsversion 34450 |
+| S0-PRT-02 | 57/34443 | Released 1 (FM-Automatik), Arbeitsversion 34451 |
+| S0-PRT-03 | 57/34444 → 34446 | Pre-Release 1, dann Production 2, Arbeitsversion 34448 |
+| S0-PRT-04 | 57/34453 | Unreleased, in LCO 3 |
+| LCO 1 „Pre-Release“ | 1033/34445 | Closed |
+| LCO 2 „Erstfreigabe Baugruppe + Kinder“ | 1033/34447 | Closed |
+| LCO 3 „Änderung mit Freigeber“ | 1033/34452 | **Review**, offen zum Nachstellen von Befund 9 |
+
+## Ergebnisse
+
+1. **Bulk-POST betroffene Items** (`POST <lco>/affected-items`, Accept `application/vnd.autodesk.plm.affected.items.bulk+json`, Body = Array von Links): 200 mit Ergebnis je Eintrag (`SUCCESS` + `location` bzw. `FAILED` + `errorMessage`). Doppelte Links fasst FM still zusammen, die Reihenfolge der Antwort entspricht nicht der Anfrage. Nach dem Hinzufügen ist **kein** Zielübergang gesetzt (`targetTransition` fehlt).
+2. **Fehlerbilder beim Hinzufügen:**
+   - Link auf eine freigegebene Revision: „Item … is not a working version“.
+   - Arbeitsversion ohne erlaubten Übergang: „Item … cannot be added as no lifecycle transitions are available“.
+3. **Arbeitsversion nach Freigabe:** Die bisherige dmsId zeigt danach auf die freigegebene Revision. Die Arbeitsversion hat eine neue dmsId. Ermitteln über `GET <item>/versions` (Eintrag `status : WORKING`).
+4. **Revisionshistorie:** `GET <item>/versions` liefert alle Versionen mit `version`, `status` (WORKING/LATEST/SUPERSEDED), `lifecycle.title`, `effectivity`, `supersededBy` und `versionNumber`. Damit ist die Prüfung von Überschreibungen (B4) möglich.
+5. **Zielübergang setzen:**
+   - **Einzeln:** `PUT <lco>/views/11/affected-items/<id>` mit `{linkedFields:[], targetTransition:{link}}` → 204.
+   - **Gesammelt:** `PATCH <lco>/views/11/affected-items`, Content-Type **und** Accept `application/json`, Body `[{__self__, linkedFields:[], targetTransition?, toRelease?}]` → 200 `{totalItemCount, failedItemCount, failedItems}`. Mit dem Bulk-Medientyp antwortet FM mit 406 (Accept) bzw. 415 (Content-Type).
+   - Ein Teil-Update (nur `toRelease`) lässt den gesetzten Übergang stehen.
+6. **ETag:**
+   - **Wo es kommt:** Items und betroffene Items liefern ein ETag (Form `"…=-gzip"`). Es ändert sich mit dem Inhalt.
+   - **Mit If-Match:** Ein `PUT` auf das betroffene Item mit veraltetem ETag wird mit **412** abgelehnt; mit frischem ETag geht er durch (mit oder ohne `-gzip`). Bedingtes Schreiben ist für den Einzel-PUT also belegt.
+   - **Grenze:** Für den Bulk-PATCH und den LCO-Übergang gibt es keine Prüfung je Item.
+7. **Revision:**
+   - **Ohne Vorgabe:** Bei leerem `toRelease` vergibt FM **numerisch** (Unreleased → „1“, Pre-Release 1 → Production „2“).
+   - **Mit Vorgabe:** Das explizite „A“ wurde übernommen.
+   - **Bestand:** Im Mandanten tragen bestehende Items Buchstaben-Revisionen (Stichprobe aus der Suche: 100× „A“).
+   - **Folge:** Der Server muss `toRelease` immer selbst setzen, nie leer lassen.
+8. **Lebenszyklus 57 und erlaubte Wege für LCO 1033:** Je Übergang legt FM fest, aus welchen Change-Workspaces er nutzbar ist.
+
+   | Übergang | von → nach | für LCO 1033 erlaubt |
+   |---|---|---|
+   | 1 To Pre-Release | Unreleased → Pre-Release | ja |
+   | 2 Design Revision | Pre-Release → Pre-Release | nein (nur 84 Change Orders, 934 VIES Freigabe) |
+   | 3 Release to Production | Pre-Release → **Production** | ja |
+   | 4 Production Revision | Production → Production | nein (84, 934) |
+   | 6 To Production | Unreleased → Production | nein (84, 934) |
+   | 14 Release | Unreleased → Released | ja |
+   | 15 Revise | Released → Released | **nein** (78 Quick Releases, 934, 907, 145, 70) |
+
+   Daraus folgt:
+   - **Keine Änderungen per LCO:** Mit LCO 1033 lassen sich heute nur **Erstfreigaben** machen, Änderungen an Released- oder Production-Items nicht.
+   - **Zweiter Weg:** Pre-Release führt nicht nach „Released“, sondern über „Release to Production“ nach „Production“. Es gibt zwei Lebenszyklus-Wege: Unreleased → Released → Revise und Unreleased → Pre-Release → Production.
+   - **Korrektur:** Die Aussage „Design Revision gibt es im Mandanten nicht“ (Analyse, Plan §2) ist falsch. Den Übergang gibt es, er ist nur für LCO nicht freigeschaltet.
+9. **Freigeber-Weg ist im Mandanten defekt:**
+   - **Abgabe:** „Submit to Approvers“ (1777) läuft synchron, der LCO steht danach in „Review“ und `PENDING_APPROVALS` ist gesetzt.
+   - **Freigabe:** „Approve“ (1780) bricht mit **409** ab. Quelle ist das Aktionsskript „Lean Change Orders WF Actions“, Meldung „Item is not in correct state. Current state: [REVIEW]. Expected: [APPROVED]“, Fehlerreferenz 1056.
+   - **Weitere Aktionen:** Angeboten werden nur Approve, Cancel (Kommentar Pflicht) und Return (Kommentar Pflicht). „Upon (final) Approval“ (1789) ist nicht direkt erreichbar.
+   - **Offen:** Ob das auch beim Klick in der FM-Oberfläche passiert, ist nicht geprüft (LCO 3 steht bereit).
+10. **Direkte Freigabe läuft asynchron:**
+    - **Antwort:** „Perform Direct Approval“ (1778) antwortet mit **202** und `location: /api/v3/task-chains/<id>`. Die Kette enthält je Item eine Aufgabe `RELEASE` (mit `transitionId` und `nextReleaseOverrideValue`) und am Ende `WORKFLOW_TRANSITION`.
+    - **Ende erkennen:** Bei 4 Items dauerte es etwa 3 Sekunden. Danach antwortet `GET` auf die Task-Chain mit **204**; das ist das Ende-Signal. Ob ein Fehlschlag anders aussieht, ist nicht geprüft.
+    - **Sofortiges Schließen:** Der LCO geht unmittelbar weiter von „Approved“ nach **„Closed“** (Skript, Kommentar „Skipped Implementation Activity“), wenn keine Umsetzungsaktivitäten gesetzt sind.
+11. **Gemeinsame Freigabe von Eltern und Kindern** in einem LCO funktioniert (Baugruppe A mit zwei Kindern und ein Pre-Release-Teil in einer Kette). Die zweistufige Ebenenfolge aus B4 ist nicht nötig.
+12. **Outstanding Work** (`GET /api/v3/users/@me/outstanding-work`):
+    - **Kein Paging:** Die Liste kommt vollständig, `offset`/`limit` werden ignoriert. Felder: `count`, `outstandingWork[]` und `recalculating` (während der Probe `true`).
+    - **Verzögerung:** Eine neue Review-Aufgabe erschien erst nach etwa 1 Minute.
+    - **Pro Eintrag:** `item.link`, `workspace.link`, `workflowStateName` und `workflowStateSetDate`.
+13. **Freigeber-Lookup** (`CUSTOM_LOOKUP_ALL_USERS_VIEW`):
+    - **Kein stabiler Schlüssel:** Die Options-IDs sind keine User-IDs, und Namen kommen doppelt vor („Poort, Philipp“ als 108 und 669).
+    - **Zuordnung:** Option 108 = Qb3Na wurde nur über die eingegangene Aufgabe belegt. Wie die Oberfläche eine Person zuverlässig auf die Option abbildet, ist offen.
+14. **ERP-Webhook:** **nicht geprüft**. Der Cloudflare-Tunnel aus `settings/custom.js` läuft nicht, `storage/erp/webhook-registration.json` ist gelöscht. Der Empfänger rechnet bereits damit, dass der LCO direkt nach „Closed“ weiterspringt (`routes/erp.js`, „proceeding anyway“).
+
+## Auswirkungen auf den Plan
+
+- **B4 Weg „Änderung“:** Mit LCO 1033 nicht möglich, solange „Revise“ (15) und „Production Revision“ (4) nicht für 1033 freigeschaltet sind. Zur Wahl:
+  - a) 1033 im Lebenszyklus für 15 und 4 freischalten (Konfiguration, Teil A);
+  - b) Änderungen über Quick Release (78) bzw. Change Order (84) wie heute.
+- **B4 Übergänge je Quellzustand:**
+  - Unreleased → 14 „Release“ (oder 1 „To Pre-Release“, je Item wählbar);
+  - Pre-Release → 3 „Release to Production“ (Ziel Production);
+  - Released → 15; Production → 4.
+  - **Links:** stabil unter `/api/v3/workflows/9223372036854775807/transitions/<id>`.
+- **B4 Revision:** immer explizit setzen. Das Schema richtet sich nach dem Bestand (Buchstaben), Vorschlag aus `/versions`.
+- **B4 Ebenenfolge:** entfällt (Befund 11).
+- **B6 Schritt 2:** Bulk-POST mit Arbeitsversions-Links (vorher über `/versions` auflösen). Danach ein Bulk-PATCH für Übergang und Revision. Danach exakter Abgleich über `views/11`.
+- **B6 Schritt 5 (Endprüfung):** Der Einzel-PUT mit `If-Match` je Item ist belegt; der Bulk-PATCH hat keine Prüfung je Item. Das Restfenster zwischen letzter Prüfung und Übergang 1778 bleibt (Risiko unverändert).
+- **B6 Schritt 6:** Task-Chain abfragen, bis 204 kommt; danach `/versions` je Item lesen (Revision und Zustand) und den LCO-Zustand (`Closed` ist zulässig).
+- **B7 „Meine Freigaben“:** Kein Paging nötig. Bei `recalculating : true` den Hinweis „wird aktualisiert“ zeigen.
+- **B7 Entscheiden:** Erst nutzbar, wenn Befund 9 im Mandanten behoben ist (Skriptkorrektur gehört zu S3, das wegen des Klartext-Secrets gesperrt ist).
+- **F1 Freigeber:** Zuordnung Person → Lookup-Option klären (Befund 13).
