@@ -5473,37 +5473,13 @@ router.get('/workflow-history', function(req, res, next) {
 });
 
 
-/* ----- PERFORM LIFECYCLE TRANSITION ----- */
+/* ----- PERFORM LIFECYCLE TRANSITION (retired) ----- */
+// This route used to perform the lifecycle PUT on a GET with an unescaped, unvalidated release label.
+// Writes now go through POST /revision/execute (gated, approved, read back, journaled); see docs/REVISION-LIFECYCLE.md.
 router.get('/lifecycle-transition', function(req, res, next) {
-    
-    console.log(' ');
-    console.log('  /lifecycle-transition');
-    console.log(' --------------------------------------------');  
-    console.log('  req.query.wsId       = ' + req.query.wsId);
-    console.log('  req.query.dmsId      = ' + req.query.dmsId);
-    console.log('  req.query.link       = ' + req.query.link);
-    console.log('  req.query.transition = ' + req.query.transition);
-    console.log('  req.query.revision    = ' + req.query.revision);
-    console.log();
 
-    let wsId         = (typeof req.query.wsId !== 'undefined') ? req.query.wsId : req.query.link.split('/')[4];
-    let dmsId        = (typeof req.query.dmsId !== 'undefined') ? req.query.dmsId : req.query.link.split('/')[6];
-    let transitionId = req.query.transition.split('/').pop();
-    let url          = req.app.locals.tenantLink + '/api/rest/v1/workspaces/' + wsId + '/items/' + dmsId + '/lifecycles/transitions/' + transitionId;
+    res.status(405).json({ error : true, message : 'LIFECYCLE_TRANSITION_GET_RETIRED', use : 'POST /revision/preview and POST /revision/execute' });
 
-    let custHeaders = getCustomHeaders(req);
-        custHeaders['Content-Type'] = 'application/xml';
-
-    let body = '<dmsVersionItem><release>' + req.query.revision + '</release></dmsVersionItem>';
-
-    axios.put(url, body, {
-        headers : custHeaders
-    }).then(function(response) {
-        sendResponse(req, res, response, false);
-    }).catch(function(error) {
-        sendResponse(req, res, error.response, true);
-    });
-    
 });
 
 

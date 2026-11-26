@@ -241,12 +241,25 @@ block body
                                     input#input-perform-transition(placeholder="Enter comment")
                      
                         .action.ws-type-6#perform-lifecycle-transition  
-                            .action-title Change Lifecycle
+                            .action-title Release Revision
                             .action-details   
-                                .description Perform a lifecycle transition without change process, allowing to instantly release items
-                                .definition
-                                    select.select-lifecycle.button.options-list#select-perform-lifecycle-transition(data-empty-label='Select Lifecycle Transition')
-                                    input#input-perform-lifecycle-transition(placeholder="Enter Release Letter")
+                                .description Release the working version with an explicit target revision. The revision must follow the configured revision policy of the workspace (e.g. 0 &gt; A &gt; B &gt; C); released revisions are never changed.
+                                    br
+                                    | <b>Two steps:</b> (1) Turn on <b>Test Run Only</b> and start: nothing is written, the log lists per item the released revisions, the target revision and the lifecycle transition, and the server issues a short-lived proof. (2) Turn Test Run Only off, enter the number of previewed items as confirmation and start: only items with a valid proof are released; changed items are refused. A real release also needs the server gate REVISION_RELEASE_WRITES and a session user from the server-side approver list.
+                                    br
+                                    | <b>Working version only</b> is a check: it performs no synchronization and no write; the working version is synced by the Vault Connector.
+                                .definition.grid
+                                    .label Mode
+                                    select.button.options-list#select-revision-mode
+                                        option(value='RELEASE_TO_TARGET') Release to target revision
+                                        option(value='WORKING_ONLY') Check only - NO synchronization, NO write
+                                        option(value='MIRROR_RELEASE_AND_WORKING' disabled) Mirror release and working - NOT AVAILABLE
+                                    .label Target revision
+                                    input#input-perform-lifecycle-transition(placeholder="Enter target revision, e.g. A")
+                                    .label Confirm count
+                                    input#input-revision-confirm(placeholder="Number of previewed items to release")
+                                    .label Approved by
+                                    input#input-revision-approver(placeholder="Note for the journal (optional)")
 
                         .action.permission-attachments#import-attachments  
                             .action-title Import Files

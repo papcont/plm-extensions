@@ -1,0 +1,55 @@
+{
+  "provenance": {
+    "kind": "LIVE-UI",
+    "date": "2026-10-20",
+    "note": "Read-only observation of the user's open, signed-in Vault Professional 2026 window and Fusion Manage item page (window images). NOT API responses, so no response shapes. Only field names and value FORMATS are kept; no value of the article, no ids, no names."
+  },
+  "fmFieldsObserved": [
+    "PDM_SOURCE_ID",
+    "PDM_SOURCE_TYPE",
+    "PDM_VAULT_NAME",
+    "PDM_SOURCE_NAME",
+    "PDM_STATUS_NAME",
+    "PDM_ITEM_REVISION",
+    "PDM_ITEM_ID"
+  ],
+  "fmFieldsNotSeen": [
+    "PDM_MASTER_ID",
+    "PDM_ITEM_VERSION"
+  ],
+  "labelNote": "The UI shows display labels (for example 'PDM Source ID'); the API field ids are assumed to be the PDM_* names. Unconfirmed until an API response is read.",
+  "sectionsViewed": "5 of 21 form sections; the two fields above may exist on sections that were not viewed",
+  "formats": {
+    "sourceType": "^Adsk\\.Vault:\\d+\\.\\d+\\.\\d+\\.\\d+$",
+    "sourceId": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+    "itemId": "^\\d+$",
+    "revision": "^[A-Za-z0-9]{1,3}$",
+    "vaultName": "plain text; case differs between FM (capitalised) and Vault (lower case)",
+    "statusName": "equal to the Vault lifecycle state name shown in Vault",
+    "sourceIdMeaning": "equals the GUID of the Vault database as listed by the Vault REST endpoint /vaults (LIVE-API); it identifies the source vault, not the item"
+  },
+  "vaultSide": {
+    "fusionManageLinkState": "empty",
+    "fusionManageSyncStatus": "empty",
+    "fusionManageSyncedDate": "empty",
+    "fusionManagePanel": "reports that the selected item was not synchronized with Fusion Manage"
+  },
+  "fmSide": {
+    "revisionBadge": "[REV:w]",
+    "badges": [
+      "Ausstehend",
+      "Unreleased"
+    ],
+    "tabCounts": {
+      "files": 0,
+      "billOfMaterials": 0,
+      "whereUsed": 0,
+      "relatedChanges": 0
+    }
+  },
+  "vaultRest": {
+    "basePath": "AutodeskDM/Services/api/vault/v2",
+    "vaultsEndpoint": "answers without authentication with the list of vaults: fields id, name, guid, indexingEnabled, fileStoreEnabled, archiveEnabled, url",
+    "itemsEndpoint": "requires authentication: 401, errorCode 106"
+  }
+}
