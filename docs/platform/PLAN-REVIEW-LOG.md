@@ -321,3 +321,4 @@ Plan-SHA256: 53EDE0AD7E9AE375C9BC9C0A1CA7E4BA23AFE714688B1936C784C991C60AA208
 - Runde 3 auf Wunsch des Nutzers gestartet (Budget um eine Runde erweitert).
 - Runde 3 (Codex, gpt-5.6-luna, 186 s, gleiche Sitzung): **REVISE**, 2 Befunde. 013 (automatisches Aufräumen beim Dienstkonto-Login) und 014 (deterministische Datenwege hängen an KI-Modulen, Konfigurationsrouten prüfen Credentials) angenommen und eingearbeitet. 011 (MCP) nicht erneut erhoben; F bleibt bis zur Nutzerentscheidung ausgeschlossen. Frühere Befunde laut Prüfer adressiert.
 - Plan nach Runde 3 geändert und **nicht erneut geprüft**; keine Freigabe (APPROVED) erteilt.
+- 26.11.2026: Nutzer entscheidet, Schritt 0 ohne erneute Freigabe umzusetzen (ungeprüfte Fassung nach Runde 3, kein APPROVED).
