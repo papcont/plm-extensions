@@ -869,6 +869,7 @@ module.exports = {
             "/download": "core",
             "/export-attachments": "core",
             "/upload/:wsId/:dmsId": "core",
+            "/upload-file": "core",
             "/upload-screenshot": "core",
             "/import-attachment": [
                 "admin"

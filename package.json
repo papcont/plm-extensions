@@ -27,7 +27,6 @@
     "morgan": "*",
     "mqtt": "^5.15.2",
     "pug": "*",
-    "serve-favicon": "*",
-    "serve-index": "^1.9.1"
+    "serve-favicon": "*"
   }
 }
