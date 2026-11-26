@@ -943,11 +943,35 @@ function homeConfirmTransition(elemSelect, params) {
             .attr('title', issues.map(function(p) { return p.meldung + (p.beleg ? ' [' + p.beleg + ']' : ''); }).join('\n'));
         $('<button type="button" class="hm-link"></button>').appendTo(elemBar).text(shellT('Details', 'Details')).click(function() { homeShowReadiness(step.link); });
     }
+    // Kommentar zum Schritt (optional); Harmonia kann ihn vorschlagen, ausgeführt wird nur mit "Ausführen" (PLAN-vorbefuellen.md V4)
+    const comment = $('<input type="text" class="hm-confirm-comment" maxlength="1000">').appendTo(elemBar)
+        .attr({ placeholder : shellT('Kommentar (optional)', 'Comment (optional)'), 'aria-label' : shellT('Kommentar zum Schritt', 'Comment for the step') });
+    if($('body').hasClass('has-agent')) $('<button type="button" class="hm-link hm-suggest"></button>').appendTo(elemBar).text(shellT('✦ Vorschlag', '✦ Suggest'))
+        .attr('title', shellT('Harmonia formuliert einen Kommentar aus Item, Schritt und offenen Punkten; du kannst ihn ändern.', 'Harmonia drafts a comment from item, step and open points; you can edit it.'))
+        .click(function() {
+            const button = $(this).prop('disabled', true).text(shellT('… schreibt', '… writing'));
+            $.ajax({ url : '/agent/suggest-comment', method : 'POST', contentType : 'application/json', data : JSON.stringify({
+                link : elemSelect.attr('data-link'), transition : elemSelect.val(), name : name, lang : shellLang(), draft : comment.val(),
+                issues : issues.map(function(p) { return p.meldung; }) }) })
+                .done(function(r) { if(r && r.comment) comment.val(r.comment).addClass('hm-prefilled').attr('title', shellT('Von Harmonia vorgeschlagen – bitte prüfen', 'Suggested by Harmonia – please check')).trigger('focus'); })
+                .fail(function(x) { comment.attr('placeholder', (x.responseJSON && x.responseJSON.error) || shellT('Vorschlag nicht möglich', 'No suggestion possible')); })
+                .always(function() { button.prop('disabled', false).text(shellT('✦ Vorschlag', '✦ Suggest')); });
+        });
     const elemKeep = $('<button type="button" class="hm-keep"></button>').appendTo(elemBar).text(shellT('Abbrechen', 'Cancel')).click(reset);
     $('<button type="button" class="hm-go"></button>').appendTo(elemBar).text(shellT('Ausführen', 'Run')).click(function() {
+        const text = comment.val().trim();
         elemBar.addClass('hidden').empty();
         elemSelect.prop('disabled', false);
-        clickWorkflowAction(elemSelect, params);
+        if(!text) return clickWorkflowAction(elemSelect, params);
+        // wie clickWorkflowAction des Frameworks, zusätzlich mit Kommentar (/plm/transition nimmt comment an)
+        $('#overlay').show();
+        const link = elemSelect.attr('data-link');
+        $.post('/plm/transition', { link : link, transition : elemSelect.val(), comment : text }, function(response) {
+            if(response.error) showErrorMessage('Workflow Action Failed', response.data && response.data.message);
+            $('#overlay').hide();
+            clickWorkflowActionDone(response.params.link, response.params.transition, response);
+            params.onComplete(link);
+        });
     });
 
     elemBar.off('keydown').on('keydown', function(e) { if(e.key === 'Escape') reset(); });

@@ -614,3 +614,7 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 /* Scrollbalken am rechten Rand des mittleren Bereichs: Startseite volle Breite, Inhalt über Innenabstand mittig (max. 1044 px) */
 #hm-empty { margin : 0; max-width : none; padding-left : max(28px, calc((100% - 1044px) / 2)); padding-right : max(28px, calc((100% - 1044px) / 2)); }
 .hm-kpi .hm-block-body { overflow : visible; }
+/* Kommentar zum Workflow-Schritt in der Bestätigungsleiste (V4) */
+.hm-confirm-comment { background : var(--c-canvas); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); color : var(--c-ink); flex : 1 1 200px; font : inherit; font-size : 12px; height : 24px; min-width : 120px; padding : 0 6px; }
+.hm-confirm-comment.hm-prefilled { border-color : #4a8fdc; box-shadow : inset 3px 0 0 #4a8fdc; }
+.hm-suggest { flex : none; white-space : nowrap; }
