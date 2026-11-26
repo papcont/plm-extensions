@@ -105,18 +105,23 @@ router.get('/readiness/workspace', handle(async function(req, ctx) {
 // Startseite aus Bausteinen (PLAN-mein-dashboard.md): eigenes Layout laden, speichern, zurücksetzen
 const homeLayout = require('../services/home-layout');
 const tenantLayout = (req) => ((req.app.locals.applications || {}).home || {}).layout;
+// Stufe 4: Team des Nutzers (People, sonst Gruppen; services/home-team.js); jede Antwort nennt Team und ob er die Vorlage pflegen darf
+const homeTeam = require('../services/home-team');
+const teamCfg  = (req) => ((req.app.locals.applications || {}).home || {}).teams;
 function layoutRoute(work) {
     return handle(async function(req, ctx) {
-        try { return work(req, ctx); }
+        const team = await homeTeam.resolveTeam(ctx, teamCfg(req)).catch(() => null);
+        try { return Object.assign(work(req, ctx, team), { team : team && team.key ? { name : team.name, source : team.source, canEdit : team.canEdit } : null }); }
         catch(error) { if(error instanceof homeLayout.LayoutError) throw new actions.ActionError(400, error.message); throw error; }
     });
 }
-router.get('/home-layout', layoutRoute((req, ctx) => homeLayout.load(ctx.userId, tenantLayout(req))));
-router.post('/home-layout', layoutRoute(function(req, ctx) {
-    if(!isPlainObject(req.body) || Object.keys(req.body).some(k => k !== 'blocks')) throw new homeLayout.LayoutError('Ungültige Anfrage');
-    return homeLayout.save(ctx.userId, req.body.blocks);
-}));
-router.delete('/home-layout', layoutRoute((req, ctx) => homeLayout.reset(ctx.userId, tenantLayout(req))));
+const blocksBody = (req) => { if(!isPlainObject(req.body) || Object.keys(req.body).some(k => k !== 'blocks')) throw new homeLayout.LayoutError('Ungültige Anfrage'); return req.body.blocks; };
+const teamEditor = (team) => { if(!team || !team.key || !team.canEdit) throw new actions.ActionError(403, 'Team-Vorlagen pflegen nur Teamleitung und Admins.'); return team.key; };
+router.get('/home-layout', layoutRoute((req, ctx, team) => homeLayout.load(ctx.userId, tenantLayout(req), team && team.key)));
+router.post('/home-layout', layoutRoute((req, ctx) => homeLayout.save(ctx.userId, blocksBody(req))));
+router.delete('/home-layout', layoutRoute((req, ctx, team) => homeLayout.reset(ctx.userId, tenantLayout(req), team && team.key)));
+router.post('/home-layout/team', layoutRoute((req, ctx, team) => homeLayout.saveTeam(teamEditor(team), blocksBody(req), ctx.userId)));
+router.delete('/home-layout/team', layoutRoute(function(req, ctx, team) { homeLayout.resetTeam(teamEditor(team)); return homeLayout.load(ctx.userId, tenantLayout(req), team.key); }));
 
 router.get('/briefing', handle(async function(req, ctx) {
     const since = typeof req.query.since === 'string' ? req.query.since.slice(0, 40) : '';

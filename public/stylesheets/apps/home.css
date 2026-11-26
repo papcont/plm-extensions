@@ -649,3 +649,6 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 .hm-findings .hm-rule[data-tip]:not([data-tip='']) { cursor : help; text-decoration : underline dotted; text-underline-offset : 3px; }
 .hm-brief-head [data-tip]:hover::after, .hm-brief-head [data-tip]:focus-visible::after { left : auto; right : 0; }
 #details-content .section .hm-info { margin-left : 6px; vertical-align : middle; }
+
+/* Editor: Grundlage der Anordnung */
+#hm-edit-basis { margin : 0 0 0 8px; }

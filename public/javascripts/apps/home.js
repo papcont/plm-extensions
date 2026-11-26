@@ -1825,6 +1825,22 @@ const HOME_BLOCKS = {
 };
 const HOME_UNITS = { S : 1, M : 2, L : 4 };   // Breite in Vierteln einer Zeile
 let homeLayout = null, homeLayoutBefore = null, homeChartLib = null;
+let homeLayoutInfo = { source : 'standard', team : null };   // Grundlage der Anordnung und Team (Stufe 4)
+function homeLayoutAccept(r) {
+    if(!r || !Array.isArray(r.blocks)) return;
+    homeLayout = r.blocks;
+    homeLayoutInfo = { source : r.source || 'standard', team : r.team || null };
+    homeApplyLayout(homeLayout);
+}
+// Zeile im Editor: worauf die Startseite beruht; Teamleitung und Admins können die Team-Vorlage speichern
+function homeEditBasis() {
+    const t = homeLayoutInfo.team;
+    const basis = { user : shellT('Dein eigenes Layout', 'Your own layout'), team : shellT('Team-Vorlage', 'Team template') + (t ? ' „' + t.name + '“' : ''),
+                    tenant : shellT('Standard des Mandanten', 'Tenant default'), standard : shellT('Standard', 'Default') }[homeLayoutInfo.source] || '';
+    $('#hm-edit-basis').text(shellT('Grundlage: ', 'Based on: ') + basis + (t && homeLayoutInfo.source !== 'team' ? shellT(' · Team: ', ' · Team: ') + t.name : ''));
+    $('#hm-edit-team-save, #hm-edit-team-reset').toggle(!!(t && t.canEdit));
+    $('#hm-edit-reset').text(t ? shellT('Auf Team-Vorlage zurücksetzen', 'Reset to team template') : shellT('Auf Standard zurücksetzen', 'Reset to default'));
+}
 
 const homeBlockKey = function(b) { return b.uid || b.id; };
 function homeBlockName(b) { if(typeof b === 'string') b = { id : b }; return (b.cfg && b.cfg.title) || shellT(HOME_BLOCKS[b.id].de, HOME_BLOCKS[b.id].en); }
@@ -1912,7 +1928,7 @@ function homeApplyLayout(blocks) {
 }
 
 function homeLoadLayout() {
-    $.get('/shell/home-layout').done(function(r) { if(r && Array.isArray(r.blocks)) { homeLayout = r.blocks; homeApplyLayout(homeLayout); } });
+    $.get('/shell/home-layout').done(homeLayoutAccept);
 }
 
 // Werkzeuge je Baustein im Bearbeitungsmodus: nach oben, nach unten, Breite, entfernen
@@ -2001,6 +2017,7 @@ function homeEditStart() {
     $('#hm-empty').addClass('hm-editing');
     $('#hm-edit-bar').removeClass('hidden');
     $('#hm-brief-edit').addClass('hidden');
+    homeEditBasis();
     homeEditDecorate();
     $('#hm-edit-add').trigger('focus');
 }
@@ -2050,13 +2067,29 @@ $(function() {
     $('#hm-edit-done').on('click', function() {
         const button = $(this).prop('disabled', true);
         $.ajax({ url : '/shell/home-layout', method : 'POST', contentType : 'application/json', data : JSON.stringify({ blocks : homeLayout }) })
-            .done(function(r) { homeLayout = r.blocks; homeApplyLayout(homeLayout); homeEditEnd(); })
+            .done(function(r) { homeLayoutAccept(r); homeEditEnd(); })
             .fail(function(x) { homeEditSay((x.responseJSON && x.responseJSON.error) || shellT('Speichern fehlgeschlagen', 'Saving failed')); })
             .always(function() { button.prop('disabled', false); });
     });
     $('#hm-edit-reset').on('click', function() {
-        $.ajax({ url : '/shell/home-layout', method : 'DELETE' }).done(function(r) { homeLayout = r.blocks; homeApplyLayout(homeLayout); homeEditEnd(); });
+        $.ajax({ url : '/shell/home-layout', method : 'DELETE' }).done(function(r) { homeLayoutAccept(r); homeEditEnd(); });
     });
+    // Team-Vorlage (nur Teamleitung und Admins; der Server prüft das noch einmal)
+    $('<span id="hm-edit-basis" class="hm-note"></span>').insertAfter('#hm-edit-add-go');
+    $('<button type="button" id="hm-edit-team-save" class="hm-keep"></button>').text(shellT('Als Team-Vorlage speichern', 'Save as team template')).hide().insertBefore('#hm-edit-reset')
+        .on('click', function() {
+            const t = homeLayoutInfo.team;
+            if(!t || !window.confirm(shellT('Diese Anordnung als Vorlage für das Team „' + t.name + '“ speichern? Sie gilt für alle im Team ohne eigenes Layout.', 'Save this arrangement as template for team “' + t.name + '”? It applies to everyone in the team without an own layout.'))) return;
+            $.ajax({ url : '/shell/home-layout/team', method : 'POST', contentType : 'application/json', data : JSON.stringify({ blocks : homeLayout }) })
+                .done(function() { homeEditSay(shellT('Team-Vorlage gespeichert.', 'Team template saved.')); $('#hm-edit-basis').text(shellT('Team-Vorlage „', 'Team template “') + t.name + shellT('“ gespeichert', '” saved')); })
+                .fail(function(x) { homeEditSay((x.responseJSON && x.responseJSON.error) || shellT('Speichern fehlgeschlagen', 'Saving failed')); });
+        });
+    $('<button type="button" id="hm-edit-team-reset" class="hm-link"></button>').text(shellT('Team-Vorlage entfernen', 'Remove team template')).hide().insertBefore('#hm-edit-reset')
+        .on('click', function() {
+            const t = homeLayoutInfo.team;
+            if(!t || !window.confirm(shellT('Team-Vorlage „' + t.name + '“ entfernen? Das Team sieht dann wieder den Standard.', 'Remove team template “' + t.name + '”? The team will see the default again.'))) return;
+            $.ajax({ url : '/shell/home-layout/team', method : 'DELETE' }).done(function(r) { homeLayoutAccept(r); homeEditBasis(); homeEditSay(shellT('Team-Vorlage entfernt.', 'Team template removed.')); });
+        });
     $('#hm-edit-bar, #hm-edit-config').on('keydown', function(e) { if(e.key === 'Escape') $('#hm-edit-cancel').click(); });
 });
 

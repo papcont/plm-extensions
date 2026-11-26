@@ -62,9 +62,22 @@ function validate(blocks) {
 
 function fileName(userId) { return crypto.createHash('sha256').update(String(userId)).digest('hex').slice(0, 32) + '.json'; }
 
-function load(userId, tenantDefault) {
+// Team-Vorlage: data/<tenant>/home-layouts/teams/<team-123|group-45>.json (Stufe 4)
+const TEAM_KEY = /^(team|group)-\d{1,12}$/;
+function teamFile(teamKey) { if(!TEAM_KEY.test(String(teamKey))) throw new LayoutError('Team ungültig'); return 'team-' + teamKey + '.json'; }
+function loadTeam(teamKey) {
+    if(!teamKey || !TEAM_KEY.test(teamKey)) return null;
+    const t = dataStore.readJson(AREA, teamFile(teamKey), null);
+    if(!t || !Array.isArray(t.blocks)) return null;
+    try { return validate(t.blocks); } catch(e) { return null; }
+}
+
+// Laden: eigenes Layout -> Team-Vorlage -> Standard des Mandanten -> fester Standard
+function load(userId, tenantDefault, teamKey) {
     const own = dataStore.readJson(AREA, fileName(userId), null);
-    if(own && Array.isArray(own.blocks)) { try { return { blocks : validate(own.blocks), source : 'user' }; } catch(e) { /* altes oder kaputtes Layout: Standard */ } }
+    if(own && Array.isArray(own.blocks)) { try { return { blocks : validate(own.blocks), source : 'user' }; } catch(e) { /* altes oder kaputtes Layout: weiter */ } }
+    const team = loadTeam(teamKey);
+    if(team) return { blocks : team, source : 'team' };
     if(Array.isArray(tenantDefault)) { try { return { blocks : validate(tenantDefault), source : 'tenant' }; } catch(e) { /* Konfigurationsfehler: Standard */ } }
     return { blocks : STANDARD.map(b => Object.assign({}, b)), source : 'standard' };
 }
@@ -75,9 +88,17 @@ function save(userId, blocks) {
     return { blocks : clean, source : 'user' };
 }
 
-function reset(userId, tenantDefault) {
+function reset(userId, tenantDefault, teamKey) {
     dataStore.writeJson(AREA, fileName(userId), { blocks : null, saved : new Date().toISOString() });
-    return load(userId, tenantDefault);
+    return load(userId, tenantDefault, teamKey);
 }
 
-module.exports = { BLOCKS, STANDARD, validate, load, save, reset, LayoutError };
+// Team-Vorlage speichern bzw. entfernen; wer das darf, prüft die Route (Teamleitung, Admins)
+function saveTeam(teamKey, blocks, by) {
+    const clean = validate(blocks);
+    dataStore.writeJson(AREA, teamFile(teamKey), { blocks : clean, saved : new Date().toISOString(), by : String(by || '').slice(0, 120) });
+    return { blocks : clean, source : 'team' };
+}
+function resetTeam(teamKey) { dataStore.writeJson(AREA, teamFile(teamKey), { blocks : null, saved : new Date().toISOString() }); }
+
+module.exports = { BLOCKS, STANDARD, validate, load, save, reset, saveTeam, resetTeam, loadTeam, LayoutError };
