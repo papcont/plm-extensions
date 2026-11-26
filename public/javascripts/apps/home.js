@@ -388,7 +388,7 @@ function homeStartSnapshot() {
 const HOME_ASKS = {
     start : { hint : ['Fragen Sie zu Ihrer Arbeit, zum Beispiel:', 'Ask about your work, for example:'],
               asks : [['Was steht heute für mich an?', 'What is on my plate today?'], ['Welche meiner Aufgaben sind dringend?', 'Which of my tasks are urgent?'],
-                      ['Welche Erweiterung hilft mir wobei?', 'Which extension helps me with what?']] },
+                      ['Welche Erweiterung hilft mir wobei?', 'Which extension helps me with what?'], ['Richte mir eine passende Startseite ein.', 'Set up a suitable start page for me.']] },
     item  : { hint : ['Fragen Sie zum geöffneten Item, zum Beispiel:', 'Ask about the open item, for example:'],
               asks : [['Was fehlt an diesem Item?', 'What is missing on this item?'], ['Was ist betroffen, wenn ich dieses Teil ändere?', 'What is affected if I change this part?'],
                       ['Fasse das Item kurz zusammen.', 'Summarize the item briefly.']] },
@@ -1264,6 +1264,7 @@ async function homeAsk(question) {
                     case 'attachment': pendingProposals.push(homeAddAttachment(payload)); answer = null; break;
                     case 'memory'    : homeAddMemoryCard(payload); answer = null; break;
                     case 'formfill'  : homeAddFormFill(payload); answer = null; break;
+                    case 'layout'    : homeAddLayoutCard(payload); answer = null; break;
                     case 'item'    : pendingProposals.push(homeAddItem(payload)); answer = null; break;
                     case 'findings': homeAddFindings(payload); answer = null; break;
                     case 'proposal': pendingProposals.push(homeAddProposal(payload)); answer = null; break;
@@ -2181,4 +2182,28 @@ function homeMarkMemorySection() {
             .attr('aria-label', shellT('Zusammenfassung zum Item, für alle sichtbar, die das Item sehen. Harmonia schreibt sie nur per Vorschlag und Klick.', 'Summary of the item, visible to everyone who can see the item. Harmonia only writes it via proposal and click.'))
             .on('click keydown', function(e) { e.stopPropagation(); });   // Klick klappt den Abschnitt nicht zu
     });
+}
+
+
+// ---------- Startseite von Harmonia vorgeschlagen (PLAN-mein-dashboard.md Stufe 5) ----------
+// Karte mit den Bausteinen; "Im Editor öffnen" zeigt den Vorschlag im Startseiten-Editor, gespeichert wird erst mit "Fertig".
+function homeAddLayoutCard(p) {
+    const card = $('<section class="hm-acard hm-proposal hm-layoutcard"></section>').appendTo('#hm-log');
+    $('<h3></h3>').text(shellT('Startseite vorschlagen?', 'Suggested start page')).appendTo(card);
+    if(p.reason) $('<p></p>').text(p.reason).appendTo(card);
+    const size = { S : shellT('Viertel', 'quarter'), M : shellT('halb', 'half'), L : shellT('ganz', 'full') };
+    const list = $('<ol class="hm-layout-list"></ol>').appendTo(card);
+    for(const b of p.blocks || []) $('<li></li>').text(homeBlockName(b) + ' · ' + (size[b.size] || b.size)).appendTo(list);
+    const row = $('<div class="hm-key-actions"></div>').appendTo(card);
+    $('<button type="button" class="hm-go"></button>').text(shellT('Im Editor öffnen', 'Open in editor')).appendTo(row).on('click', function() {
+        if($('#hm-empty').hasClass('hidden')) homeShowStart();
+        if(!$('#hm-empty').hasClass('hm-editing')) homeEditStart();
+        homeLayout = JSON.parse(JSON.stringify(p.blocks || []));
+        homeApplyLayout(homeLayout);
+        homeEditDecorate();
+        homeEditSay(shellT('Vorschlag von Harmonia im Editor – „Fertig“ speichert, „Abbrechen“ verwirft.', 'Harmonia’s suggestion in the editor – “Done” saves, “Cancel” discards.'));
+        $('#hm-edit-basis').text(shellT('Grundlage: Vorschlag von Harmonia (noch nicht gespeichert)', 'Based on: Harmonia’s suggestion (not saved yet)'));
+    });
+    $('<button type="button" class="hm-link"></button>').text(shellT('Verwerfen', 'Discard')).appendTo(row).on('click', function() { card.remove(); });
+    homeScrollLog();
 }

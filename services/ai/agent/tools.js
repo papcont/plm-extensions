@@ -55,6 +55,14 @@ const TOOLS = [
         properties : { reason : { type : 'string', maxLength : 500 },
           fields : { type : 'array', minItems : 1, maxItems : 30, items : { type : 'object', additionalProperties : false, required : ['fieldId', 'value'],
                      properties : { fieldId : { type : 'string', maxLength : 64 }, label : { type : 'string', maxLength : 80 }, value : { description : 'Text, Zahl, true/false oder JJJJ-MM-TT' } } } } } } },
+    { name : 'get_start_page_options', description : 'Für eine vorgeschlagene Startseite: Katalog der Bausteine, Team des Nutzers, Arbeitsbereiche, gespeicherte Ansichten der genannten Arbeitsbereiche (wsIds) und Berichte aus Fusion Manage. Liest nur.',
+      input_schema : { type : 'object', additionalProperties : false, required : [], properties : { wsIds : { type : 'array', maxItems : 6, items : { type : 'integer' }, description : 'Arbeitsbereiche, deren Ansichten gebraucht werden' } } } },
+    { name : 'propose_layout', description : 'Schlägt eine Startseite aus Bausteinen vor (nur Bausteine und IDs aus get_start_page_options). Speichert NICHT; der Nutzer öffnet den Vorschlag im Editor und speichert mit "Fertig".',
+      input_schema : { type : 'object', additionalProperties : false, required : ['blocks'],
+        properties : { reason : { type : 'string', maxLength : 500 },
+          blocks : { type : 'array', minItems : 1, maxItems : 20, items : { type : 'object', additionalProperties : false, required : ['id'],
+                     properties : { id : { type : 'string', maxLength : 20 }, size : { type : 'string', enum : ['S', 'M', 'L'] },
+                                    cfg : { type : 'object', description : 'view/kpi: { wsId, viewId, title, limit? }; report: { reportId, title }; note: { text }' } } } } } } },
     { name : 'propose_memory', description : 'Schlägt eine kurze dauerhafte Notiz über den Nutzer selbst vor (Rolle, Zuständigkeit, laufende Projekte, Vorlieben bei Antworten), die du in künftigen Gesprächen kennst. Speichert NICHT; der Nutzer merkt per Klick. Nur bei klarem, dauerhaftem Nutzen; keine PLM-Datenwerte, keine Passwörter oder Schlüssel.',
       input_schema : { type : 'object', additionalProperties : false, required : ['text'], properties : { text : { type : 'string', maxLength : 300 } } } },
     { name : 'propose_attachment', description : 'Schlägt vor, eine Datei aus dem Kontext an ein Item anzuhängen. Schreibt NICHT; der Nutzer hängt per Klick an.',
@@ -103,14 +111,15 @@ function checkArgs(name, input) {
     if(input.reason !== undefined && (typeof input.reason !== 'string' || input.reason.length > 500)) throw new ToolError('reason zu lang');
 
     if(input.fields !== undefined) {
-        const max = name === 'propose_item' ? 40 : 10;
+        const max = name === 'propose_item' ? 40 : name === 'propose_form_fill' ? 30 : 10;
         if(!Array.isArray(input.fields) || input.fields.length < 1 || input.fields.length > max) throw new ToolError('fields: 1–' + max + ' Einträge');
         for(let f of input.fields) {
             if(typeof f !== 'object' || f === null) throw new ToolError('fields: Objekt erwartet');
-            const keys = name === 'propose_change' ? ['fieldId', 'value', 'quellen'] : ['fieldId', 'value'];
+            const keys = name === 'propose_change' ? ['fieldId', 'value', 'quellen'] : name === 'propose_form_fill' ? ['fieldId', 'value', 'label'] : ['fieldId', 'value'];
             for(let key of Object.keys(f)) if(!keys.includes(key)) throw new ToolError('fields: unbekanntes Argument ' + key);
             if(typeof f.fieldId !== 'string' || !FIELD_ID.test(f.fieldId)) throw new ToolError('fieldId ungültig');
             if(name === 'propose_item') checkTypedValue(f.value);
+            else if(name === 'propose_form_fill') { if(!(typeof f.value === 'boolean' || (typeof f.value === 'number' && Number.isFinite(f.value)) || (typeof f.value === 'string' && f.value.length <= 2000))) throw new ToolError('value ungültig'); if(f.label !== undefined && (typeof f.label !== 'string' || f.label.length > 80)) throw new ToolError('label ungültig'); }
             else if(!['string', 'number'].includes(typeof f.value) || String(f.value).length > 2000) throw new ToolError('value ungültig (max. 2.000 Zeichen)');
             if(f.quellen !== undefined && (!Array.isArray(f.quellen) || f.quellen.length > 5 || f.quellen.some(q => typeof q !== 'object' || q === null || typeof q.fileId !== 'string'))) throw new ToolError('quellen ungültig');
         }

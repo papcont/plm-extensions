@@ -16,6 +16,8 @@ const llm        = require('../services/ai/agent/llm');
 const userKeys   = require('../services/ai/agent/user-keys');
 const memory     = require('../services/ai/agent/memory');
 const aboutMe    = require('../services/ai/agent/about-me');
+const homeLayoutSvc = require('../services/home-layout');
+const homeTeamSvc   = require('../services/home-team');
 const skills     = require('../services/ai/agent/skills');
 const files      = require('../services/ai/agent/files');
 const actions    = require('../services/ai/agent/actions');
@@ -532,6 +534,36 @@ const SPECIAL = {
     },
 
     // Notiz fürs Gedächtnis: nur Karte, gespeichert wird erst mit dem Klick des Nutzers (POST /agent/memory)
+    // Startseite vorschlagen (PLAN-mein-dashboard.md Stufe 5): Optionen lesen, Vorschlag als Karte; gespeichert wird im Editor mit "Fertig"
+    get_start_page_options : async function(t, { wsIds }) {
+        const ids = (Array.isArray(wsIds) ? wsIds : []).filter(n => Number.isInteger(n) && n > 0 && n < 1e6).slice(0, 6);
+        const BLOCK_TEXT = { facts : 'Kennzahlen zu Aufgaben', urgent : 'Dringende Aufgaben', changed : 'Änderungen anderer an beobachteten Items', recent : 'Zuletzt angesehen',
+                             apps : 'Erweiterungen ohne Item', view : 'Gespeicherte Ansicht eines Arbeitsbereichs (cfg wsId, viewId, title)', report : 'Bericht/Diagramm (cfg reportId, title)',
+                             note : 'Eigene Notiz (cfg text)', kpi : 'Kennzahl = Anzahl einer Ansicht (cfg wsId, viewId, title, limit = Rot ab)' };
+        const out = { bausteine : Object.keys(homeLayoutSvc.BLOCKS).map(id => ({ id, breiten : homeLayoutSvc.BLOCKS[id], text : BLOCK_TEXT[id] || '' })) };
+        const team = await homeTeamSvc.resolveTeam(Object.assign({}, t.ctx, { userId : t.binding.userId }), ((t.req.app.locals.applications || {}).home || {}).teams).catch(() => null);
+        if(team && team.key) out.team = team.name;
+        const ws = await tools._fm(t.ctx, '/api/v3/workspaces?limit=250').catch(() => null);
+        out.arbeitsbereiche = tools.listOf(ws || {}, 'items').slice(0, 150).map(w => ({ wsId : Number(String(w.link).split('/').pop()), title : w.title }));
+        out.ansichten = {};
+        for(const id of ids) {
+            const v = await tools._fm(t.ctx, '/api/v3/workspaces/' + id + '/tableaus').catch(() => null);
+            out.ansichten[id] = (Array.isArray(v) ? v : tools.listOf(v || {}, 'tableaus')).slice(0, 25).map(x => ({ viewId : Number(String(x.link).split('/').pop()), title : x.title }));
+        }
+        const r = await tools._fm(t.ctx, '/api/rest/v1/reports').catch(() => null);
+        out.berichte = ((r && r.reportDefinitionList && r.reportDefinitionList.list) || []).slice(0, 60).map(x => ({ reportId : x.id, name : x.name, diagramm : !!x.isChartReport }));
+        return out;
+    },
+
+    propose_layout : async function(t, { blocks, reason }) {
+        const withUid = (blocks || []).map(b => Object.assign({}, b, homeLayoutSvc.BLOCKS[b && b.id] && ['view', 'report', 'note', 'kpi'].includes(b.id) && !b.uid
+            ? { uid : b.id + '-' + crypto.randomBytes(5).toString('hex').slice(0, 8) } : {}));
+        let clean;
+        try { clean = homeLayoutSvc.validate(withUid); } catch(error) { throw new tools.ToolError('Startseite ungültig: ' + error.message); }
+        t.send('layout', { blocks : clean, reason : String(reason || '').slice(0, 500) });
+        return { shownToUser : true, note : 'Nicht gespeichert. Der Nutzer öffnet den Vorschlag im Editor und speichert mit "Fertig".' };
+    },
+
     // Formular einer eingebetteten Erweiterung vorbefüllen (V2): nur Karte; eingetragen wird im Browser mit "Eintragen", gespeichert im Formular
     propose_form_fill : async function(t, { fields, reason }) {
         const clean = [];
@@ -729,7 +761,7 @@ router.delete('/files/:id', fileOp(async function(req, res) {
 
 function stepLabel(name) {
     return ({
-        propose_memory : 'Notiz wird vorgeschlagen', propose_form_fill : 'Formular wird vorbereitet', search_items : 'Suche in Fusion Manage', get_item : 'Item wird gelesen', get_bom : 'Stückliste wird gelesen',
+        propose_memory : 'Notiz wird vorgeschlagen', get_start_page_options : 'Bausteine und Ansichten werden gesucht', propose_layout : 'Startseite wird vorbereitet', propose_form_fill : 'Formular wird vorbereitet', search_items : 'Suche in Fusion Manage', get_item : 'Item wird gelesen', get_bom : 'Stückliste wird gelesen',
         get_where_used : 'Verwendung wird ermittelt', get_change_processes : 'Change-Prozesse werden gelesen', get_affected_items : 'Betroffene Items werden gelesen', get_workflow : 'Workflow wird gelesen',
         get_relationships : 'Beziehungen werden gelesen', get_attachments : 'Dateien werden geprüft', get_sourcing : 'Lieferanten werden gelesen',
         check_data_quality : 'Datenqualität wird geprüft', propose_change : 'Änderungsvorschlag wird vorbereitet',

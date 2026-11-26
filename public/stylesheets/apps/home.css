@@ -652,3 +652,6 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 
 /* Editor: Grundlage der Anordnung */
 #hm-edit-basis { margin : 0 0 0 8px; }
+
+/* Karte "Startseite vorschlagen?" (Stufe 5) */
+.hm-layout-list { color : var(--c-ink); font-size : 12px; margin : 6px 0; padding-left : 18px; }
