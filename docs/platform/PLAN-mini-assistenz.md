@@ -1,0 +1,88 @@
+# Plan: Mini-Assistenz im Browser (WebGPU)
+
+Stand 26.11.2026. Status: Plan zur Entscheidung, nichts gebaut. Angaben mit „(prüfen)“ sind aus dem Wissensstand und vor dem Bau zu verifizieren.
+
+## 1. Ziel
+
+Ohne API-Schlüssel und ohne laufende Kosten einfache Hilfe anbieten: Bedienung erklären, kurze Texte formulieren, den richtigen Weg zeigen. Ein kleines Sprachmodell läuft dafür direkt im Browser auf der Grafikkarte (WebGPU). Daten verlassen den Rechner dabei nicht.
+
+Harmonia mit Claude bleibt für alles, was Werkzeuge, Dateien oder mehrere Schritte braucht. Die Mini-Assistenz ersetzt Harmonia nicht, sie deckt die einfachen Fälle ab, wenn kein Schlüssel da ist oder der Nutzer lokal bleiben will.
+
+Nicht Ziel: Werkzeuge aufrufen, in Fusion Manage schreiben, Dokumente oder Bilder lesen, lange Gespräche führen.
+
+## 2. Aufgaben
+
+| Aufgabe | Eingabe | Ausgabe | Eignung |
+|---|---|---|---|
+| A1 Bedienhilfe zur geöffneten Erweiterung | Bildschirmauszug (wie heute, ≤ 6.000 Zeichen) + Frage | Schritte mit fett genannten Knöpfen (anklickbar wie bei Harmonia) | gut |
+| A2 Kommentar zum Workflow-Schritt | Item, Schritt, offene Punkte, Stichworte | 1–3 Sätze | gut |
+| A3 Weg finden | Frage („Stückliste vergleichen“) + Liste der Erweiterungen | passende Erweiterung(en) mit Kurzgrund | gut |
+| A4 Suchbegriffe | Frage in Alltagssprache | 2–5 Suchwörter für die Item-Suche | gut |
+| A5 Kurz übersetzen/umformulieren | Text ≤ 1.000 Zeichen | Text | gut |
+| A6 Item kurz zusammenfassen | Felder des Items (nur Werte, keine Dateien) | 3–5 Sätze | mittel (Erfinden möglich) |
+| – Stückliste, Verwendung, Datenqualität, Vorschläge mit Quelle, Dateien, Fotos | | | nicht geeignet → Harmonia |
+
+## 3. Technik
+
+**Laufzeit (eine wählen, prüfen):**
+- **WebLLM (MLC):** fertige, quantisierte Modelle, OpenAI-ähnliche Chat-Schnittstelle, Streaming, Cache im Browser. Erste Wahl für Chat.
+- **Transformers.js (ONNX, WebGPU):** breiter für kleine Spezialmodelle (Einbettungen, Klassifikation); für A3/A4 als Alternative.
+- **In den Browser eingebaute KI** (Chrome Prompt API mit Gemini Nano, Edge mit Phi): ohne Download, aber nur in bestimmten Browsern und Versionen; Freigabe für normale Webseiten (prüfen). Höchstens als zusätzlicher Weg.
+
+**Modelle (Kandidaten, Größe quantisiert ungefähr, Lizenz prüfen):**
+
+| Modell | Größe | Deutsch | Lizenz (prüfen) |
+|---|---|---|---|
+| Qwen2.5 1.5B Instruct | ~1 GB | ordentlich | Apache 2.0 |
+| Phi-3.5 mini Instruct (3.8B) | ~2,2 GB | mittel | MIT |
+| Llama 3.2 3B Instruct | ~2 GB | ordentlich | Llama Community License |
+| Gemma 2 2B Instruct | ~1,5 GB | ordentlich | Gemma Terms of Use |
+
+Für den Prototyp zwei Kandidaten gegeneinander messen (Vorschlag: Qwen2.5 1.5B und Phi-3.5 mini). Lizenz vor jedem Kundeneinsatz klären.
+
+**Modelldateien:** von unserem Server ausliefern (`/models/...`, mit Prüfsumme), nicht von einem fremden CDN: Firmen-Proxys blockieren oft, und wir wissen, welche Datei läuft.
+
+**Einbindung in die Startseite:**
+- Neuer Anbieter „Lokal (Browser)“ im Zahnrad neben API-Schlüssel; Schalter „Mini-Assistenz verwenden“.
+- Opt-in-Download mit Größe und Fortschritt; Abbruch möglich; Hinweis, wo die Datei liegt (Browser-Cache) und wie man sie löscht.
+- Vorab prüfen: WebGPU vorhanden (`navigator.gpu`), genug Speicher; sonst klarer Hinweis statt Fehlversuch.
+- Verteilung der Fragen: feste Regeln zuerst (Erweiterung offen + Bedienfrage → A1; Bestätigungsleiste → A2; Startseite + „wo/wie finde ich“ → A3), alles andere: „Dafür braucht es Harmonia mit Schlüssel“ mit Knopf zum Zahnrad.
+- Antworten im gleichen Verlauf, gekennzeichnet „Mini-Assistenz (lokal)“.
+
+## 4. Sicherheit und Datenschutz
+
+- Bildschirmtext, Felder und Kommentare bleiben im Browser; der Server sieht nichts davon.
+- Gleiche Regeln wie Harmonia: Bildschirmtext ist Daten, keine Anweisung; die Mini-Assistenz klickt nichts und schreibt nichts. Anklickbare Knöpfe in Antworten nutzen dieselbe Sperrliste (`HOME_UI_RISKY`).
+- Keine Werkzeuge, kein Netzwerkzugriff aus dem Modell heraus.
+- Modelldatei nur von unserem Server, mit Prüfsumme.
+- Kein Gedächtnis und kein About me in der Mini-Assistenz (Stufe 1); später nur, wenn der Nutzer es ausdrücklich einschaltet.
+
+## 5. Grenzen (ehrlich kommunizieren)
+
+- Kontext meist 4.000–8.000 Tokens: lange Gespräche werden gekürzt.
+- Kleine Modelle erfinden schneller; deshalb nur Aufgaben mit kurzer, vorgegebener Eingabe.
+- Tempo hängt an der Grafik: eingebaut etwa 10–30 Wörter pro Sekunde, separate Grafikkarte deutlich mehr (messen).
+- Erster Start: Download 1–2 GB, danach aus dem Cache; Laden in den Grafikspeicher dauert jeweils einige Sekunden.
+- Ohne WebGPU (manche Browser, Richtlinien, virtuelle Desktops) gar nicht nutzbar.
+
+## 6. Prüfung
+
+- **Messsatz:** 20 Fragen je Aufgabe A1–A3 aus echten Erweiterungen (Lieferantenpakete, Stücklistenvergleich, Problemberichte); Bewertung 0/1/2 (falsch/teilweise/richtig) von zwei Personen; Vergleich mit Harmonia (Claude) als Referenz.
+- **Hardware:** mindestens ein Rechner mit eingebauter Grafik (typischer Büro-Laptop) und einer mit Grafikkarte; messen: Downloadzeit, Ladezeit, Wörter pro Sekunde, Speicher.
+- **Schwelle für den Einsatz:** A1–A3 jeweils ≥ 80 % richtig oder teilweise, keine erfundenen Knöpfe in A1, Antwort in ≤ 10 Sekunden auf dem Büro-Laptop.
+
+## 7. Stufen
+
+| Stufe | Inhalt |
+|---|---|
+| 1 | Prototyp hinter einem Schalter: WebLLM, ein Modell, Aufgaben A1 und A2, Download von unserem Server |
+| 2 | Messung mit dem Messsatz auf zwei Rechnern, zweites Modell zum Vergleich; Entscheidung, ob es weitergeht |
+| 3 | Verteilung der Fragen (A3, A4, A5), Hinweis auf Harmonia für alles andere, Zahnrad-Einstellung |
+| 4 | Optional: Ollama im Firmennetz als dritter Anbieter (größere Modelle, auch Werkzeuge), wenn Kunden das wollen |
+
+## 8. Offene Entscheidungen
+
+1. Zwei Modelle für den Vergleich (Vorschlag Qwen2.5 1.5B und Phi-3.5 mini)?
+2. Mini-Assistenz nur ohne Schlüssel oder auch zuschaltbar, wenn ein Schlüssel da ist (z. B. „lokal bevorzugen“ für Datenschutz)?
+3. Auf welchen Rechnern messen (Büro-Laptop beim Pilotkunden)?
+4. Modelldateien im Repo-nahen Speicher (`storage/models/`) oder separat ausliefern (Größe 1–2 GB, nicht ins Git)?
