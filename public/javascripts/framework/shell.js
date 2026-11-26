@@ -112,18 +112,20 @@ function shellTranslate(root) {
     if(root.nodeType !== 1 || root.closest(shellSkip)) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode : function(n) { return n.parentElement.closest(shellSkip) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; } });
     let node; while((node = walker.nextNode())) shellTranslateText(node, de);
-    for(const attr of ['title', 'placeholder', 'aria-label']) {
+    for(const attr of SHELL_ATTRS) {
         const list = root.matches('[' + attr + ']') ? [root, ...root.querySelectorAll('[' + attr + ']')] : root.querySelectorAll('[' + attr + ']');
-        for(const e of list) {
-            if(e.hasAttribute('data-en-' + attr)) continue;   // eigene Shell-Texte schaltet shellApplyLang
-            const keep = 'data-shell-' + attr, cur = e.getAttribute(attr);
-            let en = e.getAttribute(keep);
-            if(en === null || (cur !== SHELL_DE[en])) en = cur;   // neu oder von der App geändert
-            const tr = SHELL_DE[(en || '').trim()];
-            if(de && tr) { e.setAttribute(keep, en); if(cur !== tr) e.setAttribute(attr, tr); }
-            else if(e.hasAttribute(keep)) { e.removeAttribute(keep); if(cur !== en) e.setAttribute(attr, en); }
-        }
+        for(const e of list) shellTranslateAttr(e, attr, de);
     }
+}
+const SHELL_ATTRS = ['title', 'placeholder', 'aria-label'];
+function shellTranslateAttr(e, attr, de) {
+    if(!e.hasAttribute(attr) || e.hasAttribute('data-en-' + attr)) return;   // eigene Shell-Texte schaltet shellApplyLang
+    const keep = 'data-shell-' + attr, cur = e.getAttribute(attr);
+    let en = e.getAttribute(keep);
+    if(en === null || (cur !== SHELL_DE[en])) en = cur;   // neu oder von der App geändert
+    const tr = SHELL_DE[(en || '').trim()];
+    if(de && tr) { e.setAttribute(keep, en); if(cur !== tr) e.setAttribute(attr, tr); }
+    else if(e.hasAttribute(keep)) { e.removeAttribute(keep); if(cur !== en) e.setAttribute(attr, en); }
 }
 if(typeof window !== 'undefined') $(function() {
     if(typeof SHELL_DE === 'undefined') return;
@@ -132,11 +134,14 @@ if(typeof window !== 'undefined') $(function() {
     let queue = [], planned = false;
     new MutationObserver(function(list) {
         if(shellLang() !== 'de') return;
-        for(const m of list) { if(m.type === 'characterData') queue.push(m.target); else m.addedNodes.forEach(function(n) { queue.push(n); }); }
-        if(planned) return;
+        for(const m of list) {
+            if(m.type === 'attributes') shellTranslateAttr(m.target, m.attributeName, true);   // Tooltip nachträglich gesetzt (z. B. M/E Alignment)
+            else if(m.type === 'characterData') queue.push(m.target); else m.addedNodes.forEach(function(n) { queue.push(n); });
+        }
+        if(planned || !queue.length) return;
         planned = true;
         requestAnimationFrame(function() { const q = queue; queue = []; planned = false; for(const n of q) if(n.isConnected) shellTranslate(n); });
-    }).observe(document.body, { childList : true, subtree : true, characterData : true });
+    }).observe(document.body, { childList : true, subtree : true, characterData : true, attributes : true, attributeFilter : SHELL_ATTRS });
     // Umschalter in der Startseite gilt auch für eingebettete Erweiterungen (gleiche Herkunft, Ereignis "storage")
     window.addEventListener('storage', function(e) { if(e.key === 'ui-lang') shellApplyLang(); });
 });

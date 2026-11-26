@@ -338,5 +338,17 @@ const SHELL_DE = {
     'Browse packages, shared items, and export their BOMs' : 'Pakete und geteilte Items durchsuchen, Stücklisten exportieren', 'Manage your master data easily' : 'Stammdaten einfach pflegen',
     'Track design maturity using defined KPIs' : 'Entwicklungsreife mit Kennzahlen verfolgen', 'Align mechanical BOM with motors, sensors and controls' : 'Mechanik-Stückliste mit Motoren, Sensoren und Steuerung abgleichen',
     'Automate data processing tasks' : 'Datenaufgaben automatisieren', 'Configure standards for new and existing users' : 'Standards für neue und bestehende Benutzer festlegen',
-    'Deploy changes securely with automated comparison' : 'Änderungen sicher mit automatischem Vergleich übertragen'
+    'Deploy changes securely with automated comparison' : 'Änderungen sicher mit automatischem Vergleich übertragen',
+
+    // ---------- M/E Alignment, M/E & Process BOM (VisiConsult) und Framework-Tooltips (26.11.2026) ----------
+    'Click to return to landing page' : 'Zurück zur Auswahl der Anwendung',
+    'Download the grid to an Excel sheet' : 'Tabelle als Excel herunterladen',
+    'Highlight functional items by defined color' : 'Funktionsteile in der festgelegten Farbe hervorheben',
+    'Assign the highlighted row to the part you click next in the viewer (green = free, grey = assigned to another row, red = this row). Click again to cancel' : 'Markierte Zeile dem Teil zuordnen, das du als Nächstes im Viewer anklickst (grün = frei, grau = einer anderen Zeile zugeordnet, rot = diese Zeile). Erneut klicken bricht ab',
+    'Opens a new tab with this item in standard PLM user interface' : 'Öffnet dieses Item in einem neuen Tab in Fusion Manage',
+    'Cycle through alternate display sizes' : 'Zwischen Anzeigegrößen wechseln',
+    'Reload from database' : 'Neu aus Fusion Manage laden',
+    'There is no ECAD item assigned' : 'Kein ECAD-Item zugeordnet',
+    'Keep the [Shift] key pressed when clicking this section to toggle all sections at once' : 'Mit gedrückter Umschalttaste klicken, um alle Abschnitte auf einmal auf- oder zuzuklappen',
+    'No Entries' : 'Keine Einträge', 'Auto Save' : 'Automatisch speichern', 'Sync' : 'Abgleichen'
 };
