@@ -350,5 +350,14 @@ const SHELL_DE = {
     'Reload from database' : 'Neu aus Fusion Manage laden',
     'There is no ECAD item assigned' : 'Kein ECAD-Item zugeordnet',
     'Keep the [Shift] key pressed when clicking this section to toggle all sections at once' : 'Mit gedrückter Umschalttaste klicken, um alle Abschnitte auf einmal auf- oder zuzuklappen',
-    'No Entries' : 'Keine Einträge', 'Auto Save' : 'Automatisch speichern', 'Sync' : 'Abgleichen'
+    'No Entries' : 'Keine Einträge', 'Auto Save' : 'Automatisch speichern', 'Sync' : 'Abgleichen',
+
+    // ---------- BOM-Vergleich (inkl. Upstream 11/2026: Viewer-Ausrichtung) ----------
+    'Select BOM to compare' : 'Vergleichsstückliste wählen',
+    'Normal Viewer' : 'Viewer normal', 'Large Viewers' : 'Viewer groß', 'Small Viewers' : 'Viewer klein', 'Floating Viewers' : 'Viewer schwebend', 'No Viewers' : 'Ohne Viewer',
+    'Sync Viewers' : 'Viewer koppeln', 'Align Viewers' : 'Viewer ausrichten',
+    'Match the position and orientation of the right model to the left model' : 'Rechtes Modell in Lage und Blickrichtung an das linke angleichen',
+    'Details Panels' : 'Details', 'Recents' : 'Zuletzt', 'Matches' : 'Übereinstimmungen',
+    'Toggles display of matching BOM rows on / off' : 'Übereinstimmende Stücklistenzeilen ein-/ausblenden',
+    'Compare by Position #' : 'Nach Positionsnummer vergleichen'
 };

@@ -268,7 +268,7 @@ async function launch(appURL, appSettings, appTitle, req, res) {
             console.log('  tenant           = ' + req.app.locals.tenant); 
             console.log('  tenantLink       = ' + req.app.locals.tenantLink); 
             console.log('  defaultTheme     = ' + req.app.locals.defaultTheme); 
-            console.log('  vaultGatewayLink = ' + req.app.locals.vaultGatewayLink); 
+            console.log('  vaultGateway     = ' + req.app.locals.vaultGateway); 
             console.log('  vaultName        = ' + req.app.locals.vaultName); 
             console.log('  theme            = ' + reqTheme); 
             console.log('  host             = ' + reqHost); 
