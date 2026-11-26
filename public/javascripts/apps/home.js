@@ -1468,6 +1468,28 @@ function homeAddItem(p) {
     const refresh = function() { button.prop('disabled', values().open || button.data('running') === true); };
     form.on('input change', '[data-field]', refresh);
 
+    // Im gewohnten Anlege-Dialog öffnen, vorbefüllt mit den Werten der Karte (PLAN-vorbefuellen.md V1).
+    // Nur ohne Anhänge, Bildfelder und mehrere betroffene Items: die nimmt nur der Weg über die Karte mit.
+    const action = (typeof shell !== 'undefined' && shell.start || []).find(function(a) { return a.id === p.actionId; });
+    const single = !(linked.many && linked.many.length > 1) && !(p.files || []).length && !(p.images || []).length;
+    if(action && single && linked.first) $('<button type="button" class="hm-keep hm-open-form"></button>').text(shellT('Im Formular öffnen', 'Open in form'))
+        .attr('title', shellT('Öffnet den Anlege-Dialog mit diesen Werten; angelegt wird erst dort mit „Anlegen“.', 'Opens the create dialog with these values; nothing is created until you click Create there.'))
+        .appendTo(card).on('click', function() {
+            const prefill = [];
+            form.find('[data-field]').each(function() {
+                const elem = $(this), id = elem.attr('data-field');
+                if(id === action.field) return;                                     // Verknüpfung setzt der Dialog selbst
+                let v;
+                if(elem.is('span')) v = elem.data('original');
+                else if(elem.is(':checkbox')) v = elem.prop('checked');
+                else if(elem.is('select')) v = elem.val() ? { link : elem.val(), title : elem.find('option:selected').text() } : '';
+                else if(elem.attr('type') === 'number') v = elem.val() === '' ? '' : Number(elem.val());
+                else v = elem.val();
+                if(v !== '' && v !== null && v !== undefined) prefill.push({ fieldId : id, value : v });
+            });
+            shellStart(action, linked.first, prefill);
+        });
+
     button.click(function() {
         const v = values();
         if(v.open) return;

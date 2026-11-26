@@ -315,7 +315,38 @@ function shellSetContext(link) {
 
 // Anlege-Dialog des Frameworks (insertCreate): der Nutzer sieht alle Felder, das Verknüpfungsfeld ist vorbelegt,
 // angelegt wird erst mit seinem Klick auf "Anlegen". Danach öffnet sich der neue Datensatz.
-function shellStart(action, link) {
+// Vorbefüllte Felder im Anlege-Dialog sichtbar machen (Rahmen, Hinweis) und "Vorschläge entfernen" anbieten.
+// Der Dialog wird asynchron aufgebaut: warten, bis die Felder da sind (höchstens 15 s).
+function shellMarkPrefilled(values) {
+    const ids = values.map(function(v) { return v.fieldId; });
+    const root = document.getElementById('shell-create');
+    const mark = function() {
+        const found = ids.map(function(id) { return $('#shell-create #field-' + id); }).filter(function(e) { return e.length; });
+        if(!found.length) return false;
+        for(const e of found) e.addClass('shell-prefilled').attr({ title : shellT('Von Harmonia vorgeschlagen – bitte prüfen', 'Suggested by Harmonia – please check') });
+        const content = $('#shell-create-content');
+        content.find('.shell-prefill-note').remove();
+        const note = $('<div class="shell-prefill-note"></div>').prependTo(content)
+            .text(shellT('Harmonia hat ' + found.length + ' Felder vorbefüllt (markiert). Bitte prüfen; angelegt wird erst mit „Anlegen“. ', 'Harmonia prefilled ' + found.length + ' fields (marked). Please check; nothing is created until you click Create. '));
+        $('<button type="button" class="shell-link"></button>').text(shellT('Vorschläge entfernen', 'Remove suggestions')).appendTo(note).on('click', function() {
+            for(const e of found) {
+                e.find('input:not([type=checkbox]), textarea').val('').trigger('change');
+                e.find('input[type=checkbox]').prop('checked', false).trigger('change');
+                e.find('select').val('').trigger('change');
+                e.removeClass('shell-prefilled');
+            }
+            note.remove();
+        });
+        return true;
+    };
+    if(mark()) return;
+    const observer = new MutationObserver(function() { if(mark()) observer.disconnect(); });
+    observer.observe(root, { childList : true, subtree : true });
+    setTimeout(function() { observer.disconnect(); }, 15000);
+}
+
+// values (optional): Vorschläge von Harmonia [{ fieldId, value }] – nur vorbefüllt und markiert, gespeichert wird mit "Anlegen" (PLAN-vorbefuellen.md V1)
+function shellStart(action, link, values) {
     // Freigabe (PLAN-freigabe.md B1): eigene Ansicht der Startseite statt Anlage-Dialog
     if(action.kind === 'release') {
         if(typeof homeReleaseOpen === 'function') return homeReleaseOpen([link]);
@@ -332,8 +363,10 @@ function shellStart(action, link) {
         createButtonLabel       : 'Anlegen',
         createContextItems      : [link],
         createContextItemFields : [action.field],
+        createFieldValues       : values || [],
         afterCreation           : function(id, newLink) { $('#shell-create, #overlay').hide(); shellOpen(newLink); }
     });
+    if(values && values.length) shellMarkPrefilled(values);
     // Speichern über den gemeinsamen Anlage-Endpunkt (Plan Harmonia §5.4): Ziel und Verknüpfung bestimmt der Server aus actionId.
     // Eine operationId je Dialog: Doppelklick oder Wiederholung legt nicht doppelt an.
     const operationId = crypto.randomUUID();
