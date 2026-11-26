@@ -28,7 +28,7 @@ function decorate(a, item, d, capabilities, mode) {
     a.fmLinks = { items: refs(d.items, 'id'), suppliers: refs(d.suppliers, 'id'), capabilities: refs(capabilities, 'supplierId'), purchases: refs(d.history, 'id') };
 }
 
-function createSourcingService({ config, data, source = null, similarity = undefined, aiService = null, writer = null, now = () => new Date().toISOString() }) {
+function createSourcingService({ config, data, source = null, similarity = undefined, writer = null, now = () => new Date().toISOString() }) {
     const dataSource = source || createStaticDataSource(data || {});
     let loadedPromise = null;
     async function loaded() { if (!loadedPromise) loadedPromise = dataSource.load(); return loadedPromise; }
@@ -51,16 +51,7 @@ function createSourcingService({ config, data, source = null, similarity = undef
 
     const rfq = createRfqFlow({ config, analyze, writer });
 
-    // AI is advisory: the analysis is returned unchanged next to the insight; the guard inside aiService
-    // rejects any recommendation of a FAIL supplier. No AI => AI_DISABLED, analysis still available.
-    async function explain(mode, params) {
-        const analysis = await analyze(params);
-        if (!aiService) { const e = new Error('AI_DISABLED'); e.status = 503; throw e; }
-        const r = await aiService.run(mode, analysis, params.questionId || null, params.chat || null);
-        return { analysis, insight: r.insight, cached: r.cached, latencyMs: r.latencyMs };
-    }
-
-    return { listItems, analyze, explain, rfq, similarityAvailable: !!(similarity && similarity.available), similarityProvider: similarity && similarity.name || null, dataSource: dataSource.name };
+    return { listItems, analyze, rfq, similarityAvailable: !!(similarity && similarity.available), similarityProvider: similarity && similarity.name || null, dataSource: dataSource.name };
 }
 
 // Default local wiring: demo seed + same-family similarity stand-in.

@@ -8,27 +8,21 @@ const { createSourcingService, createDemoSourcingService } = require('../service
 const { createReadRepository } = require('../services/fusion/readRepository');
 const { createFmDataSource } = require('../services/sourcing/fmDataSource');
 const { createHybridDataSource } = require('../services/sourcing/dataSource');
-const { createSourcingAiService } = require('../services/sourcing/ai');
-const anthropic = require('../services/ai/providers/anthropic');
 const { CONFIRM } = require('../services/sourcing/rfq');
-const { QUESTIONS, buildSourcingContext } = require('../services/sourcing/ai');
-const { cleanMessage, cleanHistory, createRateLimiter } = require('../services/ai/chat');
-const chatAllowed = createRateLimiter({ max: 20, windowMs: 10 * 60 * 1000 });   // unauthenticated + paid: bound it per client
+const { QUESTIONS, buildSourcingContext } = require('../services/sourcing/context');   // modellfrei, für Harmonia
 // RFQ-Freigaben: einmalig, an Session + Parameter gebunden, 15 min (Plan Phase 0 Schritt 8, PLAT-013)
 const rfqApprovals = new Map();   // approvalId -> { session, params, expires }
 const RFQ_APPROVAL_MS = 15 * 60 * 1000;
 function rfqParamsKey(r, supplierIds) { return JSON.stringify([r.itemId, r.quantity || null, r.requiredDate || null, supplierIds.slice().sort()]); }
 let service;   // resolved once on first request (like routes/iot.js): any SOURCING_* / environment change needs a server restart
 
-function aiReady() { return config.ai.enabled && config.ai.provider === 'anthropic' && anthropic.hasAnthropicCredential(); }
 function getService() {
     if (!service) {
-        const aiService = aiReady() ? createSourcingAiService({ config: config.ai, provider: anthropic.createAnthropicProvider(config.ai) }) : null;
-        if (config.dataSource === 'demo') service = createDemoSourcingService({ config, aiService });
+        if (config.dataSource === 'demo') service = createDemoSourcingService({ config });
         else {
             const fm = createFmDataSource({ config: config.fm, readRepository: createReadRepository(config.fm) });
             const source = config.dataSource === 'hybrid' ? createHybridDataSource(fm) : fm;
-            service = createSourcingService({ config, source, aiService });
+            service = createSourcingService({ config, source });
         }
     }
     return service;
@@ -74,7 +68,6 @@ router.use(function(req, res, next) {
 router.get('/config', function(req, res) {
     const s = getService();
     res.json({ success: true, data: { enabled: config.enabled, demoData: config.demoData, rfqWrites: config.rfqWrites,
-        aiEnabled: config.ai.enabled, aiCredentialConfigured: anthropic.hasAnthropicCredential(), aiModel: config.ai.model,
         dataSource: config.dataSource,
         similarityProvider: s.similarityProvider } });   // kein Bestätigungswort an den Browser (Plan PLAT-013)
 });
@@ -91,93 +84,6 @@ router.get('/analysis', async function(req, res) {
     try { res.json({ success: true, data: await getService().analyze(r) }); }
     catch (e) { fail(res, e, 'Analysis could not be generated'); }
 });
-
-// Read-only AI explanation. Body: exactly a request ({ itemId, quantity?, requiredDate? }). The server rebuilds
-// the analysis and the bounded context itself; the model never sees browser input.
-function aiRoute(mode) {
-    return async function(req, res) {
-        if (!onlyKeys(req.body, ['itemId', 'quantity', 'requiredDate'])) return res.status(400).json({ success: false, message: 'Body must be { itemId, quantity?, requiredDate? }' });
-        const r = parseRequest(req.body);
-        if (r.error) return res.status(400).json({ success: false, message: r.error });
-        if (!config.ai.enabled) return res.status(503).json({ success: false, message: 'AI explanation is disabled' });
-        if (!aiReady()) return res.status(503).json({ success: false, message: 'AI credential is not configured' });
-        try {
-            const out = await getService().explain(mode, r);
-            res.json({ success: true, data: { mode, insight: out.insight, cached: out.cached, latencyMs: out.latencyMs, provider: config.ai.provider, model: config.ai.model,
-                recommendedSupplierId: out.analysis.recommendedSupplierId } });
-        } catch (e) {
-            console.log(' /sourcing/ai (' + mode + ') failed: ' + (e && e.message));   // reason only, never model text
-            if (/^AI_OVERRIDE_BLOCKED/.test(e && e.message)) return res.status(409).json({ success: false, message: 'AI response rejected: it contradicted the deterministic technical result' });
-            if (e && e.message === 'AI_DISABLED') return res.status(503).json({ success: false, message: 'AI explanation is disabled' });
-            res.status(502).json({ success: false, message: 'AI explanation could not be generated' });
-        }
-    };
-}
-// Visible prose must not carry internal ids: map any known supplier / item id to its display name (presentation only).
-function nameIds(text, analysis) {
-    let out = String(text);
-    for (const c of analysis.candidates || []) {
-        const n = c.displayName || c.name, short = String(c.supplierId).replace(/^DEMO-SRC-/, '');
-        out = out.split(c.supplierId).join(n).split(short).join(n);
-    }
-    for (const r of analysis.similarityEvidence || []) if (r.similarItemTitle) out = out.split(r.similarItemId).join(r.similarItemTitle);
-    return out;
-}
-
-// Stage assistant: body exactly { itemId, quantity?, requiredDate?, questionId } with a FIXED question id (no free text).
-router.post('/ai/ask', async function(req, res) {
-    if (!onlyKeys(req.body, ['itemId', 'quantity', 'requiredDate', 'questionId'])) return res.status(400).json({ success: false, message: 'Body must be { itemId, quantity?, requiredDate?, questionId }' });
-    const q = Object.prototype.hasOwnProperty.call(QUESTIONS, req.body.questionId) ? QUESTIONS[req.body.questionId] : null;
-    if (!q) return res.status(400).json({ success: false, message: 'Unknown questionId' });
-    const r = parseRequest(req.body);
-    if (r.error) return res.status(400).json({ success: false, message: r.error });
-    // No evidence source exists for these (no Vault / ERP / where-used): fixed honest answer, the model is not called.
-    if (q.unavailable) return res.json({ success: true, data: { questionId: req.body.questionId, question: q.text, deterministic: true, cached: false, latencyMs: 0,
-        insight: { answer: q.unavailable.answer, evidence: [], sources: q.unavailable.sources, openItems: q.unavailable.openItems, recommendedSupplierId: 'none', confidence: 'high' } } });
-    if (!config.ai.enabled) return res.status(503).json({ success: false, message: 'AI explanation is disabled' });
-    if (!aiReady()) return res.status(503).json({ success: false, message: 'AI credential is not configured' });
-    try {
-        const out = await getService().explain('answer_sourcing_question', Object.assign({ questionId: req.body.questionId }, r));
-        const i = out.insight, f = t => nameIds(t, out.analysis);
-        res.json({ success: true, data: { questionId: req.body.questionId, question: q.text, deterministic: false, cached: out.cached, latencyMs: out.latencyMs, provider: config.ai.provider, model: config.ai.model,
-            recommendedSupplierId: out.analysis.recommendedSupplierId,
-            recommendedName: (out.analysis.candidates.find(c => c.supplierId === out.analysis.recommendedSupplierId) || {}).displayName || null,
-            insight: { answer: f(i.answer), evidence: i.evidence.map(f), sources: i.sources.map(f), openItems: i.openItems.map(f), recommendedSupplierId: i.recommendedSupplierId, confidence: i.confidence } } });
-    } catch (e) {
-        console.log(' /sourcing/ai/ask failed: ' + (e && e.message));
-        if (/^AI_OVERRIDE_BLOCKED/.test(e && e.message)) return res.status(409).json({ success: false, message: 'AI response rejected: it contradicted the deterministic technical result' });
-        res.status(502).json({ success: false, message: 'AI explanation could not be generated' });
-    }
-});
-// Free-text chat about the selected analysis. Body: { itemId, quantity?, requiredDate?, message, history? }. The server
-// rebuilds the analysis and the bounded context itself; message/history are sanitized and reach the model only as
-// untrusted DATA. The same guard as every other mode blocks a recommendation of a technically failed supplier.
-router.post('/ai/chat', async function(req, res) {
-    if (!onlyKeys(req.body, ['itemId', 'quantity', 'requiredDate', 'message', 'history'])) return res.status(400).json({ success: false, message: 'Body must be { itemId, quantity?, requiredDate?, message, history? }' });
-    const r = parseRequest(req.body);
-    if (r.error) return res.status(400).json({ success: false, message: r.error });
-    const message = cleanMessage(req.body.message), history = cleanHistory(req.body.history);
-    if (message === null) return res.status(400).json({ success: false, message: 'message must be 1-500 characters' });
-    if (history === null) return res.status(400).json({ success: false, message: 'history must be [{ role: "user"|"assistant", text }]' });
-    if (!config.ai.enabled) return res.status(503).json({ success: false, message: 'AI explanation is disabled' });
-    if (!aiReady()) return res.status(503).json({ success: false, message: 'AI credential is not configured' });
-    if (!chatAllowed(req.ip)) return res.status(429).json({ success: false, message: 'Too many chat requests, try again later' });
-    try {
-        const out = await getService().explain('chat_sourcing', Object.assign({ chat: { userQuestion: message, conversation: history } }, r));
-        const i = out.insight, f = t => nameIds(t, out.analysis);
-        res.json({ success: true, data: { cached: out.cached, latencyMs: out.latencyMs, provider: config.ai.provider, model: config.ai.model,
-            recommendedSupplierId: out.analysis.recommendedSupplierId,
-            insight: { answer: f(i.answer), evidence: i.evidence.map(f), sources: i.sources.map(f), openItems: i.openItems.map(f), recommendedSupplierId: i.recommendedSupplierId, confidence: i.confidence } } });
-    } catch (e) {
-        console.log(' /sourcing/ai/chat failed: ' + (e && e.message));
-        if (/^AI_OVERRIDE_BLOCKED/.test(e && e.message)) return res.status(409).json({ success: false, message: 'AI response rejected: it contradicted the deterministic technical result' });
-        res.status(502).json({ success: false, message: 'AI explanation could not be generated' });
-    }
-});
-router.get('/ai/questions', function(req, res) { res.json({ success: true, data: Object.keys(QUESTIONS).map(id => ({ id, text: QUESTIONS[id].text, deterministic: !!QUESTIONS[id].unavailable })) }); });
-
-router.post('/ai/explain', aiRoute('explain_sourcing_analysis'));
-router.post('/ai/briefing', aiRoute('procurement_briefing'));
 
 // Non-mutating RFQ preview (always dry-run in this phase).
 router.get('/rfq/preview', async function(req, res) {

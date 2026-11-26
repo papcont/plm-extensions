@@ -39,9 +39,6 @@ test('route: items, deterministic analysis, validation, AI off, RFQ preview dry-
         }
         assert.strictEqual((await call(server, 'GET', '/sourcing/analysis?itemId=NOPE')).status, 404);
 
-        const ai = await call(server, 'POST', '/sourcing/ai/explain', { itemId: 'ITM-1001', quantity: 100 });
-        assert.strictEqual(ai.status, 503); assert.match(ai.json.message, /disabled/);
-        assert.strictEqual((await call(server, 'POST', '/sourcing/ai/explain', { itemId: 'ITM-1001', extra: 1 })).status, 400);
 
         const p = await call(server, 'GET', '/sourcing/rfq/preview?itemId=ITM-1001&quantity=100&requiredDate=2026-12-06&supplierIds=SUP-A,SUP-C');
         assert.strictEqual(p.status, 200); assert.strictEqual(p.json.data.dryRun, true); assert.ok(p.json.data.blockers.includes('WRITE_DISABLED'));
@@ -63,19 +60,3 @@ test('route: items, deterministic analysis, validation, AI off, RFQ preview dry-
     } finally { server.close(); }
 });
 
-test('route: assistant /ai/ask takes fixed question ids only; no-data questions get a fixed answer without the model; AI off => 503', async () => {
-    const server = await start();
-    try {
-        const ask = b => call(server, 'POST', '/sourcing/ai/ask', b);
-        assert.strictEqual((await ask({ itemId: 'ITM-1001', questionId: 'free text?' })).status, 400, 'unknown id');
-        assert.strictEqual((await ask({ itemId: 'ITM-1001', questionId: '__proto__' })).status, 400, 'prototype keys are not ids');
-        assert.strictEqual((await ask({ itemId: 'ITM-1001', questionId: 'why', extra: 1 })).status, 400, 'exact body');
-        const w = await ask({ itemId: 'ITM-1001', questionId: 'whereUsed' });
-        assert.strictEqual(w.status, 200); assert.strictEqual(w.json.data.deterministic, true); assert.match(w.json.data.insight.answer, /nicht verfügbar/);
-        const r = await ask({ itemId: 'ITM-1001', questionId: 'revision' });
-        assert.strictEqual(r.json.data.deterministic, true); assert.deepStrictEqual(r.json.data.insight.sources, ['Konferenz-Konfiguration']);
-        assert.strictEqual((await ask({ itemId: 'ITM-1001', questionId: 'why' })).status, 503, 'AI disabled by default');
-        const q = await call(server, 'GET', '/sourcing/ai/questions');
-        assert.strictEqual(q.json.data.length, 7); assert.ok(q.json.data.find(x => x.id === 'revision').deterministic);
-    } finally { server.close(); }
-});

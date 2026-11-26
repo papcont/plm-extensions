@@ -8,16 +8,11 @@ const router  = express.Router();
 const service = require('../services/iot/service');
 const iotConfig = require('../services/iot/config');
 const { createFusionManageReadRepository } = require('../services/iot/fusionManageReadRepository');
-const { buildContext } = require('../services/iot/ai/contextBuilder');
-const { createAiService } = require('../services/iot/ai/aiService');
-const { cleanMessage, cleanHistory, createRateLimiter } = require('../services/ai/chat');
-const chatAllowed = createRateLimiter({ max: 20, windowMs: 10 * 60 * 1000 });   // unauthenticated + paid: bound it per client
-const anthropic = require('../services/iot/ai/providers/anthropic');
+const { buildContext } = require('../services/iot/conditionContext');   // modellfrei, für Harmonia (get_asset_condition)
 const { createFusionManageCaseRepository } = require('../services/iot/fusionManageCaseRepository');
 const { createFusionManageCaseSearch } = require('../services/iot/fusionManageCaseSearch');
 const { createMaintenanceCaseFlow, CONFIRM: CASE_CONFIRM } = require('../services/iot/maintenanceCaseFlow');
 let fmReadRepository;
-let aiService;
 let caseFlow;
 
 // Controlled demo mapping. Keep the reader GET-only; generalize to CONDITION_EVENT_ID lookup later.
@@ -99,16 +94,6 @@ function sanitizeAsset(details, workspaceId, dmsId) {
     };
 }
 
-function getAiService() {
-    if (!aiService) {
-        // ponytail: one provider today; add a providers/<name>.js + this switch when a second is needed.
-        if (iotConfig.ai.provider !== 'anthropic') throw new Error('AI_PROVIDER_UNKNOWN');
-        const provider = anthropic.createAnthropicProvider(iotConfig.ai);
-        aiService = createAiService({ config: iotConfig.ai, provider });
-    }
-    return aiService;
-}
-
 // Operator-gated Maintenance Case flow (preview + create). Built lazily from the shared runtime's durable
 // event store/link store, the FM read repository (asset title, business-key search) and the AI service's
 // last results (supporting context only). FM write gate: iotConfig.fusionManageCaseWrites (default false).
@@ -122,7 +107,7 @@ function getCaseFlow() {
             getState: id => rt.getState(id),
             readAsset: async id => sanitizeAsset(await getFmReadRepository().getItem(iotConfig.assetWorkspaceId || '904', id), iotConfig.assetWorkspaceId || '904', id),
             searchByEventId: search.configured() ? search.searchByConditionEventId : null,
-            lastInsight: (mode, assetId) => (aiService ? aiService.lastInsight(mode, assetId) : null),
+            lastInsight: () => null,   // KI-Einschätzung der Erweiterung entfällt; Erklärungen über Harmonia
         });
     }
     return caseFlow;
@@ -151,7 +136,6 @@ router.get('/config', function(req, res) {
             warningThreshold : rt.config.analytics.warningThreshold,
             criticalThreshold: rt.config.analytics.criticalThreshold,
         } : null,
-        aiCredentialConfigured: anthropic.hasAnthropicCredential(),
     }});
 });
 
@@ -267,62 +251,6 @@ async function buildAiContext(req, workspaceId, dmsId, reader) {   // reader: ei
         kase: caseDetails ? sanitizeCase(req, caseDetails, caseRef.workspaceId, caseRef.dmsId) : null,
     });
 }
-
-// AI Insight, read-only. The server builds the context from its own sanitized reads; nothing from the
-// browser goes into the prompt except the allowlisted asset id. One handler per mode, same guards.
-function aiRoute(mode) {
-    return async function(req, res) {
-        const body = req.body;
-        if (!body || typeof body !== 'object' || Object.keys(body).join() !== 'assetId' || typeof body.assetId !== 'string') {
-            return res.status(400).json({ success: false, message: 'Body must be exactly { assetId }' });
-        }
-        const dmsId = body.assetId;
-        const workspaceId = Object.keys(DEMO_ASSETS).find(ws => DEMO_ASSETS[ws].includes(dmsId));
-        if (!workspaceId) return res.status(403).json({ success: false, message: 'Asset not enabled for monitoring' });
-        if (!iotConfig.ai.enabled) return res.status(503).json({ success: false, message: 'AI Insight is disabled' });
-        if (iotConfig.ai.provider === 'anthropic' && !anthropic.hasAnthropicCredential()) {
-            return res.status(503).json({ success: false, message: 'AI credential is not configured' });
-        }
-        try {
-            const context = await buildAiContext(req, workspaceId, dmsId);
-            const r = await getAiService().run(mode, context);
-            // Provenance for the UI (live vs cached, which model). Never the key, never the context.
-            res.json({ success: true, data: { mode, insight: r.insight, cached: r.cached, latencyMs: r.latencyMs,
-                provider: iotConfig.ai.provider, model: iotConfig.ai.model } });
-        } catch (error) {
-            console.log(' /iot/ai (' + mode + ') failed: ' + (error && (error.status || '') + ' ' + error.message));
-            res.status(502).json({ success: false, message: 'AI Insight could not be generated' });
-        }
-    };
-}
-router.post('/ai/explain', aiRoute('explain_asset_state'));
-router.post('/ai/technician-briefing', aiRoute('technician_briefing'));
-
-// Free-text chat about one asset. Body: exactly { assetId, message, history? }. Same context as the other modes; message and
-// history are sanitized and reach the model only as untrusted DATA inside it. Read-only, no tools, rate limited per client.
-router.post('/ai/chat', async function(req, res) {
-    const body = req.body;
-    if (!body || typeof body !== 'object' || Array.isArray(body) || !Object.keys(body).every(k => ['assetId', 'message', 'history'].includes(k)) || typeof body.assetId !== 'string') {
-        return res.status(400).json({ success: false, message: 'Body must be { assetId, message, history? }' });
-    }
-    const message = cleanMessage(body.message), history = cleanHistory(body.history);
-    if (message === null) return res.status(400).json({ success: false, message: 'message must be 1-500 characters' });
-    if (history === null) return res.status(400).json({ success: false, message: 'history must be [{ role: "user"|"assistant", text }]' });
-    const dmsId = body.assetId;
-    const workspaceId = Object.keys(DEMO_ASSETS).find(ws => DEMO_ASSETS[ws].includes(dmsId));
-    if (!workspaceId) return res.status(403).json({ success: false, message: 'Asset not enabled for monitoring' });
-    if (!iotConfig.ai.enabled) return res.status(503).json({ success: false, message: 'AI Insight is disabled' });
-    if (iotConfig.ai.provider === 'anthropic' && !anthropic.hasAnthropicCredential()) return res.status(503).json({ success: false, message: 'AI credential is not configured' });
-    if (!chatAllowed(req.ip)) return res.status(429).json({ success: false, message: 'Too many chat requests, try again later' });
-    try {
-        const context = Object.assign(await buildAiContext(req, workspaceId, dmsId), { userQuestion: message, conversation: history });
-        const r = await getAiService().run('chat_asset', context);
-        res.json({ success: true, data: { insight: r.insight, cached: r.cached, latencyMs: r.latencyMs, provider: iotConfig.ai.provider, model: iotConfig.ai.model } });
-    } catch (error) {
-        console.log(' /iot/ai/chat failed: ' + (error && (error.status || '') + ' ' + error.message));
-        res.status(502).json({ success: false, message: 'AI Insight could not be generated' });
-    }
-});
 
 // Time series for the charts. range in ms (default 1h of sim time is many points; UI slices).
 router.get('/history', function(req, res) {
