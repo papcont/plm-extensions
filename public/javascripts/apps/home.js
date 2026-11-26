@@ -1374,6 +1374,14 @@ function homeAddFindings(result) {
         $('<span class="hm-badge"></span>').text(labels[r.status] || r.status).appendTo(li);
         $('<span class="hm-rule"></span>').text(r.id + ' ' + r.rule).appendTo(li);
         $('<span class="hm-evidence"></span>').text(r.evidence || '').appendTo(li);
+        // V5: fehlende, freigegebene Felder – Harmonia sucht den Wert mit Quelle und zeigt einen Änderungsvorschlag (Übernehmen per Klick)
+        if(r.editable && r.editable.length && result.link) $('<button type="button" class="hm-link hm-suggest"></button>').appendTo(li)
+            .text(shellT('✦ Wert vorschlagen', '✦ Suggest value'))
+            .attr('title', shellT('Harmonia sucht den Wert für ', 'Harmonia looks for the value of ') + r.editable.join(', ') + shellT(' mit Quelle; übernommen wird nur per Klick.', ' with a source; applied only on click.'))
+            .on('click', function() {
+                homeAsk(shellT('Schlag für ' + result.link + ' Werte für ' + r.editable.join(', ') + ' vor (Befund ' + r.id + ' „' + r.rule + '“). Such sie in Dateien im Kontext, in der Stückliste und bei ähnlichen Items, nur mit Quelle, als Änderungsvorschlag. Findest du keinen belegten Wert, sag das.',
+                               'Suggest values for ' + r.editable.join(', ') + ' on ' + result.link + ' (finding ' + r.id + ' "' + r.rule + '"). Look in files in context, the BOM and similar items, only with a source, as a change proposal. If you find no backed value, say so.'));
+            });
     }
 
     $('<p class="hm-note"></p>').text('Regelbasiert geprüft. Der Text von Harmonia darunter ist eine Erläuterung.').appendTo(card);

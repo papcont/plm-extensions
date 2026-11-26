@@ -494,6 +494,9 @@ async function checkDataQuality(ctx, { link }) {
     }
 
     results.sort((a, b) => a.id.localeCompare(b.id));
+    // Je Befund die fehlenden Felder, für die Harmonia einen Wert vorschlagen darf (PLAN-vorbefuellen.md V5)
+    const editable = ((ctx.cfg.agent || {}).editableFields || {})[wsId] || [];
+    for(const r of results) if(r.status === 'finding' && r.field) r.editable = String(r.field).split(',').map(f => f.trim()).filter(f => editable.includes(f));
     return { item : text(item.title), lifecycle, link, results };
 
 }

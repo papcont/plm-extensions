@@ -624,3 +624,6 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 .hm-formfill-list dt { color : var(--c-slate); }
 .hm-formfill-list dd { color : var(--c-ink); margin : 0; overflow-wrap : anywhere; }
 .hm-warn-text { color : var(--c-signal); }
+
+/* V5: "Wert vorschlagen" an Befunden der Datenqualität */
+.hm-findings li .hm-suggest { font-size : 12px; margin-left : 6px; }
