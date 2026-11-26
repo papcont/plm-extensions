@@ -277,6 +277,7 @@ function shellOpen(link) {
 function shellSetContext(link) {
 
     shellContext = link || '';
+    if(shellEmbedded) try { if(window.parent.homeRenderContext) window.parent.homeRenderContext(); } catch(e) {}   // Harmonia-Kontext der Startseite folgt dem Item der Erweiterung
 
     const elemMenu = $('#shell-open-menu').empty().hide();
     const split    = shellContext.split('/');

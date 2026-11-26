@@ -392,6 +392,7 @@ function homeEmbed(url, title) {
     homeEmbedLists = false;
     homeApplyParts();
     homeAsksUpdate();
+    homeRenderContext();
 }
 
 // Was in der eingebetteten App zu sehen ist, als kurze Textfassung für Harmonia (nur sichtbare Elemente, gekürzt).
@@ -489,10 +490,12 @@ function homeCloseEmbed() {
     if(homeEmbedFrom === 'item' && homeLink) $('#hm-item').removeClass('hidden'); else $('#hm-empty').removeClass('hidden');
     homeApplyParts();
     homeAsksUpdate();
+    homeRenderContext();
 }
 
 $(function() {
     homeRenderApps();
+    $('#hm-embed-frame').on('load', homeRenderContext);
     homeAsksUpdate();
     $('#hm-embed-back').on('click', homeCloseEmbed);
     // "Weiterarbeiten in …" öffnet auf der Startseite eingebettet; Strg/Mittelklick bleibt ein neuer Tab
@@ -813,13 +816,35 @@ function homeShowStock(elem, item) {
     }
 }
 
+// Item, um das es gerade geht: eingebettet das der Erweiterung (ihr Shell-Kontext, sonst wsId/dmsId ihrer Adresse), sonst das geöffnete.
+// Vorher blieb das Item der Startseite im Kontext, obwohl die Erweiterung ein anderes zeigte (26.11.2026).
+function homeCurrentLink() {
+    if(!homeEmbedding()) return homeLink;
+    try {
+        const w = document.getElementById('hm-embed-frame').contentWindow;
+        const ctx = w.eval('typeof shellContext === "string" ? shellContext : ""');
+        if(/^\/api\/v3\/workspaces\/\d+\/items\/\d+$/.test(ctx)) return ctx;
+        const q = new URLSearchParams(w.location.search);
+        if(/^\d+$/.test(q.get('wsId') || '') && /^\d+$/.test(q.get('dmsId') || '')) return '/api/v3/workspaces/' + q.get('wsId') + '/items/' + q.get('dmsId');
+    } catch(e) {}
+    return null;
+}
+const homeTitles = {};   // Link -> Titel für den Chip eingebetteter Erweiterungen
+function homeCurrentTitle(link) {
+    if(link === homeLink) return $('#hm-title').text() || 'Geöffnetes Item';
+    if(homeTitles[link]) return homeTitles[link];
+    $.get('/plm/details', { link : link, useCache : true }, function(r) { if(r && r.data && r.data.title) { homeTitles[link] = r.data.title; homeRenderContext(); } });
+    return '…';
+}
+
 // Kontext-Chips über dem Eingabefeld: geöffnetes Item (an/aus), hinzugefügte Teile und Dateien (entfernbar)
 function homeRenderContext() {
     const box    = $('#hm-context').empty();
     const chip   = function(label, title) { return $('<span class="hm-cchip"></span>').attr('title', title || label).appendTo(box).append($('<span class="hm-cchip-label"></span>').text(label)); };
     const remove = function(elem, label, fn) { $('<button type="button" class="hm-link"></button>').text('×').attr('aria-label', label + ' entfernen').appendTo(elem).on('click', fn); };
-    if(homeLink) {
-        const title = $('#hm-title').text() || 'Geöffnetes Item';
+    const current = homeCurrentLink();
+    if(current) {
+        const title = homeCurrentTitle(current);
         const elem  = chip(title, 'Geöffnetes Item im Kontext (Klick schaltet um): ' + title).addClass('hm-cchip-open').toggleClass('off', !homeCtx.open)
             .attr({ role : 'button', tabindex : 0, 'aria-pressed' : homeCtx.open });
         elem.on('click keydown', function(e) {
@@ -839,7 +864,7 @@ function homeRenderContext() {
         });
     });
     box.toggleClass('hidden', box.children().length === 0);
-    const n = homeCtx.items.length + (homeCtx.open && homeLink ? 1 : 0);
+    const n = homeCtx.items.length + (homeCtx.open && current ? 1 : 0);
     $('#hm-input').attr('placeholder', homeCtx.files.length ? 'Was soll Harmonia mit den Dateien tun?' : n > 1 ? 'Frage zu ' + n + ' Items …' : 'Frage an Harmonia …');
 }
 
@@ -1328,7 +1353,7 @@ async function homeAsk(question) {
             method  : 'POST',
             headers : { 'Content-Type' : 'application/json' },
             body    : JSON.stringify({ message : question, deep : $('#hm-deep').is(':checked'), lang : (typeof shellLang === 'function' ? shellLang() : 'de'), embed : homeEmbedSnapshot(), start : homeStartSnapshot(), context : {
-                items : (homeCtx.open && homeLink ? [homeLink] : []).concat(homeCtx.items.map(function(i) { return i.link; })),
+                items : (homeCtx.open && homeCurrentLink() ? [homeCurrentLink()] : []).concat(homeCtx.items.map(function(i) { return i.link; })),
                 files : homeCtx.files.map(function(f) { return f.fileId; }) } })
         });
 
