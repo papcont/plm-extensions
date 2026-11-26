@@ -499,6 +499,44 @@ test('server.lock: zweiter lebender Prozess wird abgewiesen, Lock eines beendete
     fs.unlinkSync(file);
 });
 
+test('Inspektion REL-HIGH-001: unvollständige Stückliste -> keine Freigabe, auch wenn andere Items frei wären', async () => {
+    const fm = assembly({ hook : (method, p) => { if(method === 'get' && p === L(1)) return undefined; } });
+    fm.items[L(1)].kids = [L(11)];                    // FM zählt 2 Kinder (nestedBom), die Stückliste liefert nur 1
+    const orig = fm.ctx().stub;
+    const ctx = fm.ctx({ stub : async (p, o = {}) => { const r = await orig(p, o); if(p === L(1) && o.full) r.data.nestedBom.count = 2; return r; } });
+    const pf = await release.preflight(ctx, { links : [L(1), L(2)] });
+    assert.strictEqual(pf.complete, false);
+    await assert.rejects(release.begin(ctx, { operationId : uuid(), preflightId : pf.preflightId, excluded : [L(1), L(11)] }), /nicht vollständig bestätigt/);
+    assert.strictEqual(fm.writes().length, 0);
+});
+
+test('Inspektion REL-HIGH-003: Change-Prozesse nicht lesbar (403) sperrt das Item', async () => {
+    const fm = assembly({ hook : (method, p) => { if(method === 'get' && p === L(2) + '/views/2') { const e = new Error('403'); e.response = { status : 403 }; throw e; } } });
+    const pf = await release.preflight(fm.ctx(), { links : [L(2), L(3)] });
+    assert.match(pf.blocked[L(2)], /Change-Prozesse nicht lesbar/);
+    assert.ok(!pf.blocked[L(3)]);
+});
+
+test('Inspektion REL-MED-008: Task-Chain 404 gilt nicht als Ende', async () => {
+    const fm = assembly({ lcoEndState : 'Approved', hook : (method, p, o) => { if(method === 'get' && p.startsWith('/api/v3/task-chains/')) { const e = new Error('404'); e.response = { status : 404 }; throw e; } } });
+    const pf = await release.preflight(fm.ctx(), { links : [L(2)] });
+    const op = await release.begin(fm.ctx(), { operationId : uuid(), preflightId : pf.preflightId });
+    assert.notStrictEqual(op.status, 'approved');
+    assert.strictEqual(fm.calls.filter(c => c.method === 'post' && c.path.endsWith('/workflows/1/transitions')).length, 1);
+});
+
+test('Inspektion REL-HIGH-005: laufende Übernahme eines anderen Prozesses -> Abbruch', () => {
+    const file = path.join(dataStore.ROOT, 'test-release', 'server.lock');
+    fs.mkdirSync(path.dirname(file), { recursive : true });
+    const { spawnSync } = require('child_process');
+    const dead = spawnSync(process.execPath, ['-e', 'console.log(process.pid)']).stdout.toString().trim();
+    fs.writeFileSync(file, JSON.stringify({ pid : Number(dead) }));
+    fs.writeFileSync(file + '.takeover', 'x');
+    assert.throws(() => release.serverLock(), /übernimmt gerade/);
+    assert.strictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).pid, Number(dead));
+    fs.unlinkSync(file + '.takeover'); fs.unlinkSync(file);
+});
+
 test('B9: contelosuxdemo bietet keine Change Requests/Orders mehr an, Freigeben ist vorhanden (nur mit lokaler Mandantendatei)', { skip : !fs.existsSync(path.join(__dirname, '../../settings/contelosuxdemo.js')) }, () => {
     const s = require('../../settings/contelosuxdemo.js');
     const ids = s.common.workspaceIds;

@@ -279,3 +279,18 @@ Plan-SHA256: 53EDE0AD7E9AE375C9BC9C0A1CA7E4BA23AFE714688B1936C784C991C60AA208
     - **Leistung (Abnahme 9):** Vorprüfung über 200 vorhandene Items 14,0 s (vorher 112 s, Schleifen parallelisiert). Anlegen mit 5 Items 10,4 s; **mit 200 Items nicht live gemessen** (hätte 200 Teile dauerhaft freigegeben). In der Startseite dauerte die erste Vorprüfung für 3 Items 17 s, die nächste 2 s.
   - **Nicht Teil von S1:** Abnahme 19 (Harmonia-Karte, B8 = S4). ERP-Webhook-Auslösung (Abnahme 1, letzter Satz) nicht prüfbar, Tunnel aus.
   - Der laufende Server `platform-uxdemo` (andere Sitzung) war während des Oberflächentests nicht auf dem letzten Stand: Die Karte zeigte „Released confirmed“ statt „Released A“. Korrektur ist im Code (`publicOp`: `revision` = Zielrevision, `revisionSet` = Teilzustand), wirkt nach Neustart.
+- Codex-Inspektion 1 S1 (frisch, Basis `f18fffbb`, Stand `01dbcefc`, sauberer Worktree ohne fremde Änderungen, Codex CLI 0.159.2, Modell laut Rollout gpt-5.6-luna/high, read-only, 407 s, Ergebnis `%TEMP%/claude/s1-inspect-artifacts/claudex-frmczke4/result.json`): **REVISE**, 9 Befunde, vom Host nachgeprüft.
+  - **Angenommen und behoben:**
+    - REL-HIGH-001: `begin` lehnt ab, wenn Vorprüfung oder Neuberechnung die Stückliste nicht vollständig bestätigt.
+    - REL-HIGH-003: Change-Prozesse mit 403 sperren das Item („nicht vollständig geprüft“), Antwortform `linkedItems` wird gelesen.
+    - REL-HIGH-004 (Teil): Revisionshistorie ist Teil des Fingerabdrucks.
+    - REL-HIGH-005: Lock-Übernahme nur über exklusive Datei `server.lock.takeover`, danach Besitzprüfung.
+    - REL-MED-006: Wiederaufnahme vergleicht Felder kanonisch (Links, Listen).
+    - REL-MED-008: Nur 204 beendet die Task-Chain; 404 bleibt „Wird bestätigt“.
+    - REL-MED-009 (Teil): Vor dem Eintragen (Schritt 2) wird auch das ETag verglichen.
+  - **Abgelehnt mit Beleg:**
+    - REL-HIGH-002 (Paging der Stückliste): Der Bulk-BOM-Endpunkt hat kein Paging und kein `totalCount` (live). Die Vollständigkeit wird je aufgenommenem Item über `nestedBom.count` gegen die gelesenen Kanten geprüft; Abweichung sperrt, und nach REL-HIGH-001 wird dann nichts geschrieben.
+    - REL-HIGH-004 (Paging der Historie) und REL-MED-007 (Paging betroffener Items): `/versions` liefert die ganze Liste; `views/11` liefert an LCO-000009 alle 185 Einträge auch mit `limit=50` (live 26.11.2026).
+    - REL-MED-009 (ETag nach dem Eintragen): Das eigene Eintragen ändert das Item-ETag; nach dem Eintragen vergleicht die Endprüfung Zustand, Revision, Arbeitsversion, Historie und offene Prozesse. Das Restfenster bleibt wie in Plan §10 beschrieben.
+  - **Außerdem:** Kopfzeile der Freigabe-Ansicht bricht bei schmalem Fenster nicht mehr um („Stückliste mitnehmen“, voller Text als Tooltip).
+  - Tests 333 grün (Freigabe 32), Agent-Prüfungen 24/24.

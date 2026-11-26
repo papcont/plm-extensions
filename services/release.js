@@ -121,13 +121,13 @@ async function readItem(ctx, link, ownLco) {
     const [res, versions, procs] = await Promise.all([
         fm(ctx, link, { full : true }),
         fm(ctx, link + '/versions'),
-        fm(ctx, link + '/views/2').catch(e => (e.response && e.response.status === 403) ? '' : Promise.reject(e))
+        fm(ctx, link + '/views/2').catch(e => (e.response && e.response.status === 403) ? null : Promise.reject(e))   // nicht lesbar -> gesperrt (REL-HIGH-003)
     ]);
     const item = res.data || {};
     const list = listOf(versions, 'versions');
     const work = list.find(v => v.status === 'WORKING' || v.status === 'UNRELEASED');
     const latest = list.find(v => v.status === 'LATEST');
-    const open = listOf(procs, 'items').map(p => ({ link : (p.item && p.item.link) || p.__self__, title : text(p.item && p.item.title), state : text((p['workflow-state'] && p['workflow-state'].title) || (p.item && p.item.currentState)) }))
+    const open = listOf(procs, 'items', 'linkedItems').map(p => ({ link : (p.item && p.item.link) || p.__self__, title : text(p.item && p.item.title), state : text((p['workflow-state'] && p['workflow-state'].title) || (p.item && p.item.currentState)) }))
         .filter(p => p.link !== ownLco && !CLOSED.test(p.state));
     return {
         item, etag : (res.headers && (res.headers.etag || res.headers.ETag)) || null,
@@ -136,11 +136,11 @@ async function readItem(ctx, link, ownLco) {
         from    : latest ? String(latest.version || '') || null : null,
         history : list.map(v => String(v.version || '')).filter(Boolean),
         historyComplete : Array.isArray(versions && versions.versions),
-        open, children : (item.nestedBom && Number(item.nestedBom.count)) || 0
+        open, openUnknown : procs === null, children : (item.nestedBom && Number(item.nestedBom.count)) || 0
     };
 }
 
-const fingerprint = (r) => ({ state : r.state, from : r.from, working : r.working, open : r.open.map(p => p.link).sort() });
+const fingerprint = (r) => ({ state : r.state, from : r.from, working : r.working, history : [...r.history].sort(), open : r.open.map(p => p.link).sort(), openUnknown : r.openUnknown });
 
 
 // ---------- Umfang und Vorprüfung (B2, B3) ----------
@@ -215,6 +215,7 @@ async function compute(ctx, c, start, includeChildren) {
         if(!r.historyComplete) hint('Revisionshistorie nicht lesbar, nur der Vorschlag ist erlaubt');
 
         for(const p of r.open) block('Offener Change-Prozess: ' + p.title + ' (' + p.state + ')');
+        if(r.openUnknown) block('Change-Prozesse nicht lesbar, nicht vollständig geprüft');
 
         // R1 Pflichtfelder: fehlt ein Feld in der Antwort, gilt das Item als nicht vollständig geprüft (FREIGABE-012)
         const fields = itemFields(r.item);
@@ -416,6 +417,7 @@ async function begin(ctx, body) {
         const err = overrideError(item, rev);
         if(err) throw new ActionError(400, item.title + ': ' + err);
     }
+    if(!pf.complete) throw new ActionError(400, 'Stückliste nicht vollständig bestätigt, es wird nicht geschrieben');   // REL-HIGH-001
     if(!d.final.length) throw new ActionError(400, 'Kein freigabefähiges Item übrig, es wird keine Lean Change Order angelegt', { blocked : d.blocked });
     const wb = wayBlocked(c, d.way);
     if(wb) throw new ActionError(400, wb);
@@ -445,7 +447,7 @@ async function begin(ctx, body) {
 
     // FM-Stand unverändert: ungekürzten Umfang neu rechnen und mit der Vorprüfung vergleichen (FREIGABE-R4-001)
     const now = await compute(ctx, c, pf.start, pf.includeChildren);
-    if(now.hash !== pf.hash) throw new ActionError(409, 'Fusion Manage hat sich seit der Vorprüfung geändert, bitte neu prüfen', { reload : true });
+    if(now.hash !== pf.hash || !now.complete) throw new ActionError(409, 'Fusion Manage hat sich seit der Vorprüfung geändert, bitte neu prüfen', { reload : true });
 
     // Snapshot: alles, was Nachholen braucht (FREIGABE-R5-005)
     const intent = {
@@ -560,7 +562,7 @@ async function execute(ctx, op, mode) {
         // 2. Items eintragen (vorher Fingerabdruck je Item neu lesen)
         const toAdd = i.items.filter(it => op.items[it.link].linked !== 'confirmed');
         if(toAdd.length) {
-            await verifyFingerprints(ctx, op, false, toAdd);
+            await verifyFingerprints(ctx, op, true, toAdd);
             if(op.status === 'needs-review') return publicOp(op);
             check();
             const res = await fm(ctx, op.lco + '/affected-items', { method : 'post', data : toAdd.map(it => it.link), accept : 'application/vnd.autodesk.plm.affected.items.bulk+json' });
@@ -670,8 +672,8 @@ async function confirmApproved(ctx, op, readOnly) {
     if(op.steps.chain && !op.steps.chainDone) {
         const until = Date.now() + (readOnly ? 0 : CHAIN_MS);
         do {
-            const r = await fm(ctx, op.steps.chain, { full : true }).catch(e => (e.response && e.response.status === 404) ? { status : 404 } : Promise.reject(e));
-            if(r.status === 204 || r.status === 404) { op.steps.chainDone = true; break; }
+            const r = await fm(ctx, op.steps.chain, { full : true });   // nur 204 ist das belegte Ende (S0 Befund 10), 404 gilt als unklar
+            if(r.status === 204) { op.steps.chainDone = true; break; }
             if(Date.now() >= until) break;
             await sleep(1500);
         } while(true);
@@ -714,7 +716,8 @@ async function recoverLco(ctx, op) {
     if(hits.length > 1) return { why : 'Mehrere mögliche Lean Change Orders gefunden, bitte in Fusion Manage prüfen' };
     const lco = await fm(ctx, hits[0]);
     const f = itemFields(lco);
-    const same = Object.entries(i.fields).every(([id, v]) => text(f[id] && f[id].value) === text(v));
+    const norm = (v) => Array.isArray(v) ? v.map(norm).sort() : (v && typeof v === 'object' && v.link) ? linkOf(v.link) : text(v);   // REL-MED-006
+    const same = Object.entries(i.fields).every(([id, v]) => canonical(norm(f[id] && f[id].value)) === canonical(norm(v)));
     if(!same || text(lco.currentState && lco.currentState.title) !== 'Creation') return { why : 'Gefundene Lean Change Order passt nicht zur Absicht, bitte prüfen' };
     const list = await affected(ctx, hits[0]);
     const expected = new Set(i.items.map(it => it.link));
@@ -736,8 +739,17 @@ function serverLock() {
         let alive = false;
         try { if(other.pid && other.pid !== process.pid) { process.kill(other.pid, 0); alive = true; } } catch(x) { alive = x.code === 'EPERM'; }
         if(alive) throw new Error('Ein anderer Server-Prozess (PID ' + other.pid + ') nutzt ' + path.dirname(file) + '; Freigaben brauchen genau einen Prozess je Mandant');
-        const tmp = file + '.' + process.pid + '.tmp';
-        fs.writeFileSync(tmp, mine); fs.renameSync(tmp, file);
+        // Übernahme exklusiv: nur wer die Übernahme-Datei anlegt, ersetzt das Lock; danach Besitz prüfen (REL-HIGH-005)
+        const take = file + '.takeover';
+        try { if(Date.now() - fs.statSync(take).mtimeMs > 30000) fs.unlinkSync(take); } catch(x) {}
+        try { fs.writeFileSync(take, mine, { flag : 'wx' }); } catch(x) { throw new Error('Ein anderer Server-Prozess übernimmt gerade ' + file); }
+        try {
+            let cur = {}; try { cur = JSON.parse(fs.readFileSync(file, 'utf8')); } catch(x) {}
+            if(cur.pid !== other.pid) throw new Error('server.lock wurde gleichzeitig übernommen');
+            const tmp = file + '.' + process.pid + '.tmp';
+            fs.writeFileSync(tmp, mine); fs.renameSync(tmp, file);
+        } finally { try { fs.unlinkSync(take); } catch(x) {} }
+        if(fs.readFileSync(file, 'utf8') !== mine) throw new Error('server.lock wurde gleichzeitig übernommen');
         console.log(' Release: server.lock von beendetem Prozess ' + other.pid + ' übernommen');
     }
     process.on('exit', () => { try { if(JSON.parse(fs.readFileSync(file, 'utf8')).pid === process.pid) fs.unlinkSync(file); } catch(e) {} });

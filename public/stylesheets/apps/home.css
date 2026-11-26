@@ -441,7 +441,9 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 #hm-release { display : flex; flex : 1; flex-direction : column; min-height : 0; }
 #hm-release.hidden { display : none; }
 #hm-release-title { color : var(--c-ink); font-weight : 600; }
-.hm-rel-children { align-items : center; color : var(--c-slate); display : flex; font-size : 12px; gap : 4px; }
+.hm-rel-children { align-items : center; color : var(--c-slate); display : flex; font-size : 12px; gap : 4px; white-space : nowrap; }
+#hm-release .hm-embed-bar > * { flex : none; }
+#hm-release .hm-embed-bar > .hm-grow { flex : 1; }
 #hm-release-body { box-sizing : border-box; display : flex; flex : 1; flex-direction : column; gap : 10px; min-height : 0; overflow : auto; padding : 12px 14px; }
 #hm-release-summary { color : var(--c-ink); font-size : 13px; margin : 0; }
 #hm-release-summary.hm-rel-error { color : var(--c-signal); }
