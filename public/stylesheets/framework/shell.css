@@ -166,5 +166,14 @@ html.shell-embedded .shell-mapped { display : none !important; }
 /* Fertigungsstücklisten-Editor eingebettet: E-BOM 820 + MBOM 664 ragten über den Rahmen, Viewer 37 px (Prüfung 26.11.2026).
    Die App-eigenen Media-Queries greifen nicht, weil sie die Bildschirmbreite (max-device-width) abfragen, nicht den Rahmen */
 @media (max-width : 1900px) {
-    html.shell-app-mbom { --width-mbom : 380px; --width-ebom : 420px; --width-details : 300px; }
+    html.shell-app-mbom { --width-mbom : 35vw; --width-ebom : 38vw; --width-details : 300px; }   /* Stücklisten vor Viewer: der bekommt den Rest (~25 %) */
+}
+/* Produktdaten-Explorer eingebettet: Dashboard 440 + Stückliste 620 ließen dem Viewer 0 px (Prüfung 26.11.2026) */
+@media (max-width : 1900px) {
+    html.shell-app-explorer { --width-dashboard : 300px; }
+    html.shell-app-explorer body.layout-1 { --width-bom : 400px; }
+}
+/* Änderungsauswirkung eingebettet: betroffene Items 600 + Seite 340 ließen der Mitte (Viewer, Reiter) 131 px */
+@media (max-width : 1900px) {
+    html.shell-app-impactanalysis { --width-managed-items : 380px; --width-side : 300px; }
 }
