@@ -73,7 +73,7 @@ module.exports = {
             title : "BOM Comparison",
             license : "standard",
             status : "ready",
-            context : {
+            context : { assembly : true,
                 accepts : "item",
                 tabs : [ "BOM_LIST" ],
                 roles : [
@@ -175,7 +175,7 @@ module.exports = {
             title : "Product Data Explorer",
             license : "basic",
             status : "ready",
-            context : {
+            context : { assembly : true,
                 accepts : "item",
                 tabs : [ "BOM_LIST" ],
                 roles : [
@@ -232,7 +232,7 @@ module.exports = {
             title : "Manufacturing BOM Editor",
             license : "standard",
             status : "ready",
-            context : {
+            context : { assembly : true,
                 accepts : "item",
                 tabs : [ "BOM_LIST" ],
                 roles : [
@@ -380,9 +380,9 @@ module.exports = {
             title : "Services Portal",
             license : "basic",
             status : "ready",
-            context : {
+            context : { assembly : true,
                 accepts : "item",
-                roles : [
+                roles : ["items", 
                     "products",
                     "assets"
                 ]

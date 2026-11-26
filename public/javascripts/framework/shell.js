@@ -12,6 +12,8 @@ if(shellEmbedded) document.documentElement.classList.add('shell-embedded');
 // Sprache der eigenen Oberfläche (Shell, Startseite, Harmonia), je Browser gemerkt; Framework-Panels bleiben unverändert
 function shellLang() { try { return localStorage.getItem('ui-lang') === 'en' ? 'en' : 'de'; } catch(e) { return 'de'; } }
 function shellT(de, en) { return shellLang() === 'en' && en ? en : de; }
+// Name einer Erweiterung in der Sprache der Oberfläche (Wortliste shell-de.js), auch in zusammengesetzten Texten
+function shellName(title) { return shellLang() === 'de' && typeof SHELL_DE !== 'undefined' && SHELL_DE[title] ? SHELL_DE[title] : title; }
 
 // Statische Texte mit data-en / data-en-title / data-en-placeholder umschalten; das Deutsche bleibt in data-de-* erhalten
 function shellApplyLang() {
@@ -241,6 +243,9 @@ function shellSetContext(link) {
     let assets = null, products = null;   // null = noch nicht geladen
 
     let tabsKnown = null;
+    // Einzelteil oder Baugruppe: Apps mit assembly (MBOM, BOM-Vergleich, Explorer) und "Asset anlegen" nur bei Stücklistenpositionen
+    let bomCount = null;   // null = noch nicht geladen
+    const needsBom = candidates.some(function(app) { return app.assembly; }) || isItem;
     const render = function() {
         if(current !== shellContext) return;   // inzwischen anderes Item
         // Apps, die einen Reiter brauchen (z. B. Stückliste), nur anbieten, wenn der Workspace ihn hat
@@ -251,10 +256,17 @@ function shellSetContext(link) {
             if(assets === null) return true;   // noch nicht geladen
             return (app.wsIds.includes(productWs) && products.length) || (app.wsIds.includes(assetWs) && assets.length);
         }).length + (assets !== null && !assets.length && createAction ? 1 : 0);
-        const any = apps.length + reachable;
+        const single = bomCount === 0;
+        const any = apps.filter(function(app) { return !(single && app.assembly); }).length + reachable - (single && assets !== null && !assets.length && createAction ? 1 : 0);
         $('#shell-open').toggleClass('disabled', any === 0).attr('aria-disabled', any === 0)
             .attr('title', any ? shellT('Mit diesem Item in einer anderen Anwendung weiterarbeiten', 'Continue with this item in another application') : shellT('Keine passende Anwendung für das aktuelle Item', 'No matching application for the current item'));
         for(const app of apps) {
+            if(single && app.assembly) {
+                $('<span role="menuitem" aria-disabled="true" class="shell-menu-off"></span>').appendTo(elemMenu)
+                    .text(shellName(app.title) + ' – ' + shellT('nur für Baugruppen', 'assemblies only'))
+                    .attr('title', shellT('Dieses Item hat keine Stücklistenpositionen', 'This item has no BOM items'));
+                continue;
+            }
             $('<a role="menuitem"></a>').appendTo(elemMenu).text(app.title)
                 .attr('href', app.route + '?wsId=' + split[4] + '&dmsId=' + split[6] + '&theme=' + theme);
         }
@@ -266,18 +278,23 @@ function shellSetContext(link) {
             if(!contexts.length) {
                 const onlyAsset = !app.wsIds.includes(productWs);
                 $('<span role="menuitem" aria-disabled="true" class="shell-menu-off"></span>').appendTo(elemMenu)
-                    .text(app.title + ' – ' + (onlyAsset ? shellT('braucht ein Asset', 'needs an asset') : shellT('braucht ein Produkt oder Asset', 'needs a product or asset')))
-                    .attr('title', onlyAsset ? shellT('Zu diesem Item gibt es noch kein Asset', 'There is no asset for this item yet') : shellT('Kein Produkt und kein Asset verweist auf dieses Item', 'No product or asset refers to this item'));
+                    .text(shellName(app.title) + ' – ' + (onlyAsset ? shellT('arbeitet an einem Asset', 'works on an asset') : shellT('arbeitet an einem Produkt oder Asset', 'works on a product or asset')))
+                    .attr('title', onlyAsset ? shellT('Diese Erweiterung speichert ihre Daten am Asset; zu diesem Item gibt es noch keins.', 'This extension stores its data on the asset; there is none for this item yet.')
+                                             : shellT('Diese Erweiterung speichert ihre Daten am Produkt oder Asset; keins verweist auf dieses Item.', 'This extension stores its data on the product or asset; none refers to this item.'));
                 continue;
             }
             for(const c of contexts.slice(0, 3)) {
                 const a = c.link.split('/');
-                $('<a role="menuitem"></a>').appendTo(elemMenu).text(app.title + ' · ' + c.title)
+                $('<a role="menuitem"></a>').appendTo(elemMenu).text(shellName(app.title) + ' · ' + c.title)
                     .attr('title', c.title).attr('href', app.route + '?wsId=' + a[4] + '&dmsId=' + a[6] + '&theme=' + theme);
             }
         }
         const create = (shell.start || []).find(function(action) { return action.toWsId === assetWs && action.wsIds.includes(Number(split[4])); });
-        if(!assets.length && create) {
+        if(!assets.length && create && single) {
+            $('<span role="menuitem" aria-disabled="true" class="shell-menu-off"></span>').appendTo(elemMenu)
+                .text(shellT('Asset anlegen – nur für Baugruppen', 'Create asset – assemblies only'))
+                .attr('title', shellT('Ein Asset aus einem Einzelteil ist nicht sinnvoll', 'An asset from a single part makes no sense'));
+        } else if(!assets.length && create) {
             $('<a role="menuitem" href="#" class="shell-menu-action"></a>').appendTo(elemMenu).text(shellT('Asset aus diesem Item anlegen …', 'Create asset from this item …')).click(function(e) {
                 e.preventDefault(); elemMenu.hide(); shellStart(create, shellContext);
             });
@@ -285,6 +302,11 @@ function shellSetContext(link) {
     };
 
     render();
+    if(needsBom) $.get('/plm/details', { link : current, useCache : true }).done(function(response) {
+        const d = response && !response.error && response.data;
+        bomCount = d && d.nestedBom ? Number(d.nestedBom.count) || 0 : null;   // unbekannt: nichts ausgrauen
+        render();
+    });
     if(candidates.some(function(app) { return app.tabs.length; })) {
         $.get('/plm/tabs', { wsId : split[4], useCache : true }, function(response) {
             tabsKnown = ((response && response.data) || []).map(function(tab) { return tab.workspaceTabName; });

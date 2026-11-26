@@ -568,3 +568,23 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 .hm-brief-list .hm-link { flex : 1 1 50%; min-width : 40%; }
 .hm-brief-list .hm-note { flex : 0 1 auto; min-width : 0; overflow : hidden; text-overflow : ellipsis; }
 .hm-brief-box > p.hm-note { white-space : normal; }
+
+/* Startseite aus Bausteinen und Editor (PLAN-mein-dashboard.md Stufe 1 und 2) */
+#hm-empty [data-block] { position : relative; }
+#hm-empty > .hm-brief-grid:has(#hm-brief-apps) { flex : 1 1 auto; min-height : 140px; }
+#hm-empty > .hm-brief-grid:has(#hm-brief-apps) > section:has(#hm-brief-apps) { display : flex; flex-direction : column; min-height : 0; }
+#hm-edit-bar { align-items : center; background : var(--c-paper); border : 1px solid var(--c-accent); border-radius : var(--c-radius-surface); color : var(--c-ink); display : flex; flex-wrap : wrap; font-size : 12px; gap : 8px; padding : 8px 12px; }
+#hm-edit-bar.hidden { display : none; }
+#hm-edit-add { background : var(--c-canvas); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); color : var(--c-ink); font : inherit; height : 26px; padding : 0 6px; }
+#hm-empty.hm-editing [data-block] { outline : 1px dashed var(--c-accent); outline-offset : 2px; }
+.hm-block-tools { display : flex; gap : 4px; position : absolute; right : 8px; top : 6px; z-index : 2; }
+.hm-block-tools button { background : var(--c-canvas); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); color : var(--c-ink); cursor : pointer; font : inherit; font-size : 12px; height : 24px; min-width : 24px; padding : 0 6px; }
+.hm-block-tools button:hover:not(:disabled) { border-color : var(--c-accent); color : var(--c-accent); }
+.hm-block-tools button:disabled { cursor : default; opacity : 0.35; }
+.hm-block-tools button:focus-visible, #hm-edit-bar button:focus-visible, #hm-edit-add:focus-visible { outline : 2px solid var(--c-accent); outline-offset : 1px; }
+
+/* Gruppen-Chips gleichmäßig verteilt (homeBalanceChips) */
+#hm-brief-apps.hm-chips-grid { display : grid; grid-template-columns : repeat(var(--chip-cols), minmax(0, 1fr)); }
+#hm-brief-apps.hm-chips-grid .hm-apps-group { justify-content : space-between; min-width : 0; }
+#hm-brief-apps.hm-chips-grid .hm-apps-group > span:not(.hm-apps-count) { min-width : 0; overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
+#hm-brief-apps.hm-chips-grid .hm-apps { grid-column : 1 / -1; }

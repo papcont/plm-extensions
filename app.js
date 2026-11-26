@@ -107,7 +107,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
             .filter(function(a) { return a.toWsId; }),
         apps : require('./settings/catalog').apps
             .filter(function(a) { return a.context && a.context.roles.length && platform.enabledApps.has(a.id); })
-            .map(function(a) { return { route : a.route, title : a.title, tabs : a.context.tabs || [], wsIds : a.context.roles.map(function(r) { return Number((settings.common.workspaceIds || {})[r]); }).filter(Boolean) }; })
+            .map(function(a) { return { route : a.route, title : a.title, tabs : a.context.tabs || [], assembly : a.context.assembly === true, wsIds : a.context.roles.map(function(r) { return Number((settings.common.workspaceIds || {})[r]); }).filter(Boolean) }; })
     };
     console.log(' Platform: ' + (platform.compat ? 'Kompatibilitätsmodus (keine exports.modules)' : 'Module ' + platform.modules.join(', ')) + ' - ' + platform.enabledApps.size + ' Apps frei');
 

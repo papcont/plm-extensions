@@ -240,6 +240,7 @@ function homeShowStart(via) {
     shellSetContext('');
     homeBriefing();
     homeAsksUpdate();
+    homeBalanceChips();
 }
 
 // ---------- Erweiterungen eingebettet (Design-Review 26.11.2026) ----------
@@ -298,7 +299,23 @@ function homeRenderApps() {
         }
     }
     if(!visible.length) $('<p class="hm-note"></p>').text(shellT('Keine Erweiterungen freigeschaltet.', 'No extensions enabled.')).appendTo(box);
+    homeBalanceChips();
 }
+
+// Gruppen-Chips nie ungleich umbrechen: passen sie in eine Zeile, eine Zeile; sonst gleich viele je Zeile in gleich breiten Spalten
+function homeBalanceChips() {
+    const box = $('#hm-brief-apps'), chips = box.children('.hm-apps-group');
+    if(!chips.length || !box.is(':visible')) return;
+    box.removeClass('hm-chips-grid').css('--chip-cols', '');
+    let sum = 0;
+    chips.each(function() { sum += this.getBoundingClientRect().width + 6; });
+    const avail = box[0].clientWidth - 4;
+    if(sum <= avail) return;
+    const rows = Math.ceil(sum / avail), cols = Math.ceil(chips.length / rows);
+    box.addClass('hm-chips-grid').css('--chip-cols', cols);
+}
+let homeChipsTimer = null;
+$(window).on('resize', function() { clearTimeout(homeChipsTimer); homeChipsTimer = setTimeout(homeBalanceChips, 150); });
 
 let homeEmbedFrom = null;   // 'item' oder 'start': wohin "Zurück" führt
 function homeEmbed(url, title) {
@@ -1708,4 +1725,118 @@ $(function() {
     // Schlüssel- und Gedächtnis-Bereich nie gleichzeitig offen
     $('#hm-key').on('click', function() { if(!$('#hm-mem-panel').hasClass('hidden')) { $('#hm-mem-panel').addClass('hidden'); $('#hm-mem').attr('aria-expanded', 'false'); } });
     homeMemCall('GET', '/agent/memory').then(homeMemRender).catch(function() {});
+});
+
+
+// ---------- Startseite aus Bausteinen und Editor (docs/platform/PLAN-mein-dashboard.md, Stufe 1 und 2) ----------
+// Bausteine sind die vorhandenen Abschnitte (data-block); das Layout ordnet sie an. M = halbe Breite (zwei je Zeile), L = volle Breite.
+// Gespeichert wird je Nutzer über /shell/home-layout; ohne eigenes Layout gilt der Standard des Mandanten bzw. die feste Anordnung.
+const HOME_BLOCKS = {
+    facts   : { de : 'Kennzahlen'                 , en : 'Key figures'                , sizes : ['L'] },
+    urgent  : { de : 'Dringend für dich'          , en : 'Most urgent for you'        , sizes : ['M', 'L'] },
+    changed : { de : 'Geändert seit letztem Besuch', en : 'Changed since last visit'  , sizes : ['M', 'L'] },
+    recent  : { de : 'Zuletzt angesehen'          , en : 'Recently viewed'            , sizes : ['L', 'M'] },
+    apps    : { de : 'Erweiterungen'              , en : 'Extensions'                 , sizes : ['L', 'M'] }
+};
+let homeLayout = null, homeLayoutBefore = null;
+
+function homeBlockName(id) { return shellT(HOME_BLOCKS[id].de, HOME_BLOCKS[id].en); }
+function homeBlockEl(id) { return $('[data-block="' + id + '"]').first(); }
+
+function homeApplyLayout(blocks) {
+    const empty = $('#hm-empty'), anchor = empty.children('.hm-brief-tip'), off = $('#hm-blocks-off');
+    for(const id of Object.keys(HOME_BLOCKS)) homeBlockEl(id).removeClass('hm-size-M hm-size-L').find('.hm-block-tools').remove().end().appendTo(off);
+    empty.children('.hm-brief-grid').remove();
+    let row = null;
+    for(const b of blocks) {
+        const el = homeBlockEl(b.id).addClass('hm-size-' + b.size);
+        if(b.size === 'M') {
+            if(!row || row.children().length >= 2) row = $('<div class="hm-brief-grid"></div>').insertBefore(anchor);
+            el.appendTo(row);
+        } else { row = null; el.insertBefore(anchor); }
+    }
+    if(empty.hasClass('hm-editing')) homeEditDecorate();
+    homeBalanceChips();
+}
+
+function homeLoadLayout() {
+    $.get('/shell/home-layout').done(function(r) { if(r && Array.isArray(r.blocks)) { homeLayout = r.blocks; homeApplyLayout(homeLayout); } });
+}
+
+// Werkzeuge je Baustein im Bearbeitungsmodus: nach oben, nach unten, Breite, entfernen
+function homeEditDecorate(focus) {
+    const add = $('#hm-edit-add').empty();
+    for(const id of Object.keys(HOME_BLOCKS)) if(!homeLayout.some(function(b) { return b.id === id; })) $('<option></option>').attr('value', id).text(homeBlockName(id)).appendTo(add);
+    $('#hm-edit-add, #hm-edit-add-go').prop('disabled', add.children().length === 0);
+    if(!add.children().length) $('<option value=""></option>').text(shellT('Alle Bausteine sind auf der Seite', 'All blocks are on the page')).appendTo(add);
+    homeLayout.forEach(function(b, i) {
+        const el = homeBlockEl(b.id), name = homeBlockName(b.id);
+        el.find('.hm-block-tools').remove();
+        const tools = $('<div class="hm-block-tools" role="group"></div>').attr('aria-label', name).prependTo(el);
+        const btn = function(act, text, label, disabled) {
+            return $('<button type="button"></button>').attr({ 'data-act' : act, 'data-id' : b.id, 'aria-label' : label + ': ' + name, title : label }).text(text).prop('disabled', !!disabled).appendTo(tools);
+        };
+        btn('up', '↑', shellT('Nach oben', 'Move up'), i === 0);
+        btn('down', '↓', shellT('Nach unten', 'Move down'), i === homeLayout.length - 1);
+        if(HOME_BLOCKS[b.id].sizes.length > 1) btn('size', b.size === 'M' ? shellT('Ganz', 'Full') : shellT('Halb', 'Half'), b.size === 'M' ? shellT('Volle Breite', 'Full width') : shellT('Halbe Breite', 'Half width'));
+        btn('remove', '✕', shellT('Entfernen', 'Remove'));
+    });
+    if(focus) { const f = $('.hm-block-tools button[data-act="' + focus.act + '"][data-id="' + focus.id + '"]'); (f.length && !f.prop('disabled') ? f : $('.hm-block-tools button[data-id="' + focus.id + '"]').not(':disabled').first()).trigger('focus'); }
+}
+
+function homeEditStart() {
+    homeLayoutBefore = JSON.parse(JSON.stringify(homeLayout || []));
+    if(!homeLayout) homeLayout = Object.keys(HOME_BLOCKS).map(function(id) { return { id : id, size : HOME_BLOCKS[id].sizes[0] }; });
+    $('#hm-empty').addClass('hm-editing');
+    $('#hm-edit-bar').removeClass('hidden');
+    $('#hm-brief-edit').addClass('hidden');
+    homeEditDecorate();
+    $('#hm-edit-add').trigger('focus');
+}
+
+function homeEditEnd() {
+    $('#hm-empty').removeClass('hm-editing');
+    $('#hm-edit-bar').addClass('hidden');
+    $('#hm-brief-edit').removeClass('hidden').trigger('focus');
+    $('.hm-block-tools').remove();
+}
+
+function homeEditSay(text) { $('#hm-edit-live').text(text); }
+
+$(function() {
+    if(!$('#hm-brief-edit').length) return;
+    homeLoadLayout();
+    $('#hm-brief-edit').on('click', homeEditStart);
+    $('#hm-empty').on('click', '.hm-block-tools button', function() {
+        const act = $(this).attr('data-act'), id = $(this).attr('data-id');
+        const i = homeLayout.findIndex(function(b) { return b.id === id; });
+        if(i < 0) return;
+        if(act === 'up' && i > 0) { homeLayout.splice(i - 1, 0, homeLayout.splice(i, 1)[0]); homeEditSay(homeBlockName(id) + shellT(' nach oben verschoben', ' moved up')); }
+        if(act === 'down' && i < homeLayout.length - 1) { homeLayout.splice(i + 1, 0, homeLayout.splice(i, 1)[0]); homeEditSay(homeBlockName(id) + shellT(' nach unten verschoben', ' moved down')); }
+        if(act === 'size') { homeLayout[i].size = homeLayout[i].size === 'M' ? 'L' : 'M'; homeEditSay(homeBlockName(id) + (homeLayout[i].size === 'M' ? shellT(': halbe Breite', ': half width') : shellT(': volle Breite', ': full width'))); }
+        if(act === 'remove') { homeLayout.splice(i, 1); homeEditSay(homeBlockName(id) + shellT(' entfernt', ' removed')); }
+        homeApplyLayout(homeLayout);
+        homeEditDecorate(act === 'remove' ? null : { act : act, id : id });
+        if(act === 'remove') $('#hm-edit-add').trigger('focus');
+    });
+    $('#hm-edit-add-go').on('click', function() {
+        const id = $('#hm-edit-add').val();
+        if(!id || !HOME_BLOCKS[id]) return;
+        homeLayout.push({ id : id, size : HOME_BLOCKS[id].sizes[0] });
+        homeApplyLayout(homeLayout);
+        homeEditDecorate({ act : 'up', id : id });
+        homeEditSay(homeBlockName(id) + shellT(' hinzugefügt (unten)', ' added (at the bottom)'));
+    });
+    $('#hm-edit-cancel').on('click', function() { homeLayout = homeLayoutBefore; homeApplyLayout(homeLayout); homeEditEnd(); });
+    $('#hm-edit-done').on('click', function() {
+        const button = $(this).prop('disabled', true);
+        $.ajax({ url : '/shell/home-layout', method : 'POST', contentType : 'application/json', data : JSON.stringify({ blocks : homeLayout }) })
+            .done(function(r) { homeLayout = r.blocks; homeApplyLayout(homeLayout); homeEditEnd(); })
+            .fail(function(x) { homeEditSay((x.responseJSON && x.responseJSON.error) || shellT('Speichern fehlgeschlagen', 'Saving failed')); })
+            .always(function() { button.prop('disabled', false); });
+    });
+    $('#hm-edit-reset').on('click', function() {
+        $.ajax({ url : '/shell/home-layout', method : 'DELETE' }).done(function(r) { homeLayout = r.blocks; homeApplyLayout(homeLayout); homeEditEnd(); });
+    });
+    $('#hm-edit-bar').on('keydown', function(e) { if(e.key === 'Escape') $('#hm-edit-cancel').click(); });
 });

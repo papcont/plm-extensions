@@ -51,23 +51,37 @@ block body
                         span.hm-grow
                         button#hm-brief-agent.hm-keep.hm-agent-only(type='button' data-en='Briefing by Harmonia') Briefing von Harmonia
                         button#hm-brief-release.hm-keep.hidden(type='button')
+                        button#hm-brief-edit.hm-keep(type='button' aria-controls='hm-edit-bar' data-en='Customize') Anpassen
                         button#hm-brief-reload.hm-keep(type='button' data-en='Refresh') Aktualisieren
-                    #hm-brief-facts.hm-brief-facts(aria-live='polite')
+                    //- Startseiten-Editor (PLAN-mein-dashboard.md Stufe 2): Bausteine hinzufügen, verschieben, Breite, entfernen
+                    #hm-edit-bar.hidden(role='toolbar' aria-label='Startseite anpassen')
+                        b(data-en='Customize start page') Startseite anpassen
+                        label.hm-sr(for='hm-edit-add' data-en='Add block') Baustein hinzufügen
+                        select#hm-edit-add
+                        button#hm-edit-add-go.hm-keep(type='button' data-en='Add') Hinzufügen
+                        span.hm-grow
+                        button#hm-edit-reset.hm-link(type='button' data-en='Reset to default') Auf Standard zurücksetzen
+                        button#hm-edit-cancel.hm-link(type='button' data-en='Cancel') Abbrechen
+                        button#hm-edit-done.hm-go(type='button' data-en='Done') Fertig
+                    p#hm-edit-live.hm-sr(aria-live='polite')
+                    #hm-brief-facts.hm-brief-facts(aria-live='polite' data-block='facts')
                     .hm-brief-grid
-                        section.hm-brief-box(aria-labelledby='hm-brief-urgent-h')
+                        section.hm-brief-box(aria-labelledby='hm-brief-urgent-h' data-block='urgent')
                             h2#hm-brief-urgent-h(data-en='Most urgent for you') Dringend für dich
                             ol#hm-brief-urgent.hm-brief-list
-                        section.hm-brief-box(aria-labelledby='hm-brief-changed-h')
+                        section.hm-brief-box(aria-labelledby='hm-brief-changed-h' data-block='changed')
                             h2#hm-brief-changed-h(data-en='Changed since your last visit') Geändert seit deinem letzten Besuch
                             ol#hm-brief-changed.hm-brief-list
-                    section.hm-brief-box.hm-brief-wide(aria-labelledby='hm-brief-recent-h')
+                    section.hm-brief-box.hm-brief-wide(aria-labelledby='hm-brief-recent-h' data-block='recent')
                         h2#hm-brief-recent-h(data-en='Recently viewed') Zuletzt angesehen
                         .hm-carousel#hm-brief-recent
                     //- Erweiterungen, die ohne Item sinnvoll sind (aus dem Startmenü), öffnen eingebettet in der Mitte
-                    section.hm-brief-box.hm-brief-wide(aria-labelledby='hm-brief-apps-h')
+                    section.hm-brief-box.hm-brief-wide(aria-labelledby='hm-brief-apps-h' data-block='apps')
                         h2#hm-brief-apps-h(data-en='Extensions') Erweiterungen
                         #hm-brief-apps
                     p.hm-note.hm-brief-tip(data-en='Find any item with the search above (Ctrl+K).') Jedes Item findest du oben über die Suche (Strg+K).
+                    //- Bausteine, die im Layout gerade nicht vorkommen (bleiben im DOM, damit das Briefing sie füllen kann)
+                    #hm-blocks-off.hidden
 
                 //- Eingebettete Erweiterung zwischen Listen und Harmonia
                 #hm-embed.hidden

@@ -102,6 +102,22 @@ router.get('/readiness/workspace', handle(async function(req, ctx) {
 }));
 
 // Briefing der leeren Startseite: Aufgaben, Änderungen an beobachteten Items, zuletzt angesehen (nur lesend)
+// Startseite aus Bausteinen (PLAN-mein-dashboard.md): eigenes Layout laden, speichern, zurücksetzen
+const homeLayout = require('../services/home-layout');
+const tenantLayout = (req) => ((req.app.locals.applications || {}).home || {}).layout;
+function layoutRoute(work) {
+    return handle(async function(req, ctx) {
+        try { return work(req, ctx); }
+        catch(error) { if(error instanceof homeLayout.LayoutError) throw new actions.ActionError(400, error.message); throw error; }
+    });
+}
+router.get('/home-layout', layoutRoute((req, ctx) => homeLayout.load(ctx.userId, tenantLayout(req))));
+router.post('/home-layout', layoutRoute(function(req, ctx) {
+    if(!isPlainObject(req.body) || Object.keys(req.body).some(k => k !== 'blocks')) throw new homeLayout.LayoutError('Ungültige Anfrage');
+    return homeLayout.save(ctx.userId, req.body.blocks);
+}));
+router.delete('/home-layout', layoutRoute((req, ctx) => homeLayout.reset(ctx.userId, tenantLayout(req))));
+
 router.get('/briefing', handle(async function(req, ctx) {
     const since = typeof req.query.since === 'string' ? req.query.since.slice(0, 40) : '';
     return require('../services/briefing').briefing(ctx, since);
