@@ -14,7 +14,19 @@ const BLOCKS = {
     urgent  : ['M', 'L'],
     changed : ['M', 'L'],
     recent  : ['L', 'M'],
-    apps    : ['L', 'M']
+    apps    : ['L', 'M'],
+    view    : ['M', 'L'],     // Stufe 3: gespeicherte Ansicht eines Arbeitsbereichs (mehrfach)
+    report  : ['M', 'L'],     // Stufe 3: Bericht/Diagramm aus Fusion Manage (mehrfach)
+    note    : ['M', 'L']      // Stufe 3: eigene Notiz (mehrfach)
+};
+
+// Bausteine mit Einstellungen, mehrfach erlaubt (eindeutig über uid); Prüfung der Einstellungen, Unbekanntes fällt weg
+const text  = (v, max) => typeof v === 'string' && v.length <= max;
+const numId = (v) => Number.isInteger(v) && v > 0 && v < 1e9;
+const CONFIG = {
+    view   : (c) => numId(c.wsId) && numId(c.viewId) && text(c.title || '', 120) ? { wsId : c.wsId, viewId : c.viewId, title : c.title || '' } : null,
+    report : (c) => numId(c.reportId) && text(c.title || '', 120) ? { reportId : c.reportId, title : c.title || '' } : null,
+    note   : (c) => text(c.text, 1000) && c.text.trim() ? { text : c.text } : null
 };
 
 const STANDARD = [
@@ -30,11 +42,17 @@ function validate(blocks) {
     const seen = new Set(), out = [];
     for(const b of blocks) {
         if(!b || typeof b !== 'object' || !Object.prototype.hasOwnProperty.call(BLOCKS, b.id)) throw new LayoutError('Unbekannter Baustein');
-        if(seen.has(b.id)) throw new LayoutError('Baustein doppelt: ' + b.id);
+        const multi = Object.prototype.hasOwnProperty.call(CONFIG, b.id);
+        if(multi && !(typeof b.uid === 'string' && new RegExp('^' + b.id + '-[a-z0-9]{6,16}$').test(b.uid))) throw new LayoutError('Kennung fehlt: ' + b.id);
+        const key = multi ? b.uid : b.id;
+        if(seen.has(key)) throw new LayoutError('Baustein doppelt: ' + key);
         const size = b.size === undefined ? BLOCKS[b.id][0] : b.size;
         if(!BLOCKS[b.id].includes(size)) throw new LayoutError('Größe nicht erlaubt: ' + b.id);
-        seen.add(b.id);
-        out.push({ id : b.id, size });
+        seen.add(key);
+        if(!multi) { out.push({ id : b.id, size }); continue; }
+        const cfg = b.cfg && typeof b.cfg === 'object' ? CONFIG[b.id](b.cfg) : null;
+        if(!cfg) throw new LayoutError('Einstellungen ungültig: ' + b.id);
+        out.push({ id : b.id, uid : b.uid, size, cfg });
     }
     return out;
 }

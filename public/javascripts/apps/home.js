@@ -1728,28 +1728,78 @@ $(function() {
 });
 
 
-// ---------- Startseite aus Bausteinen und Editor (docs/platform/PLAN-mein-dashboard.md, Stufe 1 und 2) ----------
-// Bausteine sind die vorhandenen Abschnitte (data-block); das Layout ordnet sie an. M = halbe Breite (zwei je Zeile), L = volle Breite.
+// ---------- Startseite aus Bausteinen und Editor (docs/platform/PLAN-mein-dashboard.md, Stufe 1 bis 3) ----------
+// Feste Bausteine sind die vorhandenen Abschnitte (data-block = id). Bausteine mit Einstellungen (Ansicht, Bericht, Notiz)
+// dürfen mehrfach vorkommen und werden über uid geführt (data-block = uid). M = halbe Breite (zwei je Zeile), L = volle Breite.
 // Gespeichert wird je Nutzer über /shell/home-layout; ohne eigenes Layout gilt der Standard des Mandanten bzw. die feste Anordnung.
 const HOME_BLOCKS = {
-    facts   : { de : 'Kennzahlen'                 , en : 'Key figures'                , sizes : ['L'] },
-    urgent  : { de : 'Dringend für dich'          , en : 'Most urgent for you'        , sizes : ['M', 'L'] },
-    changed : { de : 'Geändert seit letztem Besuch', en : 'Changed since last visit'  , sizes : ['M', 'L'] },
-    recent  : { de : 'Zuletzt angesehen'          , en : 'Recently viewed'            , sizes : ['L', 'M'] },
-    apps    : { de : 'Erweiterungen'              , en : 'Extensions'                 , sizes : ['L', 'M'] }
+    facts   : { de : 'Kennzahlen'                  , en : 'Key figures'             , sizes : ['L'] },
+    urgent  : { de : 'Dringend für dich'           , en : 'Most urgent for you'     , sizes : ['M', 'L'] },
+    changed : { de : 'Geändert seit letztem Besuch', en : 'Changed since last visit', sizes : ['M', 'L'] },
+    recent  : { de : 'Zuletzt angesehen'           , en : 'Recently viewed'         , sizes : ['L', 'M'] },
+    apps    : { de : 'Erweiterungen'               , en : 'Extensions'              , sizes : ['L', 'M'] },
+    view    : { de : 'Ansicht eines Arbeitsbereichs', en : 'Workspace view'         , sizes : ['M', 'L'], multi : true },
+    report  : { de : 'Bericht oder Diagramm'       , en : 'Report or chart'         , sizes : ['M', 'L'], multi : true },
+    note    : { de : 'Notiz'                       , en : 'Note'                    , sizes : ['M', 'L'], multi : true }
 };
-let homeLayout = null, homeLayoutBefore = null;
+let homeLayout = null, homeLayoutBefore = null, homeChartLib = null;
 
-function homeBlockName(id) { return shellT(HOME_BLOCKS[id].de, HOME_BLOCKS[id].en); }
-function homeBlockEl(id) { return $('[data-block="' + id + '"]').first(); }
+const homeBlockKey = function(b) { return b.uid || b.id; };
+function homeBlockName(b) { if(typeof b === 'string') b = { id : b }; return (b.cfg && b.cfg.title) || shellT(HOME_BLOCKS[b.id].de, HOME_BLOCKS[b.id].en); }
+function homeBlockEl(key) { return $('[data-block="' + key + '"]').first(); }
+
+// Inhalt eines Bausteins mit Einstellungen erzeugen (einmal je uid; Daten mit den Rechten des Nutzers)
+function homeBlockBuild(b) {
+    let el = homeBlockEl(b.uid);
+    if(el.length) return el;
+    el = $('<section class="hm-brief-box hm-block-dyn"></section>').attr('data-block', b.uid).appendTo('#hm-blocks-off');
+    const head = $('<h2></h2>').text(homeBlockName(b)).appendTo(el);
+    const body = $('<div class="hm-block-body"></div>').appendTo(el);
+    if(b.id === 'note') { $('<p class="hm-note-text"></p>').text(b.cfg.text).appendTo(body); return el; }
+    if(b.id === 'view') {
+        const link = '/api/v3/workspaces/' + b.cfg.wsId + '/tableaus/' + b.cfg.viewId;
+        $('<p class="hm-note"></p>').text(shellT('Wird geladen …', 'Loading …')).appendTo(body);
+        $.get('/plm/tableau-data', { link : link, size : 8 }).done(function(r) {
+            body.empty();
+            const d = (r && !r.error && r.data) || {};
+            if(d.total !== undefined) $('<span class="hm-apps-count"></span>').text(d.total).appendTo(head);
+            const items = d.items || [];
+            if(!items.length) return $('<p class="hm-note"></p>').text(r && r.error ? shellT('Ansicht nicht lesbar', 'View not readable') : shellT('Keine Einträge', 'No entries')).appendTo(body);
+            const list = $('<ol class="hm-brief-list"></ol>').appendTo(body);
+            for(const row of items) {
+                const desc = (row.fields || []).find(function(f) { return f.id === 'DESCRIPTOR'; });
+                const state = (row.fields || []).find(function(f) { return f.id === 'WF_CURRENT_STATE'; });
+                const li = $('<li></li>').appendTo(list);
+                $('<button type="button" class="hm-link"></button>').text((desc && desc.value) || row.item.link).appendTo(li).on('click', function() { homeOpenItem(row.item.link); });
+                if(state && state.value) $('<span class="hm-note"></span>').text(typeof state.value === 'object' ? state.value.title : state.value).appendTo(li);
+            }
+        }).fail(function() { body.empty(); $('<p class="hm-note"></p>').text(shellT('Ansicht nicht lesbar', 'View not readable')).appendTo(body); });
+        return el;
+    }
+    if(b.id === 'report') {
+        const id = 'hm-report-' + b.uid;
+        $('<div class="hm-block-report"></div>').attr('id', id).appendTo(body);
+        // Chart.js wie in der Berichte-App (views/apps/reports.pug), hier erst bei Bedarf geladen
+        const draw = function() { if(typeof insertReport === 'function') insertReport(id, b.cfg.reportId); };
+        if(typeof Chart !== 'undefined') draw();
+        else { homeChartLib = homeChartLib || $.ajax({ url : 'https://cdn.jsdelivr.net/npm/chart.js', dataType : 'script', cache : true }); homeChartLib.always(draw); }
+        return el;
+    }
+    return el;
+}
 
 function homeApplyLayout(blocks) {
     const empty = $('#hm-empty'), anchor = empty.children('.hm-brief-tip'), off = $('#hm-blocks-off');
-    for(const id of Object.keys(HOME_BLOCKS)) homeBlockEl(id).removeClass('hm-size-M hm-size-L').find('.hm-block-tools').remove().end().appendTo(off);
+    const keys = blocks.map(homeBlockKey);
+    $('[data-block]').each(function() {
+        const el = $(this), key = el.attr('data-block');
+        el.removeClass('hm-size-M hm-size-L').find('.hm-block-tools').remove();
+        if(el.hasClass('hm-block-dyn') && !keys.includes(key)) el.remove(); else el.appendTo(off);
+    });
     empty.children('.hm-brief-grid').remove();
     let row = null;
     for(const b of blocks) {
-        const el = homeBlockEl(b.id).addClass('hm-size-' + b.size);
+        const el = (HOME_BLOCKS[b.id].multi ? homeBlockBuild(b) : homeBlockEl(b.id)).addClass('hm-size-' + b.size);
         if(b.size === 'M') {
             if(!row || row.children().length >= 2) row = $('<div class="hm-brief-grid"></div>').insertBefore(anchor);
             el.appendTo(row);
@@ -1766,15 +1816,14 @@ function homeLoadLayout() {
 // Werkzeuge je Baustein im Bearbeitungsmodus: nach oben, nach unten, Breite, entfernen
 function homeEditDecorate(focus) {
     const add = $('#hm-edit-add').empty();
-    for(const id of Object.keys(HOME_BLOCKS)) if(!homeLayout.some(function(b) { return b.id === id; })) $('<option></option>').attr('value', id).text(homeBlockName(id)).appendTo(add);
-    $('#hm-edit-add, #hm-edit-add-go').prop('disabled', add.children().length === 0);
-    if(!add.children().length) $('<option value=""></option>').text(shellT('Alle Bausteine sind auf der Seite', 'All blocks are on the page')).appendTo(add);
+    for(const id of Object.keys(HOME_BLOCKS)) if(HOME_BLOCKS[id].multi || !homeLayout.some(function(b) { return b.id === id; }))
+        $('<option></option>').attr('value', id).text(homeBlockName(id) + (HOME_BLOCKS[id].multi ? ' …' : '')).appendTo(add);
     homeLayout.forEach(function(b, i) {
-        const el = homeBlockEl(b.id), name = homeBlockName(b.id);
+        const key = homeBlockKey(b), el = homeBlockEl(key), name = homeBlockName(b);
         el.find('.hm-block-tools').remove();
         const tools = $('<div class="hm-block-tools" role="group"></div>').attr('aria-label', name).prependTo(el);
         const btn = function(act, text, label, disabled) {
-            return $('<button type="button"></button>').attr({ 'data-act' : act, 'data-id' : b.id, 'aria-label' : label + ': ' + name, title : label }).text(text).prop('disabled', !!disabled).appendTo(tools);
+            return $('<button type="button"></button>').attr({ 'data-act' : act, 'data-id' : key, 'aria-label' : label + ': ' + name, title : label }).text(text).prop('disabled', !!disabled).appendTo(tools);
         };
         btn('up', '↑', shellT('Nach oben', 'Move up'), i === 0);
         btn('down', '↓', shellT('Nach unten', 'Move down'), i === homeLayout.length - 1);
@@ -1784,9 +1833,62 @@ function homeEditDecorate(focus) {
     if(focus) { const f = $('.hm-block-tools button[data-act="' + focus.act + '"][data-id="' + focus.id + '"]'); (f.length && !f.prop('disabled') ? f : $('.hm-block-tools button[data-id="' + focus.id + '"]').not(':disabled').first()).trigger('focus'); }
 }
 
+// Einstellungen für einen neuen Baustein mit Einstellungen (Ansicht, Bericht, Notiz) in der Leiste abfragen
+function homeEditConfig(type) {
+    const box = $('#hm-edit-config').empty().removeClass('hidden');
+    const done = function(cfg) {
+        const b = { id : type, uid : type + '-' + Math.random().toString(36).slice(2, 10).padEnd(8, '0'), size : HOME_BLOCKS[type].sizes[0], cfg : cfg };
+        homeLayout.push(b);
+        box.addClass('hidden').empty();
+        homeApplyLayout(homeLayout);
+        homeEditDecorate({ act : 'up', id : b.uid });
+        homeEditSay(homeBlockName(b) + shellT(' hinzugefügt (unten)', ' added (at the bottom)'));
+    };
+    const cancel = $('<button type="button" class="hm-link"></button>').text(shellT('Abbrechen', 'Cancel')).on('click', function() { box.addClass('hidden').empty(); $('#hm-edit-add').trigger('focus'); });
+    const ok = $('<button type="button" class="hm-keep"></button>').text(shellT('Übernehmen', 'Apply')).prop('disabled', true);
+    if(type === 'note') {
+        const area = $('<textarea rows="2" maxlength="1000"></textarea>').attr('aria-label', shellT('Text der Notiz', 'Note text')).appendTo(box).on('input', function() { ok.prop('disabled', !area.val().trim()); });
+        ok.on('click', function() { done({ text : area.val() }); });
+        box.append(ok, cancel); area.trigger('focus'); return;
+    }
+    if(type === 'report') {
+        const sel = $('<select></select>').attr('aria-label', shellT('Bericht', 'Report')).append($('<option value=""></option>').text(shellT('Berichte werden geladen …', 'Loading reports …'))).appendTo(box);
+        $.get('/plm/reports').done(function(r) {
+            const list = ((r && r.data && r.data.reportDefinitionList && r.data.reportDefinitionList.list) || []).slice().sort(function(a, b) { return String(a.name).localeCompare(String(b.name)); });
+            sel.empty().append($('<option value=""></option>').text(shellT('Bericht wählen …', 'Choose report …')));
+            for(const rep of list) $('<option></option>').attr('value', rep.id).text(rep.name + (rep.isChartReport ? shellT(' (Diagramm)', ' (chart)') : '')).appendTo(sel);
+        });
+        sel.on('change', function() { ok.prop('disabled', !sel.val()); });
+        ok.on('click', function() { done({ reportId : Number(sel.val()), title : sel.find('option:selected').text().replace(/ \((Diagramm|chart)\)$/, '').slice(0, 120) }); });
+        box.append(ok, cancel); sel.trigger('focus'); return;
+    }
+    // Ansicht: erst Arbeitsbereich, dann gespeicherte Ansicht
+    const ws = $('<select></select>').attr('aria-label', shellT('Arbeitsbereich', 'Workspace')).append($('<option value=""></option>').text(shellT('Arbeitsbereiche werden geladen …', 'Loading workspaces …'))).appendTo(box);
+    const view = $('<select disabled></select>').attr('aria-label', shellT('Ansicht', 'View')).append($('<option value=""></option>').text(shellT('Ansicht wählen …', 'Choose view …'))).appendTo(box);
+    $.get('/plm/workspaces', { useCache : true }).done(function(r) {
+        const items = ((r && r.data && r.data.items) || []).slice().sort(function(a, b) { return String(a.title).localeCompare(String(b.title)); });
+        ws.empty().append($('<option value=""></option>').text(shellT('Arbeitsbereich wählen …', 'Choose workspace …')));
+        for(const w of items) $('<option></option>').attr('value', String(w.link).split('/').pop()).text(w.title).appendTo(ws);
+    });
+    ws.on('change', function() {
+        view.prop('disabled', true).empty().append($('<option value=""></option>').text(shellT('Ansichten werden geladen …', 'Loading views …')));
+        ok.prop('disabled', true);
+        if(!ws.val()) return;
+        $.get('/plm/tableaus', { wsId : ws.val() }).done(function(r) {
+            const list = Array.isArray(r && r.data) ? r.data : [];
+            view.empty().append($('<option value=""></option>').text(list.length ? shellT('Ansicht wählen …', 'Choose view …') : shellT('Keine gespeicherten Ansichten', 'No saved views')));
+            for(const v of list) $('<option></option>').attr('value', String(v.link).split('/').pop()).text(v.title).appendTo(view);
+            view.prop('disabled', !list.length);
+        });
+    });
+    view.on('change', function() { ok.prop('disabled', !view.val()); });
+    ok.on('click', function() { done({ wsId : Number(ws.val()), viewId : Number(view.val()), title : (ws.find('option:selected').text() + ': ' + view.find('option:selected').text()).slice(0, 120) }); });
+    box.append(ok, cancel); ws.trigger('focus');
+}
+
 function homeEditStart() {
     homeLayoutBefore = JSON.parse(JSON.stringify(homeLayout || []));
-    if(!homeLayout) homeLayout = Object.keys(HOME_BLOCKS).map(function(id) { return { id : id, size : HOME_BLOCKS[id].sizes[0] }; });
+    if(!homeLayout) homeLayout = ['facts', 'urgent', 'changed', 'recent', 'apps'].map(function(id) { return { id : id, size : HOME_BLOCKS[id].sizes[0] }; });
     $('#hm-empty').addClass('hm-editing');
     $('#hm-edit-bar').removeClass('hidden');
     $('#hm-brief-edit').addClass('hidden');
@@ -1797,6 +1899,7 @@ function homeEditStart() {
 function homeEditEnd() {
     $('#hm-empty').removeClass('hm-editing');
     $('#hm-edit-bar').addClass('hidden');
+    $('#hm-edit-config').addClass('hidden').empty();
     $('#hm-brief-edit').removeClass('hidden').trigger('focus');
     $('.hm-block-tools').remove();
 }
@@ -1805,23 +1908,26 @@ function homeEditSay(text) { $('#hm-edit-live').text(text); }
 
 $(function() {
     if(!$('#hm-brief-edit').length) return;
+    $('<div id="hm-edit-config" class="hidden" role="group"></div>').attr('aria-label', shellT('Einstellungen des neuen Bausteins', 'Settings of the new block')).insertAfter('#hm-edit-bar');
     homeLoadLayout();
     $('#hm-brief-edit').on('click', homeEditStart);
     $('#hm-empty').on('click', '.hm-block-tools button', function() {
-        const act = $(this).attr('data-act'), id = $(this).attr('data-id');
-        const i = homeLayout.findIndex(function(b) { return b.id === id; });
+        const act = $(this).attr('data-act'), key = $(this).attr('data-id');
+        const i = homeLayout.findIndex(function(b) { return homeBlockKey(b) === key; });
         if(i < 0) return;
-        if(act === 'up' && i > 0) { homeLayout.splice(i - 1, 0, homeLayout.splice(i, 1)[0]); homeEditSay(homeBlockName(id) + shellT(' nach oben verschoben', ' moved up')); }
-        if(act === 'down' && i < homeLayout.length - 1) { homeLayout.splice(i + 1, 0, homeLayout.splice(i, 1)[0]); homeEditSay(homeBlockName(id) + shellT(' nach unten verschoben', ' moved down')); }
-        if(act === 'size') { homeLayout[i].size = homeLayout[i].size === 'M' ? 'L' : 'M'; homeEditSay(homeBlockName(id) + (homeLayout[i].size === 'M' ? shellT(': halbe Breite', ': half width') : shellT(': volle Breite', ': full width'))); }
-        if(act === 'remove') { homeLayout.splice(i, 1); homeEditSay(homeBlockName(id) + shellT(' entfernt', ' removed')); }
+        const name = homeBlockName(homeLayout[i]);
+        if(act === 'up' && i > 0) { homeLayout.splice(i - 1, 0, homeLayout.splice(i, 1)[0]); homeEditSay(name + shellT(' nach oben verschoben', ' moved up')); }
+        if(act === 'down' && i < homeLayout.length - 1) { homeLayout.splice(i + 1, 0, homeLayout.splice(i, 1)[0]); homeEditSay(name + shellT(' nach unten verschoben', ' moved down')); }
+        if(act === 'size') { homeLayout[i].size = homeLayout[i].size === 'M' ? 'L' : 'M'; homeEditSay(name + (homeLayout[i].size === 'M' ? shellT(': halbe Breite', ': half width') : shellT(': volle Breite', ': full width'))); }
+        if(act === 'remove') { homeLayout.splice(i, 1); homeEditSay(name + shellT(' entfernt', ' removed')); }
         homeApplyLayout(homeLayout);
-        homeEditDecorate(act === 'remove' ? null : { act : act, id : id });
+        homeEditDecorate(act === 'remove' ? null : { act : act, id : key });
         if(act === 'remove') $('#hm-edit-add').trigger('focus');
     });
     $('#hm-edit-add-go').on('click', function() {
         const id = $('#hm-edit-add').val();
         if(!id || !HOME_BLOCKS[id]) return;
+        if(HOME_BLOCKS[id].multi) return homeEditConfig(id);
         homeLayout.push({ id : id, size : HOME_BLOCKS[id].sizes[0] });
         homeApplyLayout(homeLayout);
         homeEditDecorate({ act : 'up', id : id });
@@ -1838,5 +1944,5 @@ $(function() {
     $('#hm-edit-reset').on('click', function() {
         $.ajax({ url : '/shell/home-layout', method : 'DELETE' }).done(function(r) { homeLayout = r.blocks; homeApplyLayout(homeLayout); homeEditEnd(); });
     });
-    $('#hm-edit-bar').on('keydown', function(e) { if(e.key === 'Escape') $('#hm-edit-cancel').click(); });
+    $('#hm-edit-bar, #hm-edit-config').on('keydown', function(e) { if(e.key === 'Escape') $('#hm-edit-cancel').click(); });
 });

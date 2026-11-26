@@ -588,3 +588,19 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 #hm-brief-apps.hm-chips-grid .hm-apps-group { justify-content : space-between; min-width : 0; }
 #hm-brief-apps.hm-chips-grid .hm-apps-group > span:not(.hm-apps-count) { min-width : 0; overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
 #hm-brief-apps.hm-chips-grid .hm-apps { grid-column : 1 / -1; }
+/* Chip-Beschriftung mittig, Zahl direkt dahinter */
+#hm-brief-apps .hm-apps-group, #hm-brief-apps.hm-chips-grid .hm-apps-group { justify-content : center; padding : 0 10px; }
+
+/* Stufe 3: Bausteine mit Einstellungen (Ansicht, Bericht, Notiz) und ihre Einstellungen im Editor */
+.hm-block-dyn { display : flex; flex-direction : column; min-height : 0; }
+.hm-block-dyn > h2 { align-items : center; display : flex; gap : 8px; }
+.hm-block-dyn > h2 .hm-apps-count { margin-left : 0; }
+.hm-block-body { min-height : 0; overflow : auto; }
+.hm-note-text { color : var(--c-ink); font-size : 13px; margin : 0; white-space : pre-wrap; }
+.hm-block-report { max-height : 280px; }
+.hm-block-report .report-close, .hm-block-report .report-head .report-title, .hm-block-report .report-subtitle { display : none; }
+.hm-block-report canvas { max-height : 240px; }
+#hm-edit-config { align-items : center; background : var(--c-paper); border : 1px dashed var(--c-accent); border-radius : var(--c-radius-surface); display : flex; flex-wrap : wrap; font-size : 12px; gap : 8px; padding : 8px 12px; }
+#hm-edit-config.hidden { display : none; }
+#hm-edit-config select, #hm-edit-config textarea { background : var(--c-canvas); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); color : var(--c-ink); font : inherit; min-height : 26px; padding : 0 6px; }
+#hm-edit-config textarea { flex : 1 1 320px; padding : 4px 6px; }

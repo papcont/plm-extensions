@@ -26,3 +26,19 @@ test('Startseiten-Layout: Prüfung, Ladereihenfolge eigenes → Mandant → Stan
 
     assert.strictEqual(layout.reset('anna', [{ id : 'apps' }]).source, 'tenant');
 });
+
+test('Startseiten-Layout Stufe 3: Ansicht, Bericht, Notiz mehrfach, nur mit gültigen Einstellungen', function() {
+    const ok = layout.validate([
+        { id : 'view', uid : 'view-abc123', cfg : { wsId : 82, viewId : 1764, title : 'Offene PR', extra : 'weg' } },
+        { id : 'view', uid : 'view-def456', size : 'L', cfg : { wsId : 84, viewId : 1 } },
+        { id : 'report', uid : 'report-xyz789', cfg : { reportId : 71 } },
+        { id : 'note', uid : 'note-aaa111', cfg : { text : 'Freitag: Freigaben prüfen' } }
+    ]);
+    assert.strictEqual(ok.length, 4);
+    assert.deepStrictEqual(ok[0].cfg, { wsId : 82, viewId : 1764, title : 'Offene PR' }, 'unbekannte Einstellungen fallen weg');
+    assert.throws(() => layout.validate([{ id : 'view', cfg : { wsId : 82, viewId : 1 } }]), /Kennung/);
+    assert.throws(() => layout.validate([{ id : 'view', uid : 'view-abc123', cfg : { wsId : '82', viewId : 1 } }]), /Einstellungen/);
+    assert.throws(() => layout.validate([{ id : 'note', uid : 'note-aaa111', cfg : { text : 'x'.repeat(1001) } }]), /Einstellungen/);
+    assert.throws(() => layout.validate([{ id : 'note', uid : 'note-aaa111', cfg : { text : 'a' } }, { id : 'note', uid : 'note-aaa111', cfg : { text : 'b' } }]), /doppelt/);
+    assert.throws(() => layout.validate([{ id : 'report', uid : 'view-abc123', cfg : { reportId : 1 } }]), /Kennung/);
+});
