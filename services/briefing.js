@@ -56,7 +56,7 @@ async function briefing(ctx, sinceIso) {
 
     return {
         seit      : new Date(since).toISOString(),
-        aufgaben  : { gesamt : work.length, neu : newTasks.length, neueListe : newTasks.slice(0, MAX_URGENT), dringend : urgent, vollstaendig : !mow || work.length === Number(mow.count ?? work.length), wirdAktualisiert : mow?.recalculating === true },
+        aufgaben  : { gesamt : work.length, neu : newTasks.length, neueListe : newTasks.slice(0, MAX_URGENT), dringend : urgent, vollstaendig : mow ? work.length === Number(mow.count ?? work.length) : false, wirdAktualisiert : mow?.recalculating === true },
         geaendert : changed,
         beobachtet: watched.length,
         zuletzt   : recents.slice(0, MAX_RECENT),

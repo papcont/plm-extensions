@@ -739,7 +739,8 @@ function homeLoadReadiness(link) {
     $.get('/shell/readiness', { link : link }).done(function(r) {
         if(homeLink !== link || !r || !r.schritte) return;
         homeReadiness = r;
-        const open = r.schritte.filter(function(s) { return s.status === 'fehlt' || s.status === 'scheitert'; });
+        // Hinweiszahl zählt auch "nicht automatisch prüfbar" (REV-005); rot nur bei "scheitert"
+        const open = r.schritte.filter(function(s) { return s.status === 'fehlt' || s.status === 'scheitert' || s.status === 'unbekannt'; });
         const fails = open.some(function(s) { return s.status === 'scheitert'; });
         if(!open.length && !r.hinweise.length) return;
         $('<button type="button" id="hm-ready" class="hm-link"></button>').insertAfter('#hm-workflow-actions').toggleClass('fails', fails)

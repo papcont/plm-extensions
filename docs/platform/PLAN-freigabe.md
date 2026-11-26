@@ -91,7 +91,7 @@ Absichts-Hash = Hash der Vorprüfung + Hash der Entscheidungen (sortierte `exclu
   - Der Datensatz wird zuerst vollständig in eine Temp-Datei geschrieben und mit `fsync` gesichert. Danach wird sie per `fs.linkSync(tmp, ziel)` angelegt; das schlägt bei vorhandenem Ziel mit EEXIST fehl. Danach wird die Temp-Datei gelöscht.
   - Die Zieldatei existiert also nur vollständig.
   - Eine nicht lesbare Zieldatei (Fremdeinwirkung) führt zu `needs-review` mit Hinweis, nie zur Neuanlage.
-- **Ein Prozess (FREIGABE-REV-003):** Der Server läuft als **ein** Node-Prozess (harte Voraussetzung; kein Cluster, keine zweite Instanz auf demselben `data/`-Verzeichnis). Beim Start legt er `data/<tenant>/server.lock` mit `wx` an und bricht ab, wenn die Datei von einem lebenden Prozess stammt.
+- **Ein Prozess (FREIGABE-REV-003):** Der Server läuft als **ein** Node-Prozess (harte Voraussetzung; kein Cluster, keine zweite Instanz auf demselben `data/`-Verzeichnis). Beim Start legt er `data/<tenant>/server.lock` mit `wx` an (Inhalt: PID, Startzeit, Instanzkennung) und bricht ab, wenn die Datei von einem lebenden Prozess stammt (`process.kill(pid, 0)`). Stammt sie von einem nicht mehr laufenden Prozess (Absturz), wird sie atomar übernommen (Temp-Datei + `rename`) und der Vorgang geloggt; beim normalen Beenden gibt der Server sie frei (FREIGABE-REV-008).
 - **Gleiche Absicht:** Existiert die Datei schon, bekommt eine Anfrage mit gleichem Absichts-Hash den Stand dieser Operation, auch bei anderer `operationId` (zweiter Tab oder Neuladen).
 - **Andere Absicht:** 409, nötig ist eine neue Vorprüfung.
 - **Parallele Aufrufe:** Start, Nachholen und Erneut prüfen derselben Operation laufen innerhalb des einen Prozesses über dieselbe laufende Promise (wie `run` in `actions.js`).

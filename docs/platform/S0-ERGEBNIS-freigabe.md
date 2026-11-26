@@ -74,7 +74,7 @@ Probe zu `docs/platform/PLAN-freigabe.md` §6 S0. Alle Aufrufe auf contelosuxdem
 12. **Outstanding Work** (`GET /api/v3/users/@me/outstanding-work`):
     - **Kein Paging:** Die Liste kommt vollständig, `offset`/`limit` werden ignoriert. Felder: `count`, `outstandingWork[]` und `recalculating` (während der Probe `true`).
     - **Verzögerung:** Eine neue Review-Aufgabe erschien erst nach etwa 1 Minute.
-    - **Pro Eintrag:** `item.link`, `workspace.link`, `workflowStateName` und `workflowStateSetDate`.
+    - **Pro Eintrag:** `item.link`, `workspace.link`, `workflowStateName` und `workflowStateSetDate`; dazu `escalated` und `delegated` (alle 469 Einträge) sowie `milestoneDate` und `milestoneStatus` (z. B. CRITICAL), nur wo ein Meilenstein gesetzt ist (54 von 469). Nachgemessen am 26.11.2026 für das Briefing.
 13. **Freigeber-Lookup** (`CUSTOM_LOOKUP_ALL_USERS_VIEW`):
     - **Kein stabiler Schlüssel:** Die Options-IDs sind keine User-IDs, und Namen kommen doppelt vor („Poort, Philipp“ als 108 und 669).
     - **Zuordnung:** Option 108 = Qb3Na wurde nur über die eingegangene Aufgabe belegt. Wie die Oberfläche eine Person zuverlässig auf die Option abbildet, ist offen.

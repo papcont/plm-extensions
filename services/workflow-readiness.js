@@ -224,7 +224,8 @@ async function readiness(ctx, link, pre = {}) {
     const stateId = String(item.currentState?.link || '').split('/').pop();
     for(const o of offered) {
         const t = (def.transitions || []).find(x => Number(x.transitionID ?? x.ID) === o.id);
-        const punkte = t ? stepPoints(def, t, fields, titles) : [];
+        // ohne passende Definition nie "bereit" aus einem leeren Ergebnis ableiten (REV-004)
+        const punkte = t ? stepPoints(def, t, fields, titles) : [{ art : 'definition', status : 'unbekannt', meldung : NOT_CHECKED + 'Schritt in der Workflow-Definition nicht gefunden.', felder : [] }];
         if(o.kommentar === 'REQUIRED') punkte.push({ art : 'kommentar', status : 'info', meldung : 'Kommentar ist Pflicht.', felder : [] });
         result.schritte.push({ schritt : o.name, link : o.link, kommentar : o.kommentar, status : statusOf(punkte), punkte });
     }

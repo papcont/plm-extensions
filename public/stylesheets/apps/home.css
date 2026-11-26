@@ -390,3 +390,22 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 /* Kopfleiste: Text mittig (das Framework lässt 6px Innenabstand oben/unten bei 28px Höhe), Schalterbild auf Texthöhe */
 .hm-body #header-toolbar > .button { align-items : center; display : inline-flex; padding-bottom : 0; padding-top : 0; line-height : 1; }
 .hm-body #header-toolbar .hm-toggle::after { align-self : center; height : auto; line-height : 1; }
+
+/* Stückliste: das Framework begrenzt die Benennungszelle in schmalen Panels auf 410px (.panel-content.xs .level-N .tree-first-col),
+   die Kopfzeile wächst aber mit -> leerer Streifen vor der Menge (Befund des Nutzers 26.11.2026). Grenze für alle Ebenen aufheben */
+#bom td.tree-first-col { max-width : none; }
+
+/* "Verknüpft" mit mehr Luft (wirkte gedrungen) */
+#hm-map { padding : 14px 18px; }
+.hm-map-grid { row-gap : 10px; }
+.hm-map-group { gap : 8px; }
+.hm-card { min-height : 34px; padding : 6px 12px; }
+.hm-card.center { padding : 10px 16px; }
+
+/* Panel-Köpfe einheitlich etwas höher: Kopf 38px, Knöpfe und Suchfeld darin 26px (alle Panels gleich: Listen, Details, Stückliste) */
+.hm-body .panel-header { box-sizing : border-box; height : 38px; min-height : 38px; }
+.hm-body .panel-controls > .button { height : 26px; line-height : 24px; }
+.hm-body .panel-controls > .button.icon { width : 26px; }
+.hm-body .panel-header .panel-search { box-sizing : border-box; height : 26px; }
+#hm-list .hm-list-panel.collapsed { height : 38px; }
+#hm-main .panel-controls > .panel-search { box-sizing : border-box; height : 26px; }   /* Suchfeld wie die Knöpfe daneben (Framework setzt 24px spezifischer) */

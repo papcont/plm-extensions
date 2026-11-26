@@ -248,3 +248,19 @@ Plan-SHA256: 53EDE0AD7E9AE375C9BC9C0A1CA7E4BA23AFE714688B1936C784C991C60AA208
     - Schrift in den Kopfleisten-Knöpfen saß zu tief; Schalterbild nicht auf Texthöhe.
     - Sonne/Mond am Hell/Dunkel-Schalter.
   - **Live geprüft:** „Verwendet in“ am O-Ring öffnet Dichtungen; Felder 12 px vor dem Rand; Text in den Knöpfen 4,5/4,5 px. Tests 301 grün, Agent-Prüfungen 24/24.
+- Codex-Prüfung 2 Design-Review + B11 (frisch, Basis `0a731bc8`, Stand `123df740`, Ergebnis `scratchpad/claudex-b11/claudex-eorlwdaf/result.json`, 361 s): **REVISE**, 7 Befunde. Prüfbudget (2 Runden) erschöpft.
+  - **Angenommen:**
+    - REV-004: Schritt ohne Definition gilt als „nicht automatisch prüfbar“, nie als „bereit“.
+    - REV-005: Hinweiszahl zählt auch nicht prüfbare Punkte, rot nur bei „scheitert“.
+    - REV-007: Briefing meldet eine nicht lesbare Aufgabenliste nicht als vollständig.
+    - REV-008: Plan: Server-Lock mit PID und Lebendigkeitsprüfung.
+  - **Abgelehnt:**
+    - REV-003: Die Freigabe-Aktion folgt mit S1.
+    - REV-006: `escalated` und `milestoneDate`/`milestoneStatus` live belegt, S0-Doku ergänzt.
+  - **REV-002 (gelöschte Webhook-Datei):** erneut an den Nutzer gemeldet.
+  - **Wünsche des Nutzers im selben Schritt:**
+    - Lücke in der Stückliste: Framework-`max-width` 410px der Benennungszelle aufgehoben.
+    - „Verknüpft“ mit mehr Luft.
+    - Panel-Köpfe einheitlich 38px, Knöpfe und Suche 26px.
+  - **Live geprüft:** Benennungszelle = Kopfspalte 544px; alle sechs Panel-Köpfe 38px; Knöpfe und Suchfeld 26px. Tests 301 grün, Agent-Prüfungen 24/24.
+  - Diese letzten Änderungen sind **nicht mehr unabhängig geprüft**.
