@@ -29,8 +29,60 @@ function shellApplyLang() {
             e.attr(attr, en ? e.attr('data-en-' + attr) : e.attr('data-de-' + attr));
         });
     }
+    shellTranslate(document.body);
     $(document).trigger('shell-lang', [en ? 'en' : 'de']);
 }
+
+// Erweiterungen auf Deutsch: feste Wortliste SHELL_DE (framework/shell-de.js), nur ganze Bedientexte (Knöpfe, Überschriften,
+// Felder, Spalten, Hinweise). Tabellenzellen, Feldwerte und der Harmonia-Verlauf bleiben unberührt, damit PLM-Daten so bleiben,
+// wie sie sind. Das englische Original bleibt gemerkt, der Umschalter stellt es ohne Neuladen wieder her.
+const shellSkip = 'script, style, textarea, input, td, .field-value, [contenteditable], #hm-log, [data-no-translate]';
+const shellOrig = new WeakMap();   // Textknoten → { en, de }
+function shellTranslateText(node, de) {
+    const seen = shellOrig.get(node);
+    const en   = seen && node.nodeValue === seen.de ? seen.en : node.nodeValue;   // geändert von der App → neues Original
+    if(!de) { if(seen && node.nodeValue === seen.de) node.nodeValue = seen.en; shellOrig.delete(node); return; }
+    const key = en.trim(), tr = key && SHELL_DE[key];
+    if(!tr) { shellOrig.delete(node); return; }
+    const out = en.replace(key, tr);
+    shellOrig.set(node, { en, de : out });
+    if(node.nodeValue !== out) node.nodeValue = out;
+}
+function shellTranslate(root) {
+    if(typeof SHELL_DE === 'undefined' || !root) return;
+    const de = shellLang() === 'de';
+    if(root.nodeType === 3) { if(root.parentElement && !root.parentElement.closest(shellSkip)) shellTranslateText(root, de); return; }
+    if(root.nodeType !== 1 || root.closest(shellSkip)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode : function(n) { return n.parentElement.closest(shellSkip) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; } });
+    let node; while((node = walker.nextNode())) shellTranslateText(node, de);
+    for(const attr of ['title', 'placeholder', 'aria-label']) {
+        const list = root.matches('[' + attr + ']') ? [root, ...root.querySelectorAll('[' + attr + ']')] : root.querySelectorAll('[' + attr + ']');
+        for(const e of list) {
+            if(e.hasAttribute('data-en-' + attr)) continue;   // eigene Shell-Texte schaltet shellApplyLang
+            const keep = 'data-shell-' + attr, cur = e.getAttribute(attr);
+            let en = e.getAttribute(keep);
+            if(en === null || (cur !== SHELL_DE[en])) en = cur;   // neu oder von der App geändert
+            const tr = SHELL_DE[(en || '').trim()];
+            if(de && tr) { e.setAttribute(keep, en); if(cur !== tr) e.setAttribute(attr, tr); }
+            else if(e.hasAttribute(keep)) { e.removeAttribute(keep); if(cur !== en) e.setAttribute(attr, en); }
+        }
+    }
+}
+if(typeof window !== 'undefined') $(function() {
+    if(typeof SHELL_DE === 'undefined') return;
+    shellTranslate(document.body);
+    // Nachgeladene Panels übersetzen, gesammelt je Frame
+    let queue = [], planned = false;
+    new MutationObserver(function(list) {
+        if(shellLang() !== 'de') return;
+        for(const m of list) { if(m.type === 'characterData') queue.push(m.target); else m.addedNodes.forEach(function(n) { queue.push(n); }); }
+        if(planned) return;
+        planned = true;
+        requestAnimationFrame(function() { const q = queue; queue = []; planned = false; for(const n of q) if(n.isConnected) shellTranslate(n); });
+    }).observe(document.body, { childList : true, subtree : true, characterData : true });
+    // Umschalter in der Startseite gilt auch für eingebettete Erweiterungen (gleiche Herkunft, Ereignis "storage")
+    window.addEventListener('storage', function(e) { if(e.key === 'ui-lang') shellApplyLang(); });
+});
 
 // Hell/Dunkel ohne Neuladen: Theme-Klasse am body tauschen, URL-Parameter und Browser-Speicher nachziehen (kein FM-Profil)
 function shellSetTheme(name) {

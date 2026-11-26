@@ -120,3 +120,12 @@ html.shell-embedded body.fusion-theme { height : calc(100% + 50px); top : -50px;
 /* Weiterarbeiten in … / Erstellen …: helles Blau, sobald es etwas gibt; ohne Angebot bleiben sie blass (Regel oben) (Design-Review 26.11.2026) */
 #header #shell-open:not(.disabled), #header #shell-start:not(.disabled) { background : #1f6fc9 !important; border-color : #4a8fdc !important; color : #ffffff !important; }
 #header #shell-open:not(.disabled):hover, #header #shell-start:not(.disabled):hover { background : #2b7fdc !important; }
+/* Von Harmonia genanntes Bedienelement in der eingebetteten Erweiterung kurz hervorheben */
+.shell-uiref-flash { animation : shell-uiref 0.8s ease-out 3; border-radius : 4px; outline : 3px solid #4a8fdc !important; outline-offset : 2px; }
+@keyframes shell-uiref { 0% { outline-color : rgba(74,143,220,1); } 100% { outline-color : rgba(74,143,220,0.2); } }
+@media (prefers-reduced-motion : reduce) { .shell-uiref-flash { animation : none; } }
+/* Harmonia: genannte Knöpfe/Felder der Erweiterung sind anklickbar */
+#hm-log .hm-uiref { border-bottom : 1px dashed currentColor; cursor : pointer; }
+#hm-log .hm-uiref-act { border-bottom-style : solid; color : #6fa8e8; }
+#hm-log .hm-uiref:hover, #hm-log .hm-uiref:focus-visible { color : #8fbdf0; outline : none; }
+body.light-theme #hm-log .hm-uiref-act { color : #004f9e; }

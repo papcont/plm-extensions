@@ -239,6 +239,7 @@ function homeShowStart(via) {
     if(via !== 'history') window.history.pushState({ start : true }, '', '/home?theme=' + theme);
     shellSetContext('');
     homeBriefing();
+    homeAsksUpdate();
 }
 
 // ---------- Erweiterungen eingebettet (Design-Review 26.11.2026) ----------
@@ -309,7 +310,7 @@ function homeEmbed(url, title) {
     $('#hm-embed-tab').attr('href', url + (url.indexOf('?') < 0 ? '?' : '&') + 'theme=' + theme);
     $('#hm-embed-frame').attr('src', full);
     $('#shell-open-menu').hide();
-    homeEmbedAsks(true);
+    homeAsksUpdate();
 }
 
 // Was in der eingebetteten App zu sehen ist, als kurze Textfassung für Harmonia (nur sichtbare Elemente, gekürzt).
@@ -334,29 +335,64 @@ function homeEmbedSnapshot() {
     return out;
 }
 
-// Vorschläge im Harmonia-Bereich passend zur geöffneten Erweiterung; beim Schließen wieder die Item-Vorschläge
-let homeAsksDefault = null;
-function homeEmbedAsks(on) {
+// Text so, wie er auf dem Bildschirm steht (Wortliste shell-de.js bei deutscher Oberfläche)
+function homeDe(text) { return shellLang() === 'de' && typeof SHELL_DE !== 'undefined' && SHELL_DE[text] ? SHELL_DE[text] : text; }
+
+// Startseite als kurze Textfassung für Harmonia: Briefing (dringend, geändert) und die freigeschalteten Erweiterungen
+function homeStartSnapshot() {
+    if($('#hm-empty').hasClass('hidden') || !$('#hm-embed').hasClass('hidden')) return undefined;
+    const lines = [], clean = function(t) { return String(t || '').replace(/\s+/g, ' ').trim(); };
+    const facts = clean($('#hm-brief-facts').text()); if(facts) lines.push('Überblick: ' + facts);
+    const list = function(sel, head) {
+        const rows = $(sel).children('li').map(function() { const l = $(this).find('[data-link]').addBack('[data-link]').attr('data-link'); return '- ' + clean($(this).text()) + (l ? ' (' + l + ')' : ''); }).get();
+        if(rows.length) lines.push(head + ':', ...rows.slice(0, 15));
+    };
+    list('#hm-brief-urgent', 'Dringend');
+    list('#hm-brief-changed', 'Geändert seit dem letzten Besuch');
+    const apps = [], walk = function(node, group) {
+        if(Array.isArray(node)) return node.forEach(function(n) { walk(n, group); });
+        if(!node || typeof node !== 'object') return;
+        if((node.url || node.link) && node.title) apps.push('- ' + homeDe(node.title) + (node.subtitle ? ': ' + homeDe(clean($('<div>').html(node.subtitle).text())) : '') + (group ? ' [' + homeDe(group) + ']' : ''));
+        for(const key of Object.keys(node)) if(typeof node[key] === 'object') walk(node[key], node.label || node.title || group);
+    };
+    walk(typeof menu !== 'undefined' ? menu : [], '');
+    if(apps.length) lines.push('Erweiterungen (über die Kacheln auf der Startseite eingebettet zu öffnen):', ...apps.slice(0, 60));
+    return lines.join('\n').slice(0, 6000) || undefined;
+}
+
+// Vorschläge im Harmonia-Bereich je Ort: Startseite (Aufgaben), geöffnetes Item, eingebettete Erweiterung
+const HOME_ASKS = {
+    start : { hint : ['Fragen Sie zu Ihrer Arbeit, zum Beispiel:', 'Ask about your work, for example:'],
+              asks : [['Was steht heute für mich an?', 'What is on my plate today?'], ['Welche meiner Aufgaben sind dringend?', 'Which of my tasks are urgent?'],
+                      ['Welche Erweiterung hilft mir wobei?', 'Which extension helps me with what?']] },
+    item  : { hint : ['Fragen Sie zum geöffneten Item, zum Beispiel:', 'Ask about the open item, for example:'],
+              asks : [['Was fehlt an diesem Item?', 'What is missing on this item?'], ['Was ist betroffen, wenn ich dieses Teil ändere?', 'What is affected if I change this part?'],
+                      ['Fasse das Item kurz zusammen.', 'Summarize the item briefly.']] },
+    embed : { hint : ['Fragen Sie zur geöffneten Erweiterung, zum Beispiel:', 'Ask about the open extension, for example:'],
+              asks : [['Was kann ich hier tun?', 'What can I do here?'], ['Wie gehe ich Schritt für Schritt vor?', 'How do I proceed step by step?'],
+                      ['Erkläre, was ich gerade sehe.', 'Explain what I am looking at.']] }
+};
+function homeAsksUpdate() {
+    const where = !$('#hm-embed').hasClass('hidden') ? 'embed' : (homeLink && !$('#hm-item').hasClass('hidden')) ? 'item' : 'start';
     const box = $('#hm-log .hm-asks').first();
-    if(!box.length) return;
-    if(homeAsksDefault === null) homeAsksDefault = { hint : $('#hm-log .hm-hint').first().text(), asks : box.html() };
-    if(!on) { $('#hm-log .hm-hint').first().text(homeAsksDefault.hint); box.html(homeAsksDefault.asks); return; }
-    $('#hm-log .hm-hint').first().text(shellT('Fragen Sie zur geöffneten Erweiterung, zum Beispiel:', 'Ask about the open extension, for example:'));
-    box.empty();
-    for(const q of [shellT('Was kann ich hier tun?', 'What can I do here?'), shellT('Wie gehe ich Schritt für Schritt vor?', 'How do I proceed step by step?'), shellT('Erkläre, was ich gerade sehe.', 'Explain what I am looking at.')])
-        $('<button type="button" class="hm-ask"></button>').text(q).appendTo(box);
+    if(!box.length || box.attr('data-where') === where) return;
+    const set = HOME_ASKS[where];
+    $('#hm-log .hm-hint').first().removeAttr('data-en data-de').text(shellT(set.hint[0], set.hint[1]));
+    box.empty().attr('data-where', where);
+    for(const q of set.asks) $('<button type="button" class="hm-ask"></button>').text(shellT(q[0], q[1])).appendTo(box);
 }
 
 function homeCloseEmbed() {
     if($('#hm-embed').hasClass('hidden')) return;
-    homeEmbedAsks(false);
     $('#hm-embed').addClass('hidden');
     $('#hm-embed-frame').attr('src', 'about:blank');
     if(homeEmbedFrom === 'item' && homeLink) $('#hm-item').removeClass('hidden'); else $('#hm-empty').removeClass('hidden');
+    homeAsksUpdate();
 }
 
 $(function() {
     homeRenderApps();
+    homeAsksUpdate();
     $('#hm-embed-back').on('click', homeCloseEmbed);
     // "Weiterarbeiten in …" öffnet auf der Startseite eingebettet; Strg/Mittelklick bleibt ein neuer Tab
     $(document).on('click', '#shell-open-menu a[href]', function(e) {
@@ -430,6 +466,7 @@ function homeOpenItem(link, via) {
 
     $('#hm-empty').addClass('hidden');
     $('#hm-item').removeClass('hidden');
+    homeAsksUpdate();
     $('#hm-title').text('…');
     $('#hm-workspace, #hm-status, #hm-todo-hint').text('');
     $('#hm-status').addClass('hidden');
@@ -1080,7 +1117,7 @@ async function homeAsk(question) {
         const response = await fetch('/agent/chat', {
             method  : 'POST',
             headers : { 'Content-Type' : 'application/json' },
-            body    : JSON.stringify({ message : question, deep : $('#hm-deep').is(':checked'), lang : (typeof shellLang === 'function' ? shellLang() : 'de'), embed : homeEmbedSnapshot(), context : {
+            body    : JSON.stringify({ message : question, deep : $('#hm-deep').is(':checked'), lang : (typeof shellLang === 'function' ? shellLang() : 'de'), embed : homeEmbedSnapshot(), start : homeStartSnapshot(), context : {
                 items : (homeCtx.open && homeLink ? [homeLink] : []).concat(homeCtx.items.map(function(i) { return i.link; })),
                 files : homeCtx.files.map(function(f) { return f.fileId; }) } })
         });
@@ -1151,6 +1188,73 @@ function homeAppendText(elem, content) {
             homeAppendLinks(i % 2 ? $('<strong></strong>').appendTo(p) : p, part);
         });
     }
+    if(!$('#hm-embed').hasClass('hidden')) homeLinkUiRefs(elem); else homeLinkApps(elem);
+}
+
+// Erweiterungen, die Harmonia **fett** nennt, öffnen per Klick eingebettet (Name englisch oder deutsch)
+function homeLinkApps(elem) {
+    const apps = {};
+    const walk = function(node) {
+        if(Array.isArray(node)) return node.forEach(walk);
+        if(!node || typeof node !== 'object') return;
+        const url = node.url || node.link;
+        if(url && node.title && !/^\/home\b/.test(url)) {
+            apps[node.title.toLowerCase()] = { url : url, title : node.title };
+            if(typeof SHELL_DE !== 'undefined' && SHELL_DE[node.title]) apps[SHELL_DE[node.title].toLowerCase()] = { url : url, title : node.title };
+        }
+        for(const key of Object.keys(node)) if(typeof node[key] === 'object') walk(node[key]);
+    };
+    walk(typeof menu !== 'undefined' ? menu : []);
+    elem.find('strong').each(function() {
+        const app = apps[$(this).text().trim().toLowerCase()];
+        if(!app) return;
+        $(this).addClass('hm-uiref hm-uiref-act').attr({ role : 'button', tabindex : 0, title : shellT('Erweiterung öffnen', 'Open extension') })
+            .on('click keydown', function(e) {
+                if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+                e.preventDefault();
+                homeEmbed(app.url, app.title);
+            });
+    });
+}
+
+// Bedienelemente, die Harmonia **fett** nennt, in der eingebetteten Erweiterung zeigen; Knöpfe, die nur etwas öffnen
+// (Dialog, Reiter, Filter), löst der Klick des Nutzers aus. Speichern, Löschen, Freigeben usw. nie: das bleibt der eigene Klick dort.
+const HOME_UI_RISKY = /save|speicher|delete|lösch|remove|entfern|submit|einreich|approve|genehmig|freigeb|release|confirm|bestätig|apply|übernehm|send|transfer|übertrag|import|sync|reject|ablehn|archiv|close|schließ|perform|ausführ|upload|hochlad|run|start|execute/i;
+function homeUiFind(label) {
+    if($('#hm-embed').hasClass('hidden')) return null;
+    let d; try { d = document.getElementById('hm-embed-frame').contentDocument; } catch(e) { return null; }
+    if(!d) return null;
+    const want = String(label).replace(/\s+/g, ' ').trim().toLowerCase();
+    if(!want) return null;
+    for(const e of d.querySelectorAll('button, .button, [role=button], [role=tab], .tab, a[href], label, th, h1, h2, h3, .panel-title, .panel-title-main, input[placeholder], select')) {
+        if(e.offsetParent === null) continue;
+        const text = e.tagName === 'INPUT' ? e.placeholder : (e.textContent.trim() || e.title || e.getAttribute('aria-label') || '');
+        if(text.replace(/\s+/g, ' ').trim().toLowerCase() === want) return e;
+    }
+    return null;
+}
+function homeLinkUiRefs(elem) {
+    elem.find('strong').each(function() {
+        const label  = $(this).text();
+        const target = homeUiFind(label);
+        if(!target) return;
+        const pressable = target.matches('button, a[href], .button, [role=button], [role=tab], .tab');
+        const act = pressable && !HOME_UI_RISKY.test(label) && !target.classList.contains('disabled') && !target.disabled;
+        $(this).addClass('hm-uiref').toggleClass('hm-uiref-act', act).attr({ role : 'button', tabindex : 0,
+            title : act ? shellT('In der Erweiterung öffnen', 'Open in the extension') : shellT('In der Erweiterung zeigen', 'Show in the extension') })
+            .on('click keydown', function(e) {
+                if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+                e.preventDefault();
+                const now = homeUiFind(label);   // die Erweiterung kann sich inzwischen verändert haben
+                if(!now) return;
+                now.scrollIntoView({ block : 'center' });
+                now.classList.add('shell-uiref-flash');
+                setTimeout(function() { now.classList.remove('shell-uiref-flash'); }, 2400);
+                if(act) now.click();
+                else if(/^(INPUT|SELECT)$/.test(now.tagName)) now.focus();
+                else if(now.tagName === 'LABEL' && now.control) now.control.focus();
+            });
+    });
 }
 
 // Item-Links in Antworten ([Titel](/api/v3/workspaces/57/items/1) oder nackter Link) öffnen das Item auf dieser Seite;
