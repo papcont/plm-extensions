@@ -533,3 +533,38 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 #hm-empty > section:has(#hm-brief-apps) { display : flex; flex : 1 1 auto; flex-direction : column; min-height : 140px; }
 #hm-brief-apps { flex : 1; min-height : 0; overflow : auto; padding-right : 4px; }
 #hm-brief-apps > * { flex : none; }
+
+/* Startseite kompakt (Design-Review 26.11.2026): Gruppen der Erweiterungen als Chips in einer Zeile,
+   die offene Gruppe zeigt ihre Kacheln darunter; bei geringer Fensterhöhe rücken Abstände und Kacheln zusammen. */
+#hm-brief-apps { align-content : flex-start; flex-direction : row; flex-wrap : wrap; gap : 6px; }
+#hm-brief-apps .hm-apps-group, #hm-brief-apps .hm-apps-group:first-child { background : var(--c-canvas); border : 1px solid var(--c-line); border-radius : 999px; gap : 6px; height : 26px; margin : 0; padding : 0 4px 0 10px; width : auto; }
+#hm-brief-apps .hm-apps-group[aria-expanded='true'] { border-color : var(--c-accent); color : var(--c-accent); }
+#hm-brief-apps .hm-apps-chev { display : none; }
+#hm-brief-apps .hm-apps-count { margin-left : 2px; padding : 0 6px; }
+#hm-brief-apps .hm-apps { flex-basis : 100%; margin : 4px 0 0; order : 1; }
+#hm-empty > section:has(#hm-brief-apps) { min-height : 96px; }
+#hm-brief-apps-h, #hm-brief-recent-h { margin-bottom : 8px; }
+
+@media (max-height : 900px) {
+    #hm-empty { gap : 10px; padding-top : 12px; }
+    .hm-brief-head h1 { font-size : 22px; }
+    .hm-brief-box { padding : 10px 12px; }
+    .hm-brief-list { gap : 3px; }
+    .hm-tile-pic { height : 64px; }
+    .hm-app-tile .hm-tile-pic { height : 40px; }
+    .hm-brief-tip { display : none; }
+}
+@media (max-height : 760px) {
+    .hm-brief-list li:nth-child(n+4) { display : none; }
+    .hm-tile-pic { height : 48px; }
+    .hm-tile { flex-basis : 120px; }
+    .hm-brief-facts { gap : 6px; }
+}
+.hm-brief-grid { gap : 12px; grid-template-columns : repeat(auto-fit, minmax(240px, 1fr)); }
+.hm-brief-head { flex-wrap : wrap; }
+/* Schmale Mitte: nie seitlich überlaufen; Titel und Fälligkeit kürzen sich beide mit Auslassungspunkten */
+#hm-empty { overflow-x : hidden; }
+.hm-brief-box { min-width : 0; }
+.hm-brief-list .hm-link { flex : 1 1 50%; min-width : 40%; }
+.hm-brief-list .hm-note { flex : 0 1 auto; min-width : 0; overflow : hidden; text-overflow : ellipsis; }
+.hm-brief-box > p.hm-note { white-space : normal; }
