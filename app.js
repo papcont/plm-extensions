@@ -58,6 +58,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     const erp         = require('./routes/erp');
     const iot         = require('./routes/iot');
     const sourcing    = require('./routes/sourcing');
+    const applus      = require('./routes/applus');
     const { fchmodSync } = require('fs');
     const environment = require(pathEnvironment);
     const app         = express();
@@ -265,6 +266,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.use('/erp', modules.requireModule('integration'), guards.requireSessionExcept(['/webhooks/lean-change-order']), erp);
     app.use('/iot', modules.requireModule('iot'), guards.requireSessionExcept(['/uplink']), iot);
     app.use('/sourcing', modules.requireModule('supplier'), landing.validatePLMSession, sourcing);
+    app.use('/applus', modules.requireModule('feige-variants'), landing.validatePLMSession, applus);   // Feige: APplus-Stücklistenexporte (Variant BOM Editor)
     // Storage nur mit Session, ohne Verzeichnis-Listing; Exporte nur für die erzeugende Session (Plan Phase 0 Schritt 5)
     // Datei-Exporte und Download-Ordner sind gemeinsame Ablagen (Data Manager, BOM-Dateidownload): lesen nur Systemadministratoren (PLAT-REV-008)
     app.use(['/storage/exports', '/storage/downloads'], landing.validatePLMSession, require('./lib/admin-auth').requireSystemAdmin);

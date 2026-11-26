@@ -2101,22 +2101,69 @@ exports.applications = {
             bomViewName : null    // null -> common.workspaces.items.defaultBOMView ('Tree Navigator')
         },
         fieldIds : {
-            number         : 'NUMBER',            // identity used as the leaf fingerprint
+            number         : 'NUMBER',            // leaf identity for items without ARTIKELNUMMER
             variantAllowed : 'VARIANT_ALLOWED',   // legacy checkbox, no longer the eligibility gate (see genTitle1/3)
             genTitle1      : 'GENTITLE1POSI',     // eligibility: item is variant-eligible when genTitle1 AND genTitle2 are both filled
             genTitle2      : 'GENTITLE2POSI',     // (replaces the VARIANT_ALLOWED checkbox); GENTITLE3POSI stays optional/free
+            artikelNummer  : 'ARTIKELNUMMER',     // the one APplus article this item stands for; NUMBER stays the Vault id
+            category       : 'PDM_CATEGORY',      // Part / Assembly / Purchased, decides between items sharing an article
+            genTitle3      : 'GENTITLE3POSI',     // Ausführung 3/4 article number(s), shown in the Ausführungen picker
+            genTitle4      : 'GENTITLE4POSI',
+            genWerk1       : 'GENWERK1POSI',      // material text per Ausführung 1..4 (GEN-WERKn-POSI)
+            genWerk2       : 'GENWERK2POSI',
+            genWerk3       : 'GENWERK3POSI',
+            genWerk4       : 'GENWERK4POSI',
+            oberflBeh1     : 'OBERFLAECHENBEHANDLUNG1',        // surface per Ausführung 1..4 (Oberflächenbehandlung, ...2, ...3, ...4)
+            oberflBeh2     : 'OBERFLAECHENBEHANDLUNG2',
+            oberflBeh3     : 'OBERFLAECHENBEHANDLUNG3',
+            oberflBeh4     : 'OBERFLAECHENBEHANDLUNG4',
+            ausfuehrung1   : 'AUSFUEHRUNG1',      // label per Ausführung 1..4 (4.1..4.4 Ausführung, e.g. ATEX)
+            ausfuehrung2   : 'AUSFUEHRUNG2',
+            ausfuehrung3   : 'AUSFUEHRUNG3',
+            ausfuehrung4   : 'AUSFUEHRUNG4',
+            sapNr1         : 'SAPNUMMER1',            // SAP number per Ausführung 1..4 (SAP-Nummer1..4)
+            sapNr2         : 'SAPNUMMER2',
+            sapNr3         : 'SAPNUMMER3',
+            sapNr4         : 'SAPNUMMER4',
             bomFingerprint : 'BOM_FINGERPRINT',   // searchable text: canonical BOM hash for dedup
             material       : 'MATERIAL',          // freetext: material value written on a material variant
             materialart    : 'MATERIALART',       // freetext: material category, part of the leaf identity
             isVariant      : 'IS_VARIANT',        // checkbox: stamped true on every generated variant
+            isApplusBom    : 'IS_APPLUS_BOM',     // checkbox: item holds an APplus BOM export (Excel in Files), never a BOM position
+            applusBoms     : 'APPLUS_STUECKLISTE',  // multi-select of those items: the APplus BOM(s) of an assembly, one per Ausführung
             title          : 'TITLE',             // derived speaking title "<base> - <labels>" (FM system field)
             baseItemNumber : 'BASE_ITEM_NUMBER',  // WS-241 convention: NUMBER of the original this variant came from
-            dmsIdBaseItem  : 'DMS_ID_BASE_ITEM'   // WS-241 convention: dmsId of the original (text back-reference)
+            dmsIdBaseItem  : 'DMS_ID_BASE_ITEM',  // WS-241 convention: dmsId of the original (text back-reference)
+            baseItem       : 'BASE_ITEM',         // WS-241 convention: link to the original (single selection, clickable)
+            kundeAuftrag   : 'KUNDE_AUFTRAG'      // customer / order the variant was made or reused for (comma-separated)
+        },
+        gridFieldIds : {                          // Grid tab of the top variant: one row per deviation from the base (WS-241 "Parts List")
+            original : 'ORIGINALTEIL',            // link to the base position
+            variant  : 'VARIANTENTEIL',           // link to the part used instead
+            change   : 'AENDERUNG'                // text, e.g. "Ausführung 2 · Säureschutz"
         },
         materialPicklistId       : 'CUSTOM_LOOKUP_MATERIAL',   // live picklist for the material selector
         materialVariantNumbering : 'new',   // 'new' = clone gets an auto-number (primary); 'keep' = reuse fromNumber (deferred, see code)
         maxBOMLevels : 10,
         variantAllowedOnly : false,   // toggle default: show only VARIANT_ALLOWED nodes in BOM + viewer
+        lockCommonParts    : true,       // true = only variant-eligible positions (GEN-TITLE1 + 2) can be changed, common parts are locked
+        propagation        : 'flagged',  // 'flagged' = variants stop at the first parent that is not variant-eligible; 'root' = up to the opened assembly
+        // Selection on assembly level (Feige #23474): a characteristic picks the Ausführung of every variant-bearing position below.
+        // Read off each slot's GEN-WERK / Ausführung / Oberfläche text; match = case-insensitive regex as text (settings go to the page as JSON),
+        // the first matching option wins, a slot without any match counts as `default`. A characteristic no slot of a position mentions is
+        // ignored for that position. Patterns from the Feige data (GEN-WERK1..4 of 252 variant-bearing files, 11.11.2026).
+        features : [
+            // upgrade: V4A beside V2A in one position is Säureschutz (VK03 fasteners: Edelstahl V2A, Säureschutz V4A)
+            { id : 'werkstoff', label : 'Werkstoff', upgrade : { from : 'Edelstahl', to : 'Säureschutz', match : '1[.,]4(571|401|404)|\\b[av]4a?\\b' }, options : [
+                { label : 'Säureschutz', match : 'säureschutz|aggressive|2\\.4\\d{3}|alloy|fos\\s?(3[1-4]|62)(?!\\d)', fallback : 'Edelstahl' },   // 2.4xxx = nickel alloys (Hastelloy); FOS31-34 acid-protection paint, FOS62 hard anodised (MGD-7.5-07), not FOS35 primer; none -> Edelstahl (basis of AM)
+                { label : 'Edelstahl',   match : '1[.,]4\\d{3}|\\bva\\b|\\bv[24]a\\b|\\ba[24]\\b|niro|nichtrostend' },
+                { label : 'Stahl',       match : '^st\\b|^st[-\\s]|\\bstahl\\b|s\\s?235|1[.,]0\\d{3}|\\bc\\s?45\\b' }
+            ]},
+            { id : 'ex', label : 'Ex-Schutz', default : 'Nicht-ATEX', options : [
+                { label : 'ATEX',       match : 'atex|\\bex\\b|eex' },
+                { label : 'Nicht-ATEX', match : '\\beln\\b|el\\.\\s?n\\b' }
+            ]}
+        ],
         panels : {
             insertBOM     : { collapsed : false, hideDetails : false },
             insertDetails : { editable : true, collapsed : true }
