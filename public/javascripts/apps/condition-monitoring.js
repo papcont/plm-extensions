@@ -21,13 +21,10 @@
     $(document).ready(function () {
         initAssetContext();
         loadMaintenanceCase();
-        $('#cm-ai-explain').on('click', loadAiInsight);
-        $('#cm-ai-briefing').on('click', loadBriefing);
         initCaseCreate();
         $.getJSON('/iot/config', function (res) {
             cfg = res.data;
             if (!liveAsset) $('#cm-source').text('Quelle: ' + cfg.source);
-            if (cfg.aiCredentialConfigured === false) $('#cm-ai-status').text('KI-Einschätzung ist auf diesem Server nicht konfiguriert.');
             start();
         }).fail(function () { $('#cm-source').text('Quelle: nicht verfügbar'); });
 
@@ -479,13 +476,6 @@
         $('#cm-asset-link').attr('href', assetUrl(ws, dms));
         $('#cm-info-link').attr('href', assetUrl(ws, dms));
         loadParts(ws, dms, desc);
-        $('#cm-chat').show();
-        aiChat('#cm-chat', {
-            endpoint    : '/iot/ai/chat',
-            baseBody    : function () { return { assetId: String(dms) }; },
-            placeholder : 'Frage zu Zustand, Baseline oder Events …',
-            suggestions : ['Was bedeutet der aktuelle Zustand?', 'Warum gab es das letzte Condition Event?', 'Wie verlässlich ist die Baseline?', 'Was fehlt für eine Diagnose?']
-        });
         $.getJSON('/iot/asset?wsId=' + encodeURIComponent(ws) + '&assetId=' + encodeURIComponent(dms), function (res) {
             var d = res.data || res;
             if (d && (d.errorCode || d.error || d.status >= 400)) {
@@ -604,68 +594,6 @@
             $('#cm-maintenance-case-message').hide();
             $('#cm-maintenance-case').show();
         }).fail(renderMaintenanceCaseError);
-    }
-
-    // Model output is untrusted text: render with .text() only, never .html().
-    function loadAiInsight() { runAi('/iot/ai/explain', renderExplain); }
-    function loadBriefing() { runAi('/iot/ai/technician-briefing', renderBriefing); }
-
-    // One POST, body exactly { assetId }. Both buttons are locked while a request is in flight.
-    function aiFacts() {
-        var a = latestAnalytics || {}, vb = a.baseline && a.baseline.vibration, e = events[0], s = samples[samples.length - 1];
-        var row = function (l, v) { return '<div class="cm-case-row"><span>' + l + '</span><strong>' + escapeHtml(String(v)) + '</strong></div>'; };
-        var stale = s ? cmFormat.staleText(s.t, Date.now()) : '';
-        return '<div class="cm-ai-facts-grid"><div><div class="cm-ai-list-title">Gemessene / geprüfte Fakten <span class="cm-src">deterministisch</span></div>' +
-            row(stale ? 'Letzter bekannter Zustand / Health' : 'Zustand / Health', s ? s.condition + ' / ' + s.health : 'n/a') + row('Vibration', s ? fmt(s.vibration, 3) + ' ' + (a.unit || 'g') : 'n/a') +
-            row('Gelernter Normalbereich', vb ? Math.max(0, vb.lower) + ' – ' + vb.upper + ' ' + (a.unit || 'g') : 'n/a') + row('Anomalie', cmFormat.anomalyText(a.anomalyScore)) +
-            row('Telemetrie', s ? new Date(s.t).toLocaleString() + (stale ? ' · ' + stale : '') : 'n/a') + '</div>' +
-            '<div><div class="cm-ai-list-title">Event-Belege <span class="cm-src">deterministisch</span></div>' +
-            (e ? row('Letztes Event', e.type + ' ' + e.from + ' → ' + e.to) + row('Grund', e.reason) + row('Event-Zeit', new Date(e.timestamp).toLocaleString()) : '<div class="cm-events-empty">Keine Events.</div>') + '</div></div>';
-    }
-
-    function runAi(url, render) {
-        $('#cm-ai-facts').html(aiFacts()).show();
-        var btns = $('#cm-ai-explain, #cm-ai-briefing').prop('disabled', true);
-        $('#cm-ai-status').html('<div class="cm-loading"><div class="cm-loading-bar"></div><div>AI Insight wird aus Messwerten, Baseline und Events erzeugt … ca. 15 s</div></div>');
-        $.ajax({ url: url, method: 'POST', contentType: 'application/json',
-            data: JSON.stringify({ assetId: String(glob('dmsId')) }), dataType: 'json' }).done(function (res) {
-            $('#cm-ai-result, #cm-ai-briefing-result').hide();
-            render(res.data.insight);
-            $('#cm-ai-status').text(res.data.cached
-                ? 'Zwischengespeichertes Ergebnis (identischer Kontext, kein neuer KI-Aufruf).'
-                : 'Live-KI-Antwort von ' + (res.data.model || res.data.provider || 'Provider') + ' in ' + Math.round((res.data.latencyMs || 0) / 1000) + ' s.');
-        }).fail(function (xhr) {
-            var msg = (xhr.responseJSON && xhr.responseJSON.message) || 'KI-Einschätzung konnte nicht erzeugt werden.';
-            $('#cm-ai-status').text(msg);
-            if (xhr.status === 503) { $('#cm-ai-disabled').show(); }
-        }).always(function () { btns.prop('disabled', false); });
-    }
-
-    function fillList(sel, items) {
-        var ul = $(sel).empty();
-        items.forEach(function (t) { ul.append($('<li>').text(t)); });
-    }
-
-    function renderExplain(i) {
-        $('#cm-ai-summary').text(i.summary);
-        $('#cm-ai-current').text(i.currentStateExplanation);
-        $('#cm-ai-historical').text(i.historicalContext);
-        $('#cm-ai-human').text(i.humanAssessmentContext);
-        fillList('#cm-ai-checks', i.suggestedChecks);
-        fillList('#cm-ai-limitations', i.limitations);
-        $('#cm-ai-confidence').text('Konfidenz: ' + i.confidence + '. KI-generierte Erklärung, keine Diagnose. Die menschliche Bewertung hat Vorrang.');
-        $('#cm-ai-result').show();
-    }
-
-    function renderBriefing(i) {
-        $('#cm-brief-headline').text(i.headline);
-        $('#cm-brief-situation').text(i.currentSituation);
-        fillList('#cm-brief-known', i.knownFacts);
-        fillList('#cm-brief-unknown', i.unknowns);
-        fillList('#cm-brief-checks', i.recommendedChecks);
-        $('#cm-brief-handover').text(i.handoverNote);
-        $('#cm-brief-confidence').text('Konfidenz: ' + i.confidence + '. KI-generiertes Briefing, keine Diagnose. Empfohlene Prüfungen sind Vorschläge. Die menschliche Bewertung hat Vorrang.');
-        $('#cm-ai-briefing-result').show();
     }
 
     function renderMaintenanceCaseError() {

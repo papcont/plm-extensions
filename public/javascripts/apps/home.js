@@ -409,6 +409,7 @@ function homeEmbedSnapshot() {
         d.querySelectorAll('button, .button, a[href], [role=button]').forEach(function(e) { if(vis(e)) add(e.classList.contains('disabled') || e.disabled ? 'Knopf (aus): ' : 'Knopf: ', e.textContent || e.title || e.getAttribute('aria-label')); });
         d.querySelectorAll('label, .field-label, input[placeholder], select').forEach(function(e) { if(vis(e)) add('Feld: ', e.tagName === 'INPUT' ? e.placeholder : e.tagName === 'SELECT' ? (e.title || e.name || 'Auswahl') : e.textContent); });
         d.querySelectorAll('.selected, [aria-selected=true]').forEach(function(e) { if(vis(e)) add('Ausgewählt: ', e.textContent); });
+        d.querySelectorAll('select').forEach(function(e) { if(vis(e) && e.selectedIndex >= 0 && e.options[e.selectedIndex]) add('Auswahl: ', (e.id || e.name || 'Auswahl') + ' = ' + e.options[e.selectedIndex].text); });
         d.querySelectorAll('#message, .message, .no-data-text, .error').forEach(function(e) { if(vis(e)) add('Meldung: ', e.textContent); });
         d.querySelectorAll('th').forEach(function(e) { if(vis(e)) add('Spalte: ', e.textContent); });
         // Offene Formularfelder (Framework: .field-value.field-editable[data-id]) für propose_form_fill; Werte gehen nicht mit, nur leer/gefüllt
@@ -460,11 +461,22 @@ const HOME_ASKS = {
               asks : [['Was kann ich hier tun?', 'What can I do here?'], ['Wie gehe ich Schritt für Schritt vor?', 'How do I proceed step by step?'],
                       ['Erkläre, was ich gerade sehe.', 'Explain what I am looking at.']] }
 };
+// Frühere KI-Funktionen der Erweiterungen (Knöpfe, feste Fragen, Chat-Vorschläge) laufen jetzt über Harmonia (26.11.2026)
+const HOME_ASKS_ROUTE = {
+    '/condition-monitoring' : [['Asset-Zustand erklären', 'Explain the asset condition'], ['Techniker-Briefing erstellen', 'Create a technician briefing'],
+                               ['Warum gab es das letzte Condition Event?', 'Why was there the last condition event?'], ['Wie verlässlich ist die Baseline?', 'How reliable is the baseline?'],
+                               ['Was fehlt für eine Diagnose?', 'What is missing for a diagnosis?']],
+    '/intelligent-sourcing' : [['Warum empfiehlst du diese Option?', 'Why do you recommend this option?'], ['Warum ist der günstigste Lieferant nicht empfohlen?', 'Why is the cheapest supplier not recommended?'],
+                               ['Welche Daten fehlen für eine belastbare Empfehlung?', 'Which data is missing for a reliable recommendation?'], ['Gibt es ähnliche Teile?', 'Are there similar parts?'],
+                               ['Welche Lieferanten haben vergleichbare Teile gefertigt?', 'Which suppliers made comparable parts?'], ['Ist die Alternative technisch zulässig?', 'Is the alternative technically permissible?'],
+                               ['Was sollte eine Anfrage klären?', 'What should a request for quotation clarify?']]
+};
 function homeAsksUpdate() {
-    const where = !$('#hm-embed').hasClass('hidden') ? 'embed' : (homeLink && !$('#hm-item').hasClass('hidden')) ? 'item' : 'start';
+    const route = String($('#hm-embed-frame').attr('src') || '').split('?')[0];
+    const where = !$('#hm-embed').hasClass('hidden') ? (HOME_ASKS_ROUTE[route] ? 'embed:' + route : 'embed') : (homeLink && !$('#hm-item').hasClass('hidden')) ? 'item' : 'start';
     const box = $('#hm-log .hm-asks').first();
     if(!box.length || box.attr('data-where') === where) return;
-    const set = HOME_ASKS[where];
+    const set = where.indexOf('embed:') === 0 ? { hint : HOME_ASKS.embed.hint, asks : HOME_ASKS_ROUTE[route] } : HOME_ASKS[where];
     $('#hm-log .hm-hint').first().removeAttr('data-en data-de').text(shellT(set.hint[0], set.hint[1]));
     box.empty().attr('data-where', where);
     for(const q of set.asks) $('<button type="button" class="hm-ask"></button>').text(shellT(q[0], q[1])).appendTo(box);

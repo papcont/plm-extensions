@@ -266,6 +266,7 @@ module.exports = {
             title : "PLM Portal",
             license : "basic",
             status : "ready",
+            coveredByHome : true,   // Suche, Stückliste, Viewer, Details, Dateien zeigt die Startseite; nur noch per Adresse (26.11.2026)
             context : {
                 accepts : "item",
                 roles : [

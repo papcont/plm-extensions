@@ -3,9 +3,7 @@ extends ../framework/layout
 block head
 
     link(rel='stylesheet', href='/stylesheets/apps/condition-monitoring.css')
-    link(rel='stylesheet', href='/stylesheets/apps/ai-chat.css')
 
-    script(src='/javascripts/apps/ai-chat.js')
     script(src='/javascripts/apps/cm-format.js')
     script(src='/javascripts/apps/condition-monitoring.js')
 
@@ -26,7 +24,7 @@ block body
         #condition-monitoring
 
             .cm-fullview
-                a#cm-fullview-link(target='_blank' rel='noopener') Vollansicht öffnen ↗ · Baseline, Events, KI-Einschätzung, Maintenance Case, Ersatzteile
+                a#cm-fullview-link(target='_blank' rel='noopener') Vollansicht öffnen ↗ · Baseline, Events, Maintenance Case, Ersatzteile
 
             .cm-pipeline
                 span Telemetrie
@@ -34,8 +32,6 @@ block body
                 span Gelernte Baseline (eingefroren)
                 span.cm-pipe-arrow →
                 span Ergebnis Condition · Anomalie · Event
-                span.cm-pipe-arrow →
-                span.cm-pipe-ai KI-Erklärung (nur auf Klick)
                 span.cm-pipe-arrow →
                 span Mensch / Maintenance Case
 
@@ -166,51 +162,8 @@ block body
                 #cm-events-list
                     .cm-events-empty Noch keine Events.
 
-            //- 5 AI INSIGHT
-            #cm-ai-insight.surface-level-2
-                .cm-ai-head
-                    .cm-section-title KI-Einschätzung
-                    .cm-ai-buttons
-                        button#cm-ai-explain.button(type='button') Asset-Zustand erklären
-                        button#cm-ai-briefing.button(type='button') Techniker-Briefing erstellen
-                .cm-ai-note AI Interpretation – keine automatische Diagnose. Nur auf ausdrückliche Anforderung; nichts wird in Fusion Manage geschrieben.
-                .cm-ai-status#cm-ai-disabled(style='display:none') AI Insight ist auf diesem Server deaktiviert. Messwerte, Baseline und Condition Events oben bleiben vollständig verfügbar.
-                .cm-ai-status#cm-ai-status Nur lesende Erklärung der oben gezeigten Daten.
-                #cm-ai-facts(style='display:none')
-                #cm-ai-result(style='display:none')
-                    .cm-ai-list-title AI Interpretation
-                    .cm-ai-summary#cm-ai-summary
-                    .cm-case-row
-                        span Aktueller Zustand
-                        span#cm-ai-current
-                    .cm-case-row
-                        span Historischer Kontext
-                        span#cm-ai-historical
-                    .cm-case-row
-                        span Menschliche Bewertung
-                        span#cm-ai-human
-                    .cm-ai-list-title Vorgeschlagene Prüfungen (Vorschläge, keine Schlussfolgerungen)
-                    ul#cm-ai-checks
-                    .cm-ai-list-title Unsicherheit / Grenzen
-                    ul#cm-ai-limitations
-                    .cm-case-note#cm-ai-confidence
-                #cm-ai-briefing-result(style='display:none')
-                    .cm-section-title Techniker-Briefing – AI Interpretation
-                    .cm-ai-summary#cm-brief-headline
-                    .cm-ai-list-title Aktuelle Situation
-                    div#cm-brief-situation
-                    .cm-ai-list-title Bekannte Fakten
-                    ul#cm-brief-known
-                    .cm-ai-list-title Offene Punkte
-                    ul#cm-brief-unknown
-                    .cm-ai-list-title Empfohlene Prüfungen (Vorschläge, keine Diagnosen)
-                    ul#cm-brief-checks
-                    .cm-ai-list-title Übergabenotiz
-                    div#cm-brief-handover
-                    .cm-case-note#cm-brief-confidence
 
             //- 6 MAINTENANCE CASE
-                #cm-chat(style='display:none')
 
             #cm-maintenance-case.surface-level-2(style='display:none')
                 .cm-section-title Historische Erkennung / Maintenance Case

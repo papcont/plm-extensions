@@ -11,7 +11,7 @@ const { createHybridDataSource } = require('../services/sourcing/dataSource');
 const { createSourcingAiService } = require('../services/sourcing/ai');
 const anthropic = require('../services/ai/providers/anthropic');
 const { CONFIRM } = require('../services/sourcing/rfq');
-const { QUESTIONS } = require('../services/sourcing/ai');
+const { QUESTIONS, buildSourcingContext } = require('../services/sourcing/ai');
 const { cleanMessage, cleanHistory, createRateLimiter } = require('../services/ai/chat');
 const chatAllowed = createRateLimiter({ max: 20, windowMs: 10 * 60 * 1000 });   // unauthenticated + paid: bound it per client
 // RFQ-Freigaben: einmalig, an Session + Parameter gebunden, 15 min (Plan Phase 0 Schritt 8, PLAT-013)
@@ -215,5 +215,26 @@ router.post('/rfq/create', async function(req, res) {
         res.json({ success: true, data: out });
     } catch (e) { fail(res, e, 'RFQ could not be created'); }
 });
+
+// Für Harmonia (routes/agent.js, Werkzeug get_sourcing_analysis): deterministische Analyse als begrenzter Kontext, ohne
+// eigenen Modellaufruf; erklären tut Harmonia mit denselben Regeln (26.11.2026). Ungültiges Item: Liste der Items.
+router.sourcingAnalysis = async function(input) {
+    const r = parseRequest(input || {});
+    const items = async () => (await getService().listItems()).slice(0, 40).map(i => ({ itemId: i.id, title: i.title }));
+    if (r.error) return { hinweis: r.error, items: await items() };
+    let a = null;
+    try { a = await getService().analyze(r); } catch (e) { if (!/UNKNOWN_ITEM/.test(e && e.message)) throw e; }
+    if (!a || !a.item) return { hinweis: 'Item ist in der Sourcing-Analyse nicht bekannt', items: await items() };
+    const ohneDatenquelle = Object.values(QUESTIONS).filter(q => q.unavailable).map(q => ({ frage: q.text, antwort: q.unavailable.answer }));   // wie früher /ai/ask: feste Antwort
+    return { regeln: SOURCING_RULES_DE, kontext: buildSourcingContext(a), ohneDatenquelle };
+};
+const SOURCING_RULES_DE = [
+    'calculatedResults sind maßgeblich (deterministische Berechnung); verifiedFacts sind Stammdaten; missingInformation fehlt wirklich, nie ergänzen.',
+    'Technisches FAIL ist endgültig: einen technisch durchgefallenen Lieferanten nie empfehlen oder schönreden.',
+    'Empfehlen darfst du nur calculatedResults.recommendedSupplierId oder keinen; Abweichungen nur als eigene Einschätzung kennzeichnen.',
+    'UNKNOWN heißt fehlende Fähigkeitsdaten, weder bestanden noch durchgefallen. null ist "nicht vorhanden", nie 0.',
+    'Konflikte (z. B. Fähigkeit vs. Kaufhistorie) benennen und dem Menschen überlassen. Scores sind relative Werte, keine Prognosen.',
+    'Quelle "prototype-local" als Prototyp-/lokale Evidenz kennzeichnen. Interne Lieferanten-IDs nicht nennen, nur Namen.'
+];
 
 module.exports = router;

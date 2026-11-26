@@ -254,9 +254,9 @@ router.post('/maintenance-case/create', async function(req, res) {
 });
 
 // The ONLY data the model sees for an asset: server-side sanitized reads, never anything from the browser.
-async function buildAiContext(req, workspaceId, dmsId) {
+async function buildAiContext(req, workspaceId, dmsId, reader) {   // reader: eigener Lesezugriff (Harmonia mit Nutzerrechten), sonst Admin-Lesezugang
     const caseRef = DEMO_CASE_BY_ASSET[dmsId];
-    const repo = getFmReadRepository();
+    const repo = reader ? { getItem : reader } : getFmReadRepository();
     const [assetDetails, caseDetails] = await Promise.all([
         repo.getItem(workspaceId, dmsId),
         caseRef ? repo.getItem(caseRef.workspaceId, caseRef.dmsId) : null,
@@ -395,5 +395,13 @@ router.post('/uplink', async function(req, res) {
         res.json({ success: r.accepted, data: r });
     } catch (e) { res.status(400).json({ success: false, message: e.message }); }
 });
+
+// Für Harmonia (routes/agent.js, Werkzeug get_asset_condition): derselbe bereinigte, begrenzte Kontext wie die frühere
+// KI-Einschätzung der Erweiterung, aber ohne eigenen Modellaufruf; erklären tut Harmonia (26.11.2026). null = nicht überwacht.
+router.assetCondition = async function(req, dmsId, reader) {
+    const workspaceId = Object.keys(DEMO_ASSETS).find(ws => DEMO_ASSETS[ws].includes(String(dmsId)));
+    return workspaceId ? buildAiContext(req, workspaceId, String(dmsId), reader) : null;
+};
+router.monitoredAssets = () => Object.entries(DEMO_ASSETS).map(([ws, ids]) => ids.map(id => '/api/v3/workspaces/' + ws + '/items/' + id)).flat();
 
 module.exports = router;

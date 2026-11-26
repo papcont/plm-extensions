@@ -4,7 +4,7 @@
 
 (function () {
 
-    var cfg = null, items = [], analysis = null, selectedWhy = null, aiResult = null;
+    var cfg = null, items = [], analysis = null, selectedWhy = null;
     var compare = [];            // supplierIds in the comparison (max 3)
     var rfqIds = [];             // supplierIds proposed for the RFQ preview
 
@@ -43,13 +43,6 @@
         $('#is-ranking-body, #is-elig-body').on('click', 'tr.is-row', function (e) { if (!$(e.target).closest('input, a').length) showWhy($(this).data('id')); });
         $('#is-ranking-body').on('change', '.is-cmp', function () { toggleCompare($(this).val(), this.checked); });
         $('#is-rfq-body').on('change', '.is-rfq-pick', function () { rfqIds = $('.is-rfq-pick:checked').map(function () { return this.value; }).get(); loadRfq(); });
-        $('#is-assist-q').on('click', '.is-q', function () { askQuestion($(this).data('q')); });
-        aiChat('#is-chat', {
-            endpoint    : '/sourcing/ai/chat',
-            baseBody    : function () { var r = request(); return { itemId: r.itemId, quantity: r.quantity, requiredDate: r.requiredDate }; },
-            placeholder : 'Eigene Frage zur Empfehlung …',
-            suggestions : ['Warum ist der günstigste Lieferant nicht empfohlen?', 'Welche Daten fehlen für eine belastbare Empfehlung?', 'Worauf stützt sich der Kapazitäts-PASS?', 'Was sollte eine Anfrage klären?']
-        });
         $.when($.getJSON('/sourcing/config'), $.getJSON('/sourcing/items')).done(function (a, b) {
             cfg = a[0].data || {}; items = b[0].data || [];
             var mode = (cfg.dataSource || 'demo').toUpperCase();
@@ -107,7 +100,7 @@
     // ----- analysis -----
     function analyze() {
         var r = request(); if (!r.itemId) return;
-        $('#is-f-status').text('Analyse läuft …'); aiResult = null; answers = {}; activeQuestion = null;
+        $('#is-f-status').text('Analyse läuft …');
         $.getJSON('/sourcing/analysis?' + qs(r), function (res) {
             analysis = res.data;
             var s = analysis.summary;
@@ -117,7 +110,6 @@
             compare = defaultCompare();
             $('#is-f-status').html('<span class="is-st">' + s.passCount + ' PASS · ' + s.unknownCount + ' REVIEW · ' + s.failCount + ' FAIL</span> <span class="is-muted">' + new Date(analysis.request.analyzedAt).toLocaleTimeString() + ' · ' + analysis.candidates.length + ' Lieferanten</span>');
             renderAll();
-            if (!QUESTIONS.length) $.getJSON('/sourcing/ai/questions', function (r) { QUESTIONS = r.data || []; renderQuestions(); }); else renderQuestions();
         }).fail(function (xhr) {
             analysis = null;
             $('#is-f-status').text('Analyse fehlgeschlagen: ' + ((xhr.responseJSON && xhr.responseJSON.message) || xhr.status));
@@ -319,42 +311,7 @@
             '<div class="is-cols">' +
             '<div class="is-block"><div class="is-block-title">Geprüfte Fakten</div>' + list(facts) + '</div>' +
             '<div class="is-block"><div class="is-block-title">Berechnetes Ergebnis</div>' + calcHtml + '</div>' +
-            '<div class="is-block is-block-ai"><div class="is-block-title">AI Interpretation</div><div id="is-ai-box">' + aiHtml() + '</div></div>' +
             '<div class="is-block"><div class="is-block-title">Fehlende Evidenz</div>' + list(miss) + '</div></div>');
-    }
-    // ----- Assistant: FIXED questions (no free text). Answers: Empfehlung / Belege / QUELLEN / Offen. -----
-    var QUESTIONS = [];            // /sourcing/ai/questions
-    var answers = {};              // questionId -> rendered answer html (per analysis)
-    var activeQuestion = null;
-    function aiHtml() {
-        if (activeQuestion && answers[activeQuestion]) return answers[activeQuestion];
-        if (cfg && !cfg.aiEnabled) return '<div class="cm-events-empty">Der Assistent ist auf diesem Server deaktiviert. Geprüfte Fakten, Berechnetes Ergebnis und Fehlende Evidenz stehen für sich.</div>';
-        return '<div class="cm-events-empty">Eine Frage oben wählen. Antworten nennen Quellen und offene Punkte; die KI ändert kein technisches Ergebnis.</div>';
-    }
-    function renderQuestions() {
-        $('#is-assist-q').html(QUESTIONS.map(function (q) {
-            return '<button type="button" class="button is-q' + (q.id === activeQuestion ? ' is-q-on' : '') + '" data-q="' + esc(q.id) + '"' + (cfg && !cfg.aiEnabled && !q.deterministic ? ' disabled' : '') + '>' + esc(q.text) + '</button>';
-        }).join(''));
-    }
-    function loadingHtml(text) { return '<div class="cm-loading"><div class="cm-loading-bar"></div><div>' + esc(text) + '</div></div>'; }
-    function askQuestion(id) {
-        activeQuestion = id; renderQuestions();
-        if (answers[id]) { $('#is-ai-box').html(answers[id]); return; }
-        var q = QUESTIONS.filter(function (x) { return x.id === id; })[0];
-        $('#is-assist-q .is-q').prop('disabled', true);
-        $('#is-ai-box').html(loadingHtml(q && q.deterministic ? 'Antwort wird geprüft …' : 'Assistent prüft deterministische Analyse, Quellen und offene Punkte … ca. 20 s'));
-        var body = request(); body.questionId = id;
-        $.ajax({ url: '/sourcing/ai/ask', method: 'POST', contentType: 'application/json', dataType: 'json', data: JSON.stringify(body) }).done(function (res) {
-            var d = res.data, i = d.insight;
-            answers[id] = '<div class="is-ans-q">' + esc(d.question) + '</div><div class="is-ans-main">' + esc(i.answer) + '</div>' +
-                (i.evidence.length ? '<div class="is-ai-sub">Belege</div>' + list(i.evidence.map(function (x) { return '<li>' + esc(x) + '</li>'; })) : '') +
-                '<div class="is-ai-sub">Quellen</div><div>' + (i.sources.length ? i.sources.map(function (x) { return '<span class="is-src is-src-' + (x === 'Prototype / Local' ? 'proto' : x === 'Similarity Prototype' ? 'sim' : 'fm') + '">' + esc(x) + '</span>'; }).join('') : '<span class="is-muted">keine</span>') + '</div>' +
-                '<div class="is-ai-sub">Offen / REVIEW</div>' + (i.openItems.length ? list(i.openItems.map(function (x) { return '<li>' + esc(x) + '</li>'; })) : '<div class="is-muted">nichts offen</div>') +
-                '<div class="cm-case-note">' + (d.deterministic ? 'Feste Antwort, kein KI-Aufruf: dafür gibt es keine Datenquelle.' : 'AI Interpretation – kein technisches Urteil · ' + esc(d.model || d.provider) + ' · ' + (d.cached ? 'cached' : 'live, ' + Math.round((d.latencyMs || 0) / 1000) + ' s') + ' · Engine-Empfehlung unverändert: ' + esc(d.recommendedName || 'none')) + '</div>';
-            $('#is-ai-box').html(answers[id]);
-        }).fail(function (xhr) {
-            $('#is-ai-box').html('<div class="cm-events-empty">' + esc((xhr.responseJSON && xhr.responseJSON.message) || 'Antwort konnte nicht erzeugt werden.') + '</div>');
-        }).always(function () { renderQuestions(); });
     }
     function showWhy(id) { selectedWhy = id; renderWhy(); }
 

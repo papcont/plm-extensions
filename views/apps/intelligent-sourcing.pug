@@ -4,9 +4,7 @@ block head
 
     link(rel='stylesheet', href='/stylesheets/apps/condition-monitoring.css')
     link(rel='stylesheet', href='/stylesheets/apps/intelligent-sourcing.css')
-    link(rel='stylesheet', href='/stylesheets/apps/ai-chat.css')
 
-    script(src='/javascripts/apps/ai-chat.js')
     script(src='/javascripts/apps/intelligent-sourcing.js')
 
 block body
@@ -69,8 +67,6 @@ block body
                 span.cm-pipe-arrow →
                 span Ergebnis PASS · REVIEW · FAIL
                 span.cm-pipe-arrow →
-                span.cm-pipe-ai KI-Erklärung (nur auf Klick)
-                span.cm-pipe-arrow →
                 span Mensch entscheidet
 
             #is-steps
@@ -101,11 +97,6 @@ block body
 
             #is-why.surface-level-2
                 .is-step-label 5 · Warum diese Empfehlung?
-                .is-assist
-                    .is-assist-title Fragen an den Assistenten
-                    #is-assist-q.is-assist-q
-                    .cm-ai-note AI Interpretation – nur auf Klick. Der Assistent erklärt das deterministische Ergebnis und erfindet keine Daten.
-                    #is-chat
                 #is-why-body
 
             #is-history.surface-level-2

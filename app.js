@@ -106,7 +106,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
             .map(function(a) { const ids = settings.common.workspaceIds || {}; return { id : a.id, kind : a.kind || 'create', title : a.title, field : (a.link && a.link.field) || a.field, imageFields : a.imageFields || [], toWsId : Number(ids[a.to]), wsIds : a.from.map(function(r) { return Number(ids[r]); }).filter(Boolean) }; })
             .filter(function(a) { return a.toWsId; }),
         apps : require('./settings/catalog').apps
-            .filter(function(a) { return a.context && a.context.roles.length && platform.enabledApps.has(a.id); })
+            .filter(function(a) { return a.context && a.context.roles.length && platform.enabledApps.has(a.id) && !a.coveredByHome; })
             .map(function(a) { return { route : a.route, title : a.title, tabs : a.context.tabs || [], assembly : a.context.assembly === true, wsIds : a.context.roles.map(function(r) { return Number((settings.common.workspaceIds || {})[r]); }).filter(Boolean) }; })
     };
     console.log(' Platform: ' + (platform.compat ? 'Kompatibilitätsmodus (keine exports.modules)' : 'Module ' + platform.modules.join(', ')) + ' - ' + platform.enabledApps.size + ' Apps frei');
@@ -325,7 +325,7 @@ function removeDisabledServicesFromMenu(menu, server, platform) {
                 let catalogApp = platform && !platform.compat ? require('./settings/catalog').apps.find(function(a) { return a.route === '/' + url; }) : null;
                 let enabled    = catalogApp ? platform.enabledApps.has(catalogApp.id) : (platform && !platform.compat ? false : !!server.servicesEnabled[url]);
 
-                if(!enabled) {
+                if(!enabled || (catalogApp && catalogApp.coveredByHome)) {   // von der Startseite abgedeckt: nicht mehr im Menü, Route bleibt
                     category.commands.splice(index, 1); 
                 }
                     

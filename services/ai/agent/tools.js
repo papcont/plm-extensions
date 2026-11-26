@@ -40,6 +40,11 @@ const TOOLS = [
       input_schema : { type : 'object', additionalProperties : false, required : ['link'], properties : { link : linkProp } } },
     { name : 'get_sourcing', description : 'Lieferanten und Herstellerteile des Items.',
       input_schema : { type : 'object', additionalProperties : false, required : ['link'], properties : { link : linkProp } } },
+    // KI-Funktionen der Erweiterungen laufen über Harmonia (26.11.2026): die Werkzeuge liefern nur die deterministischen Daten
+    { name : 'get_asset_condition', description : 'Zustand eines überwachten Assets (Zustandsüberwachung/Predictive Maintenance): Health-Score, Zustand, Sensorwerte gegen Baseline und Schwellen, Ereignisse, offener Maintenance Case. Deterministisch berechnet; du erklärst nur, erfindest keine Messwerte. Ohne gültiges Asset: Liste der überwachten Assets.',
+      input_schema : { type : 'object', additionalProperties : false, required : ['link'], properties : { link : linkProp } } },
+    { name : 'get_sourcing_analysis', description : 'Lieferantenauswahl (Intelligent Sourcing) für ein Teil: technische Prüfung PASS/FAIL/UNKNOWN, Rangfolge, Scores, Konflikte, fehlende Daten und die Empfehlung der Berechnung, dazu Regeln für deine Erklärung. Ohne gültige itemId: Liste der Items.',
+      input_schema : { type : 'object', additionalProperties : false, required : ['itemId'], properties : { itemId : { type : 'string', maxLength : 64, description : 'Sourcing-Item-ID, z. B. ITM-1001' }, quantity : { type : 'integer', minimum : 1, maximum : 10000000 }, requiredDate : { type : 'string', maxLength : 10, description : 'JJJJ-MM-TT' } } } },
     { name : 'check_data_quality', description : 'Prüft das Item gegen feste Datenqualitäts-Regeln. Die Befundliste sieht der Nutzer direkt; du erläuterst und priorisierst nur.',
       input_schema : { type : 'object', additionalProperties : false, required : ['link'], properties : { link : linkProp } } },
     { name : 'explain_problem', description : 'Sammelt, warum ein Schritt an einem Item scheitert oder etwas gesperrt ist: Zustand, Sperren, leere Pflichtfelder, angebotene Schritte, Definition und Skriptauszug des gefragten Schritts (maskiert), dazu erkannte Teile der FM-Meldung. Schreibt nichts.',

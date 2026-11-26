@@ -62,7 +62,7 @@ router.use(function(err, req, res, next) {                // Parser-Fehler (413/
 });
 
 // Werkzeuge je Anfrage nach gebuchten Modulen (PLAT-REV-011): Lieferanten-Reiter nur mit Modul supplier, Anlegen nur mit Aktionen
-const TOOL_MODULES = { get_sourcing : 'supplier' };
+const TOOL_MODULES = { get_sourcing : 'supplier', get_sourcing_analysis : 'supplier', get_asset_condition : 'iot' };
 function allowedTools(req) {
     const platform = req.app.locals.platform;
     return tools.TOOLS.filter(t => (!TOOL_MODULES[t.name] || !platform || platform.isModuleEnabled(TOOL_MODULES[t.name]))
@@ -516,6 +516,18 @@ function newProposal(t, proposal) {
 
 const SPECIAL = {
 
+    // Daten der früheren KI-Funktionen in Zustandsüberwachung und Intelligent Sourcing; erklären tut Harmonia selbst
+    get_asset_condition : async function(t, { link }) {
+        const dmsId = tools.parseLink(link).dmsId;
+        const read = (ws, id) => tools._fm(t.ctx, '/api/v3/workspaces/' + ws + '/items/' + id);   // mit den Rechten des Nutzers, nicht über den Admin-Zugang
+        const data = await require('./iot').assetCondition(t.req, dmsId, read);
+        return data || { hinweis : 'Dieses Item wird nicht überwacht.', ueberwachteAssets : require('./iot').monitoredAssets() };
+    },
+
+    get_sourcing_analysis : async function(t, input) {
+        return require('./sourcing').sourcingAnalysis(input);
+    },
+
     skill_laden : async function(t, { name }) {
         const platform = t.req.app.locals.platform;
         const skill = skills.loadSkill(name, platform && platform.isModuleEnabled, allowedTools(t.req).map(x => x.name));
@@ -770,7 +782,7 @@ function stepLabel(name) {
     return ({
         propose_memory : 'Notiz wird vorgeschlagen', get_start_page_options : 'Bausteine und Ansichten werden gesucht', propose_layout : 'Startseite wird vorbereitet', propose_form_fill : 'Formular wird vorbereitet', search_items : 'Suche in Fusion Manage', get_item : 'Item wird gelesen', get_bom : 'Stückliste wird gelesen',
         get_where_used : 'Verwendung wird ermittelt', get_change_processes : 'Change-Prozesse werden gelesen', get_affected_items : 'Betroffene Items werden gelesen', get_workflow : 'Workflow wird gelesen',
-        get_relationships : 'Beziehungen werden gelesen', get_attachments : 'Dateien werden geprüft', get_sourcing : 'Lieferanten werden gelesen',
+        get_relationships : 'Beziehungen werden gelesen', get_attachments : 'Dateien werden geprüft', get_sourcing : 'Lieferanten werden gelesen', get_asset_condition : 'Zustand wird gelesen', get_sourcing_analysis : 'Lieferantenauswahl wird berechnet',
         check_data_quality : 'Datenqualität wird geprüft', propose_change : 'Änderungsvorschlag wird vorbereitet',
         skill_laden : 'Anleitung wird geladen', get_file_info : 'Dateien werden gesichtet', propose_attachment : 'Anhang wird vorbereitet', propose_item : 'Neuer Datensatz wird vorbereitet'
     })[name] || name;
