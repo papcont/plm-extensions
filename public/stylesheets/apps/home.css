@@ -655,3 +655,6 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 
 /* Karte "Startseite vorschlagen?" (Stufe 5) */
 .hm-layout-list { color : var(--c-ink); font-size : 12px; margin : 6px 0; padding-left : 18px; }
+/* Editor: Werkzeuge in einer eigenen Zeile oben im Baustein, damit sie Titel und "?" nicht verdecken */
+#hm-empty.hm-editing [data-block] { padding-top : 38px !important; }
+#hm-empty.hm-editing .hm-block-tools { left : 8px; justify-content : flex-end; right : 8px; top : 7px; }
