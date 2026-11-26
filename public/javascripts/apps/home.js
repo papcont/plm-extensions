@@ -858,7 +858,7 @@ function homeHoverPreview() {
                     for(const app of apps) $('<button type="button" class="hm-link"></button>').text(shellName(app.title)).appendTo(list)
                         .on('click', function(e) { e.stopPropagation(); hide(); homeEmbed(app.href, app.title); });
                 }
-                box.css({ left : Math.min(r.right + 8, window.innerWidth - 248), top : Math.max(8, Math.min(r.top, window.innerHeight - 280)) }).removeClass('hidden');
+                box.removeClass('hidden').css({ left : Math.min(r.right + 8, window.innerWidth - 248), top : Math.max(8, Math.min(r.top, window.innerHeight - box.outerHeight() - 8)) });   // erst zeigen, dann Höhe messen
             });
             box.removeClass('hm-preview-facts').find('dl').remove();
             homeItemImage(link).then(function(url) {
@@ -873,12 +873,11 @@ function homeHoverPreview() {
     $(document).on('scroll click', hide);
 }
 
-// Erweiterungen, die dieses Item direkt öffnen (Katalog wie "Weiterarbeiten in …"); bei Einzelteilen ohne Baugruppen-Apps, höchstens 4
+// Erweiterungen, die dieses Item direkt öffnen (Katalog wie "Weiterarbeiten in …"), vollständig; bei Einzelteilen ohne Baugruppen-Apps
 function homeItemApps(link, bom) {
     const split = String(link).split('/'), wsId = Number(split[4]);
     return (typeof shell !== 'undefined' && shell.apps || [])
         .filter(function(app) { return app.wsIds.includes(wsId) && !(app.assembly && bom === 0); })
-        .slice(0, 4)
         .map(function(app) { return { title : app.title, href : app.route + '?wsId=' + split[4] + '&dmsId=' + split[6] }; });
 }
 
