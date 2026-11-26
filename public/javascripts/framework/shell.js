@@ -4,6 +4,11 @@
 
 let shellContext = '';
 
+// Eingebettet in die Startseite (?embed=1, gleiche Herkunft): eigene Kopfleiste ausblenden (CSS html.shell-embedded),
+// Items öffnet die Startseite außen (Design-Review 26.11.2026)
+const shellEmbedded = new URLSearchParams(document.location.search).get('embed') === '1' && window.parent !== window;
+if(shellEmbedded) document.documentElement.classList.add('shell-embedded');
+
 // Sprache der eigenen Oberfläche (Shell, Startseite, Harmonia), je Browser gemerkt; Framework-Panels bleiben unverändert
 function shellLang() { try { return localStorage.getItem('ui-lang') === 'en' ? 'en' : 'de'; } catch(e) { return 'de'; } }
 function shellT(de, en) { return shellLang() === 'en' && en ? en : de; }
@@ -44,6 +49,16 @@ $(document).ready(function() {
     if(!elemToolbar.length || $('body').hasClass('addin') || typeof shell === 'undefined') return;
 
     $('<span id="shell-tenant"></span>').insertAfter('#header-title').text(tenant).attr('title', 'Mandant');
+
+    // Titel "Startseite" führt immer zur leeren Startseite zurück (Design-Review 26.11.2026)
+    if(shell.home) $('#header-title').off('click').addClass('shell-home-link')   // ersetzt reloadPage() des Framework-Titels
+       .attr({ role : 'link', tabindex : 0, title : 'Zur Startseite', 'data-en-title' : 'To the start page' })
+        .on('click keydown', function(e) {
+            if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            if(typeof homeShowStart === 'function') homeShowStart();
+            else document.location.href = '/home?theme=' + theme;
+        });
 
     // Schalter Hell/Dunkel und DE/EN vor dem Profilbild (Design-Review 26.11.2026)
     const elemPrefs = $('<div id="shell-prefs"></div>');
@@ -145,6 +160,7 @@ $(document).ready(function() {
 // Item öffnen: die Startseite öffnet es bei sich (shellOpenItem), jede andere App springt zur Startseite
 function shellOpen(link) {
     if(typeof shellOpenItem === 'function') return shellOpenItem(link);
+    try { if(shellEmbedded && typeof window.parent.homeOpenItem === 'function') { window.parent.homeCloseEmbed(); return window.parent.homeOpenItem(link); } } catch(e) {}
     const split = link.split('/');
     if(shell.home) document.location.href = '/home?wsId=' + split[4] + '&dmsId=' + split[6] + '&theme=' + theme;
 }

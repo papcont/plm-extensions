@@ -60,3 +60,16 @@ Dazu kamen Wünsche:
 - **Deaktivierte Shell-Knöpfe:** Sie waren unsichtbar (Framework-Regel `.dark-theme .button.disabled` mit `!important`) und sind jetzt gedämpft sichtbar.
 - **Bestätigungsleiste:** Sie kürzt den Text, statt überzulaufen. Solange sie sichtbar ist, weichen Hinweis, Auswahl, Lesezeichen und FM-Link.
 - **„Dringend“:** Die neue Reihenfolge ist aktiv (eskaliert, Meilenstein kritisch nach Fälligkeit, dann neueste).
+
+## Nachtrag 2: Startseite als Ausgangspunkt, Erweiterungen eingebettet (26.11.2026)
+
+- **„Startseite“ im Kopf:** führt zur leeren Startseite zurück, ohne Neuladen. Der Framework-Klick (`reloadPage`) wird auf der Startseite ersetzt. Browser-Zurück funktioniert dabei mit.
+- **Erweiterungen:** als Kacheln mit Symbol und Kurzbeschreibung auf der leeren Startseite, gruppiert wie im Startmenü (nur freigeschaltete Apps). Ein Klick öffnet die Erweiterung **eingebettet** zwischen Listen und Harmonia; die Leiste darüber hat „← Zurück“ und „In neuem Tab öffnen“.
+- **Einbettung:** über `?embed=1`. Die eingebettete App blendet ihre Kopfleiste aus und verschiebt ihre Seite um die Kopfleistenhöhe nach oben; eine Anpassung je App ist nicht nötig. Öffnet die eingebettete App ein Item, öffnet es die Startseite außen.
+- **„Weiterarbeiten in …“:** öffnet auf der Startseite ebenfalls eingebettet. Strg- bzw. Mittelklick öffnet weiterhin einen neuen Tab.
+- **Buttons:** Text überall mittig (vorher oben in „Briefing von Harmonia“), Formularzeile entzerrt, „Datei …“ heißt jetzt „Datei hochladen“.
+- **Live geprüft:**
+  - Supplier Package Center eingebettet ohne zweite Kopfleiste;
+  - MBOM über „Weiterarbeiten in …“ eingebettet;
+  - Zurück zum Item, dann „Startseite“ zur leeren Seite;
+  - Button-Text 4,5/4,5 px.

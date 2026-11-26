@@ -108,3 +108,12 @@
 #shell-theme .shell-theme-knob { align-items : center; color : #0d1724; display : flex; justify-content : center; }
 #shell-theme .shell-theme-knob .moon, #shell-theme[aria-checked='true'] .shell-theme-knob .sun { display : none; }
 #shell-theme[aria-checked='true'] .shell-theme-knob .moon { display : block; color : #0d1724; }
+
+/* Titel als Weg zur Startseite */
+#header-title.shell-home-link { cursor : pointer; }
+#header-title.shell-home-link:hover { text-decoration : underline; text-underline-offset : 3px; }
+#header-title.shell-home-link:focus-visible { outline : 2px solid var(--c-accent, #61A2F4); outline-offset : 2px; }
+/* Eingebettet in die Startseite: eigene Kopfleiste weg, Seite um deren Höhe nach oben (Inhalte sind absolut unter der Kopfleiste positioniert) */
+html.shell-embedded #header { display : none !important; }
+html.shell-embedded body { height : calc(100% + 68px); position : relative; top : -68px; }
+html.shell-embedded body.fusion-theme { height : calc(100% + 50px); top : -50px; }

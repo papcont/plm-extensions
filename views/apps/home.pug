@@ -61,7 +61,20 @@ block body
                     section.hm-brief-box.hm-brief-wide(aria-labelledby='hm-brief-recent-h')
                         h2#hm-brief-recent-h(data-en='Recently viewed') Zuletzt angesehen
                         .hm-carousel#hm-brief-recent
+                    //- Erweiterungen, die ohne Item sinnvoll sind (aus dem Startmenü), öffnen eingebettet in der Mitte
+                    section.hm-brief-box.hm-brief-wide(aria-labelledby='hm-brief-apps-h')
+                        h2#hm-brief-apps-h(data-en='Extensions') Erweiterungen
+                        #hm-brief-apps
                     p.hm-note.hm-brief-tip(data-en='Find any item with the search above (Ctrl+K).') Jedes Item findest du oben über die Suche (Strg+K).
+
+                //- Eingebettete Erweiterung zwischen Listen und Harmonia
+                #hm-embed.hidden
+                    .hm-embed-bar
+                        button#hm-embed-back.hm-link(type='button' data-en='← Back') ← Zurück
+                        span#hm-embed-title
+                        span.hm-grow
+                        a#hm-embed-tab.hm-link(target='_blank' rel='noopener' data-en='Open in new tab') In neuem Tab öffnen
+                    iframe#hm-embed-frame(title='Erweiterung')
 
                 #hm-item.hidden
                     header#hm-head
@@ -122,7 +135,7 @@ block body
                     label.hm-sr(for='hm-input') Frage an Harmonia
                     textarea#hm-input(rows='2' maxlength='4000' placeholder='Frage an Harmonia …' data-en-placeholder='Ask Harmonia …')
                     .hm-form-row
-                        button#hm-attach.hm-link(type='button' title='Foto oder Dokument hinzufügen: JPG, PNG, PDF, Word, Excel (auch Ziehen oder Einfügen)') Datei …
+                        button#hm-attach.hm-link(type='button' title='Foto oder Dokument hinzufügen: JPG, PNG, PDF, Word, Excel (auch Ziehen oder Einfügen)' data-en='Upload file') Datei hochladen
                         input#hm-file.hm-sr(type='file' accept='image/*,application/pdf,.docx,.xlsx' tabindex='-1' aria-hidden='true')
                         span.hm-grow
                         label.hm-deep

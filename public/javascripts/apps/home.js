@@ -217,7 +217,7 @@ $(function() {
     $('#hm-back').on('click', function() { if(homeBack.length) window.history.back(); });
     window.addEventListener('popstate', function(e) {
         const link = e.state && e.state.link;
-        if(!link) return;
+        if(!link) { homeShowStart('history'); return; }
         if(homeBack.length && homeBack[homeBack.length - 1].link === link) homeBack.pop();
         homeOpenItem(link, 'history');
     });
@@ -229,7 +229,78 @@ function homeRenderBack() {
 }
 
 // Die Shell-Suche öffnet Treffer hier statt neu zu laden
-function shellOpenItem(link) { homeOpenItem(link); }
+function shellOpenItem(link) { homeCloseEmbed(); homeOpenItem(link); }
+
+// Zur leeren Startseite (Titel "Startseite" in der Kopfleiste, Zurück im Browser)
+function homeShowStart(via) {
+    homeCloseEmbed();
+    homeLink = ''; homeBack = []; homeRenderBack();
+    $('#hm-item').addClass('hidden'); $('#hm-empty').removeClass('hidden');
+    if(via !== 'history') window.history.pushState({ start : true }, '', '/home?theme=' + theme);
+    shellSetContext('');
+    homeBriefing();
+}
+
+// ---------- Erweiterungen eingebettet (Design-Review 26.11.2026) ----------
+// Kacheln aus dem Startmenü (nur freigeschaltete Apps, ohne die Startseite selbst), gruppiert wie im Menü
+function homeRenderApps() {
+    const box = $('#hm-brief-apps').empty();
+    const groups = [];
+    const walk = function(node, group) {
+        if(Array.isArray(node)) return node.forEach(function(n) { walk(n, group); });
+        if(!node || typeof node !== 'object') return;
+        const url = node.url || node.link;
+        if(url && node.title && !/^\/home\b/.test(url)) {
+            let g = groups.find(function(x) { return x.title === group; });
+            if(!g) groups.push(g = { title : group, apps : [] });
+            g.apps.push({ title : node.title, url : url, icon : node.icon || 'icon-tiles', subtitle : node.subtitle || '' });
+        }
+        for(const key of Object.keys(node)) if(typeof node[key] === 'object') walk(node[key], node.label || node.title || group);
+    };
+    walk(typeof menu !== 'undefined' ? menu : [], '');
+    for(const g of groups) {
+        if(g.title) $('<h3 class="hm-apps-group"></h3>').text(g.title).appendTo(box);
+        const row = $('<div class="hm-carousel hm-apps"></div>').appendTo(box);
+        for(const app of g.apps) {
+            const tile = $('<button type="button" class="hm-tile hm-app-tile"></button>').attr('title', app.subtitle ? app.title + ' – ' + $('<div>').html(app.subtitle).text() : app.title).appendTo(row)
+                .on('click', function() { homeEmbed(app.url, app.title); });
+            $('<span class="hm-tile-pic"></span>').append($('<span class="icon"></span>').addClass(app.icon)).appendTo(tile);
+            $('<span class="hm-tile-title"></span>').text(app.title).appendTo(tile);
+            if(app.subtitle) $('<span class="hm-tile-ws"></span>').text($('<div>').html(app.subtitle).text()).appendTo(tile);
+        }
+    }
+    if(!groups.length) $('<p class="hm-note"></p>').text(shellT('Keine Erweiterungen freigeschaltet.', 'No extensions enabled.')).appendTo(box);
+}
+
+let homeEmbedFrom = null;   // 'item' oder 'start': wohin "Zurück" führt
+function homeEmbed(url, title) {
+    const full = url + (url.indexOf('?') < 0 ? '?' : '&') + 'theme=' + theme + '&embed=1';
+    homeEmbedFrom = $('#hm-item').hasClass('hidden') ? 'start' : 'item';
+    $('#hm-empty, #hm-item').addClass('hidden');
+    $('#hm-embed').removeClass('hidden');
+    $('#hm-embed-title').text(title);
+    $('#hm-embed-tab').attr('href', url + (url.indexOf('?') < 0 ? '?' : '&') + 'theme=' + theme);
+    $('#hm-embed-frame').attr('src', full);
+    $('#shell-open-menu').hide();
+}
+
+function homeCloseEmbed() {
+    if($('#hm-embed').hasClass('hidden')) return;
+    $('#hm-embed').addClass('hidden');
+    $('#hm-embed-frame').attr('src', 'about:blank');
+    if(homeEmbedFrom === 'item' && homeLink) $('#hm-item').removeClass('hidden'); else $('#hm-empty').removeClass('hidden');
+}
+
+$(function() {
+    homeRenderApps();
+    $('#hm-embed-back').on('click', homeCloseEmbed);
+    // "Weiterarbeiten in …" öffnet auf der Startseite eingebettet; Strg/Mittelklick bleibt ein neuer Tab
+    $(document).on('click', '#shell-open-menu a[href]', function(e) {
+        if(e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1 || $(this).attr('href') === '#') return;
+        e.preventDefault();
+        homeEmbed($(this).attr('href').replace(/[?&]theme=[^&]*/, '').replace(/\?$/, ''), $(this).text());
+    });
+});
 
 function homeHideHistory() {
     $('#hm-history').addClass('hidden');

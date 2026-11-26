@@ -409,3 +409,23 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 .hm-body .panel-header .panel-search { box-sizing : border-box; height : 26px; }
 #hm-list .hm-list-panel.collapsed { height : 38px; }
 #hm-main .panel-controls > .panel-search { box-sizing : border-box; height : 26px; }   /* Suchfeld wie die Knöpfe daneben (Framework setzt 24px spezifischer) */
+
+/* Buttons entzerren: Text in allen eigenen Buttons mittig, Formularzeile mit Abstand (Design-Review 26.11.2026) */
+.hm-keep, .hm-go, .hm-why-ask, .hm-ask, .hm-brief-head button { align-items : center; display : inline-flex; justify-content : center; line-height : 1; }
+.hm-form-row { gap : 12px; }
+.hm-deep { gap : 6px; margin-right : 4px; white-space : nowrap; }
+
+/* Erweiterungen als Kacheln */
+#hm-brief-apps { display : flex; flex-direction : column; gap : 6px; }
+.hm-apps-group { color : var(--c-faint); font-size : 11px; font-weight : 600; letter-spacing : 0.04em; margin : 6px 0 0; text-transform : uppercase; }
+.hm-app-tile { flex-basis : 150px; }
+.hm-app-tile .hm-tile-pic { color : var(--c-accent); height : 56px; }
+.hm-app-tile .hm-tile-pic .icon { font-size : 28px; }
+.hm-app-tile .hm-tile-ws { display : -webkit-box; -webkit-line-clamp : 2; -webkit-box-orient : vertical; white-space : normal; }
+
+/* Eingebettete Erweiterung in der Mitte */
+#hm-embed { display : flex; flex : 1; flex-direction : column; min-height : 0; }
+#hm-embed.hidden { display : none; }
+.hm-embed-bar { align-items : center; background : var(--c-paper); border-bottom : 1px solid var(--c-line); box-sizing : border-box; display : flex; font-size : 13px; gap : 12px; height : 42px; padding : 0 14px; }
+#hm-embed-title { color : var(--c-ink); font-weight : 600; }
+#hm-embed-frame { background : var(--c-canvas); border : 0; flex : 1; min-height : 0; width : 100%; }
