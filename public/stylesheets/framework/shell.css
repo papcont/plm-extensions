@@ -117,3 +117,6 @@
 html.shell-embedded #header { display : none !important; }
 html.shell-embedded body { height : calc(100% + 68px); position : relative; top : -68px; }
 html.shell-embedded body.fusion-theme { height : calc(100% + 50px); top : -50px; }
+/* Weiterarbeiten in … / Erstellen …: helles Blau, sobald es etwas gibt; ohne Angebot bleiben sie blass (Regel oben) (Design-Review 26.11.2026) */
+#header #shell-open:not(.disabled), #header #shell-start:not(.disabled) { background : #1f6fc9 !important; border-color : #4a8fdc !important; color : #ffffff !important; }
+#header #shell-open:not(.disabled):hover, #header #shell-start:not(.disabled):hover { background : #2b7fdc !important; }

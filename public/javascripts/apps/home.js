@@ -309,10 +309,47 @@ function homeEmbed(url, title) {
     $('#hm-embed-tab').attr('href', url + (url.indexOf('?') < 0 ? '?' : '&') + 'theme=' + theme);
     $('#hm-embed-frame').attr('src', full);
     $('#shell-open-menu').hide();
+    homeEmbedAsks(true);
+}
+
+// Was in der eingebetteten App zu sehen ist, als kurze Textfassung für Harmonia (nur sichtbare Elemente, gekürzt).
+// Die App gehört zur selben Herkunft; Eingabewerte gehen nicht mit, nur Beschriftungen.
+function homeEmbedSnapshot() {
+    if($('#hm-embed').hasClass('hidden')) return undefined;
+    const frame = document.getElementById('hm-embed-frame');
+    const src = frame.getAttribute('src') || '';
+    const out = { title : $('#hm-embed-title').text().slice(0, 120), route : src.split('?')[0].slice(0, 80), query : (src.split('?')[1] || '').replace(/(^|&)(theme|embed)=[^&]*/g, '').replace(/^&/, '').slice(0, 200), text : '' };
+    try {
+        const d = frame.contentDocument, w = d.defaultView, lines = [], seen = new Set();
+        const vis = function(e) { const s = w.getComputedStyle(e); return e.offsetParent !== null && s.visibility !== 'hidden' && s.display !== 'none'; };
+        const add = function(prefix, text) { text = String(text || '').replace(/\s+/g, ' ').trim(); if(!text || text.length > 160 || seen.has(prefix + text)) return; seen.add(prefix + text); lines.push(prefix + text); };
+        d.querySelectorAll('h1, h2, h3, .panel-title-main, .tab, [role=tab], .panel-header .panel-title').forEach(function(e) { if(vis(e)) add('Überschrift: ', e.textContent); });
+        d.querySelectorAll('button, .button, a[href], [role=button]').forEach(function(e) { if(vis(e)) add(e.classList.contains('disabled') || e.disabled ? 'Knopf (aus): ' : 'Knopf: ', e.textContent || e.title || e.getAttribute('aria-label')); });
+        d.querySelectorAll('label, .field-label, input[placeholder], select').forEach(function(e) { if(vis(e)) add('Feld: ', e.tagName === 'INPUT' ? e.placeholder : e.tagName === 'SELECT' ? (e.title || e.name || 'Auswahl') : e.textContent); });
+        d.querySelectorAll('.selected, [aria-selected=true]').forEach(function(e) { if(vis(e)) add('Ausgewählt: ', e.textContent); });
+        d.querySelectorAll('#message, .message, .no-data-text, .error').forEach(function(e) { if(vis(e)) add('Meldung: ', e.textContent); });
+        d.querySelectorAll('th').forEach(function(e) { if(vis(e)) add('Spalte: ', e.textContent); });
+        out.text = lines.join('\n').slice(0, 6000);
+    } catch(e) { out.text = ''; }
+    return out;
+}
+
+// Vorschläge im Harmonia-Bereich passend zur geöffneten Erweiterung; beim Schließen wieder die Item-Vorschläge
+let homeAsksDefault = null;
+function homeEmbedAsks(on) {
+    const box = $('#hm-log .hm-asks').first();
+    if(!box.length) return;
+    if(homeAsksDefault === null) homeAsksDefault = { hint : $('#hm-log .hm-hint').first().text(), asks : box.html() };
+    if(!on) { $('#hm-log .hm-hint').first().text(homeAsksDefault.hint); box.html(homeAsksDefault.asks); return; }
+    $('#hm-log .hm-hint').first().text(shellT('Fragen Sie zur geöffneten Erweiterung, zum Beispiel:', 'Ask about the open extension, for example:'));
+    box.empty();
+    for(const q of [shellT('Was kann ich hier tun?', 'What can I do here?'), shellT('Wie gehe ich Schritt für Schritt vor?', 'How do I proceed step by step?'), shellT('Erkläre, was ich gerade sehe.', 'Explain what I am looking at.')])
+        $('<button type="button" class="hm-ask"></button>').text(q).appendTo(box);
 }
 
 function homeCloseEmbed() {
     if($('#hm-embed').hasClass('hidden')) return;
+    homeEmbedAsks(false);
     $('#hm-embed').addClass('hidden');
     $('#hm-embed-frame').attr('src', 'about:blank');
     if(homeEmbedFrom === 'item' && homeLink) $('#hm-item').removeClass('hidden'); else $('#hm-empty').removeClass('hidden');
@@ -599,7 +636,7 @@ function homeSetSelection(selection) {
     if(!homeSelection) return;
     const label = homeMulti.length > 1 ? homeMulti.length + shellT(' Teile', ' parts') : homeSelection.title;
     $('#hm-sel-title').text(label).attr('title', homeMulti.length > 1 ? homeMulti.map(function(s) { return s.title; }).join('\n') : homeSelection.title);
-    // "Problem Report …" aus "Starten …" der Shell, falls für den Workspace des Teils vorhanden
+    // "Problem Report …" aus "Erstellen …" der Shell, falls für den Workspace des Teils vorhanden
     $('#hm-sel-stock').addClass('hidden');
     if(config.stockField) {
         const link = homeSelection.link;
@@ -1010,7 +1047,7 @@ function homeAgentEvents() {
     });
     homeLoadOpenOps();
 
-    $('.hm-ask').click(function() { homeAsk($(this).text()); });
+    $(document).on('click', '.hm-ask', function() { homeAsk($(this).text()); });
 
     $('#hm-form').on('submit', function(e) {
         e.preventDefault();
@@ -1043,7 +1080,7 @@ async function homeAsk(question) {
         const response = await fetch('/agent/chat', {
             method  : 'POST',
             headers : { 'Content-Type' : 'application/json' },
-            body    : JSON.stringify({ message : question, deep : $('#hm-deep').is(':checked'), lang : (typeof shellLang === 'function' ? shellLang() : 'de'), context : {
+            body    : JSON.stringify({ message : question, deep : $('#hm-deep').is(':checked'), lang : (typeof shellLang === 'function' ? shellLang() : 'de'), embed : homeEmbedSnapshot(), context : {
                 items : (homeCtx.open && homeLink ? [homeLink] : []).concat(homeCtx.items.map(function(i) { return i.link; })),
                 files : homeCtx.files.map(function(f) { return f.fileId; }) } })
         });

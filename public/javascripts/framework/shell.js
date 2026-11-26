@@ -133,7 +133,7 @@ $(document).ready(function() {
         });
     $('<div id="shell-open-menu" role="menu"></div>').appendTo('body').hide();
 
-    $('<div id="shell-start" class="button" role="button" tabindex="0" aria-haspopup="menu"></div>').insertAfter('#shell-open').text('Starten …').attr('data-en', 'Start …')
+    $('<div id="shell-start" class="button" role="button" tabindex="0" aria-haspopup="menu"></div>').insertAfter('#shell-open').text('Erstellen …').attr('data-en', 'Create …')
         .on('click keydown', function(e) {
             if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
             e.preventDefault();
@@ -201,7 +201,7 @@ function shellSetContext(link) {
         }).length + (assets !== null && !assets.length && createAction ? 1 : 0);
         const any = apps.length + reachable;
         $('#shell-open').toggleClass('disabled', any === 0).attr('aria-disabled', any === 0)
-            .attr('title', any ? 'Mit diesem Item in einer anderen Anwendung weiterarbeiten' : 'Keine passende Anwendung für das aktuelle Item');
+            .attr('title', any ? shellT('Mit diesem Item in einer anderen Anwendung weiterarbeiten', 'Continue with this item in another application') : shellT('Keine passende Anwendung für das aktuelle Item', 'No matching application for the current item'));
         for(const app of apps) {
             $('<a role="menuitem"></a>').appendTo(elemMenu).text(app.title)
                 .attr('href', app.route + '?wsId=' + split[4] + '&dmsId=' + split[6] + '&theme=' + theme);
@@ -244,12 +244,12 @@ function shellSetContext(link) {
             .fail(function() { assets = []; products = []; render(); });
     }
 
-    // "Starten …": Aktionen, deren Ausgangs-Workspace zum aktuellen Datensatz passt
+    // "Erstellen …": Aktionen, deren Ausgangs-Workspace zum aktuellen Datensatz passt
     const elemStart = $('#shell-start-menu').empty().hide();
     const actions   = !shellContext ? [] : (shell.start || []).filter(function(action) { return action.wsIds.includes(Number(split[4])); });
 
     $('#shell-start').toggleClass('disabled', actions.length === 0).attr('aria-disabled', actions.length === 0)
-        .attr('title', actions.length ? 'Aus diesem Datensatz einen neuen anlegen und verknüpfen' : 'Für den aktuellen Datensatz gibt es nichts zu starten');
+        .attr('title', actions.length ? shellT('Aus diesem Datensatz etwas Neues erstellen und verknüpfen', 'Create something new from this record and link it') : shellT('Für den aktuellen Datensatz lässt sich nichts erstellen', 'Nothing to create for the current record'));
 
     for(const action of actions) {
         $('<a role="menuitem" href="#"></a>').appendTo(elemStart).text(action.title).click(function(e) {
