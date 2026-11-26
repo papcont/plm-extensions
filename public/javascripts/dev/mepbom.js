@@ -3,6 +3,8 @@ let workspaces        = [];
 let paramsDetails     = {};
 let completionEvents  = { landing : false };
 let mappingTablesData = [];    // Stores relevant data of mapping tables managed in M/E Alignment application
+let mebomParts        = [];    // bomPartsList of the mechanical BOM
+let ecadLocations     = [];    // EPLAN BOM: [{ title, link, devices : [{ title, link, partNumber, quantity }] }]
 
 let wsConfig            = { items : {}, processes : {}, operations : {} };
 let bomPartsList        = [];
@@ -210,7 +212,7 @@ function setUIEvents() {
         $('body').removeClass('screen-main').addClass('screen-landing');
         $('#header-subtitle').html('').addClass('hidden');
     });    
-    $('#toggle-details').click(function() {
+    $('#toggle-details').click(function(e) {   // e fehlte: jeder Klick warf einen Fehler
         e.stopPropagation();
         $('body').toggleClass('no-details');
         $(this).toggleClass('toggle-on');
@@ -381,7 +383,7 @@ function openItem(link) {
             paramsPBOM.id                 = 'pbom';
             paramsPBOM.dragable           = false;
             paramsPBOM.dropable           = false;
-            paramsPBOM.editable           = true;
+            paramsPBOM.editable           = false;   // additions, quantities and removals are handled by savePBOM()
             paramsPBOM.afterCompletion    = function(id, data)    { afterPBOMCompletion(id, data); };
             paramsPBOM.additionalRequests = [ ];
 
@@ -407,6 +409,26 @@ function afterMEBOMCompletion(id, data) {
     $('#mebom-tbody .tree-item').each(function() { $(this).addClass('mcad-item'); });
 
     getMappingTablesData(data.dataAdditional);
+
+    mebomParts = data.bomPartsList || [];
+
+    if(config.ecadBOM.source === 'bom') {
+        insertMappingTableEntries();
+        insertECADBOMLocations(elemTBody, function() {
+            if($('#mebom-suggest-markers').length === 0) {
+                $('<div></div>').prependTo($('#mebom-controls'))
+                    .attr('id', 'mebom-suggest-markers')
+                    .addClass('button')
+                    .attr('title', 'Suggest Motor / Sensor / Control Element / Serial Number markers for items of the M/E BOM')
+                    .html('Suggest Markers')
+                    .click(function() { suggestMarkers(); });
+            }
+            setLeafItemsDragable();
+            treeInsertIconColumn('mebom');
+            if(settings['mebom'].collapseContents) collapseAllNodes('mebom');
+        });
+        return;
+    }
 
     console.log(mappingTablesData);
 
@@ -531,16 +553,212 @@ function insertMappingTableEntries() {
     });
 
 }
+// ECAD side from an EPLAN BOM in Items (config.ecadBOM.source = 'bom'): root -> location (+M1) -> device
+// Devices whose part number also exists in the mechanical BOM are anchors (class ecad-anchor)
+function insertECADBOMLocations(elemTBody, callback) {
+
+    $.get('/plm/bom-views-and-fields', { link : links.ecad }, function(responseViews) {
+
+        let view     = responseViews.data.find(view => view.name === config.ecadBOM.bomViewName) || {};
+        let qtyField = (view.fields || []).find(field => field.fieldId === 'QUANTITY');
+        let qtyId    = qtyField ? String(qtyField.viewDefFieldId) : '';
+        let params   = { link : links.ecad, depth : 2, revisionBias : config.ecadBOM.revisionBias || 'release' };
+
+        if(!isBlank(view.id)) params.viewId = view.id;
+
+        $.get('/plm/bom', params, function(response) {
+
+            let bom         = response.data;
+            let items       = {};
+            let partNumbers = mebomParts.map(part => part.partNumber);
+
+            for(let node of bom.nodes) items[node.item.urn] = node.item;
+
+            let getQuantity = function(edge) {
+                let field = edge.fields.find(field => field.metaData.link.split('/').pop() === qtyId);
+                return field ? Number(field.value) : 1;
+            }
+
+            ecadLocations = [];
+
+            for(let edgeLocation of bom.edges.filter(edge => edge.parent === bom.root)) {
+
+                let itemLocation = items[edgeLocation.child];
+                let location     = {
+                    title   : itemLocation.title.split(' - ').slice(1).join(' - ').split(' [REV')[0],
+                    link    : itemLocation.link,
+                    devices : []
+                }
+
+                genTreeRow('mebom', { title : 'Electrical ' + location.title, hasChildren : true, level : 1 }).appendTo(elemTBody).addClass('ecad-group');
+
+                for(let edge of bom.edges.filter(edge => edge.parent === edgeLocation.child)) {
+
+                    let item   = items[edge.child];
+                    let device = { title : item.title, link : item.link, partNumber : item.title.split(' - ')[0], quantity : getQuantity(edge) };
+
+                    device.isAnchor = partNumbers.includes(device.partNumber);
+                    location.devices.push(device);
+
+                    let elemRow = genTreeRow('mebom', { title : device.title, link : device.link, partNumber : device.partNumber, level : 2 })
+                        .appendTo(elemTBody)
+                        .addClass('ecad-device')
+                        .attr('data-quantity', device.quantity)
+                        .attr('data-location', location.title);
+
+                    if(device.isAnchor) elemRow.addClass('ecad-anchor').attr('title', 'Anchor: part exists in mechanical and electrical BOM');
+
+                }
+
+                ecadLocations.push(location);
+
+            }
+
+            callback();
+
+        });
+
+    });
+
+}
+// Marker suggestions (Items checkboxes as in the Asset model: MOTOR, SENSOR, CONTROL_ELEMENT, SERIAL_NUMBER, SPARE_WEAR)
+// Rules match item titles (EPLAN titles carry the device type); anchors and every detected device also get SERIAL_NUMBER.
+// The user confirms per item, markers are master data on the item and only need to be set once.
+// ponytail: title keyword rules; replace by EPLAN product group / FM classification once that data is transferred
+const markerFields       = ['MOTOR', 'SENSOR', 'CONTROL_ELEMENT', 'SERIAL_NUMBER', 'SPARE_WEAR'];
+const markerRulesDefault = {
+    MOTOR           : 'servomotor|\\bmotor\\b|getriebemotor',
+    SENSOR          : '\\bsensor\\b|näherungsschalter|lichtschranke|endschalter|drehgeber|encoder|kamera|lasermodul|thermostat',
+    CONTROL_ELEMENT : 'simatic|et 200|\\bcpu\\b|sinamics|i\\/o-insel|feldbus|io-link|sicherheitsschaltger|bedienpanel'
+};
+const markerExcludeDefault = 'kabel|leitung|unitronic|stecker|verteiler|adapter|halter|blech|schraube|mutter|card|cover|base-?unit|bu-typ';
+
+function suggestMarkers() {
+
+    let rules      = config.markerRules   || markerRulesDefault;
+    let exclude    = new RegExp(config.markerExclude || markerExcludeDefault, 'i');
+    let candidates = {};
+    let anchors    = [];
+
+    for(let location of ecadLocations) for(let device of location.devices) {
+        if(device.isAnchor) anchors.push(device.partNumber);
+        candidates[device.link] = { link : device.link, title : device.title, partNumber : device.partNumber, source : 'E ' + location.title };
+    }
+    for(let part of mebomParts) {
+        if(isBlank(candidates[part.link])) candidates[part.link] = { link : part.link, title : part.title, partNumber : part.partNumber, source : 'M' };
+        else candidates[part.link].source = 'M + ' + candidates[part.link].source;
+    }
+
+    let list = [];
+
+    for(let candidate of Object.values(candidates)) {
+        let title       = candidate.title.split(' [REV')[0];
+        let partNumber  = candidate.partNumber;
+        let suggestions = [];
+        if(!exclude.test(title)) for(let fieldId of Object.keys(rules)) if(new RegExp(rules[fieldId], 'i').test(title)) suggestions.push(fieldId);
+        if((suggestions.length > 0) || anchors.includes(partNumber)) suggestions.push('SERIAL_NUMBER');
+        if(suggestions.length > 0) list.push({ link : candidate.link, title : title, source : candidate.source, anchor : anchors.includes(partNumber), suggestions : suggestions });
+    }
+
+    $('#overlay').show();
+
+    let requests = [ $.get('/plm/sections', { wsId : links.mcad.split('/')[4] }) ];
+    for(let entry of list) requests.push($.get('/plm/details', { link : entry.link }));
+
+    Promise.all(requests).then(function(responses) {
+        $('#overlay').hide();
+        let sections = responses[0].data;
+        for(let index = 0; index < list.length; index++) {
+            let details = responses[index + 1].data;
+            list[index].current = {};
+            for(let fieldId of markerFields) list[index].current[fieldId] = (String(getSectionFieldValue(details.sections, fieldId, 'false')) === 'true');
+        }
+        list = list.filter(entry => entry.suggestions.some(fieldId => !entry.current[fieldId]));
+        showMarkerDialog(list, sections);
+    });
+
+}
+function showMarkerDialog(list, sections) {
+
+    $('#marker-dialog').remove();
+
+    let elemDialog = $('<div></div>').appendTo('body').attr('id', 'marker-dialog').addClass('surface-level-2')
+        .css({ position : 'fixed', top : '70px', left : '8%', right : '8%', bottom : '40px', 'z-index' : 1000, display : 'flex', 'flex-direction' : 'column', padding : '12px', 'box-shadow' : '0 4px 24px rgba(0,0,0,0.4)' });
+
+    let elemHeader = $('<div></div>').appendTo(elemDialog).css({ display : 'flex', gap : '8px', 'align-items' : 'center', 'margin-bottom' : '8px' });
+
+    $('<div></div>').appendTo(elemHeader).css({ flex : 1, 'font-weight' : 600 }).html('Marker suggestions (' + list.length + ' items) – checked markers will be set on the item');
+    $('<div></div>').appendTo(elemHeader).addClass('button').addClass('default').html('Apply').click(function() { applyMarkers(sections); });
+    $('<div></div>').appendTo(elemHeader).addClass('button').html('Close').click(function() { elemDialog.remove(); });
+
+    let elemTable = $('<table></table>').appendTo($('<div></div>').appendTo(elemDialog).css({ overflow : 'auto', flex : 1 })).css({ width : '100%', 'border-collapse' : 'collapse' });
+    let elemHead  = $('<tr></tr>').appendTo($('<thead></thead>').appendTo(elemTable));
+
+    for(let label of ['Item', 'Source'].concat(markerFields)) $('<th></th>').appendTo(elemHead).html(label).css({ 'text-align' : 'left', padding : '4px' });
+
+    if(list.length === 0) $('<tr><td colspan="7" style="padding:8px">No new marker suggestions.</td></tr>').appendTo(elemTable);
+
+    for(let entry of list) {
+        let elemRow = $('<tr></tr>').appendTo(elemTable).addClass('marker-row').attr('data-link', entry.link);
+        $('<td></td>').appendTo(elemRow).html(entry.title).css('padding', '4px');
+        $('<td></td>').appendTo(elemRow).html(entry.source + (entry.anchor ? ' (anchor)' : '')).css('padding', '4px');
+        for(let fieldId of markerFields) {
+            let elemInput = $('<input type="checkbox">').appendTo($('<td></td>').appendTo(elemRow)).attr('data-field-id', fieldId);
+            if(entry.current[fieldId]) elemInput.prop('checked', true).prop('disabled', true).attr('title', 'already set');
+            else if(entry.suggestions.includes(fieldId)) elemInput.prop('checked', true);
+        }
+    }
+
+}
+function applyMarkers(sections) {
+
+    let actions = [];
+
+    $('#marker-dialog .marker-row').each(function() {
+        let fields = [];
+        $(this).find('input:checked:not(:disabled)').each(function() {
+            let fieldId = $(this).attr('data-field-id');
+            fields.push({ fieldId : fieldId, value : true, type : 'checkbox', sectionId : getFieldSectionId(sections, fieldId) });
+        });
+        if(fields.length > 0) actions.push({ link : $(this).attr('data-link'), fields : fields });
+    });
+
+    if(actions.length === 0) { $('#marker-dialog').remove(); return; }
+
+    $('#overlay').show();
+
+    let chain  = Promise.resolve();
+    let errors = 0;
+
+    for(let action of actions) chain = chain.then(() => $.post('/plm/edit', action).then(response => { if(response.error) errors++; }));
+
+    chain.then(function() {
+        $('#overlay').hide();
+        $('#marker-dialog').remove();
+        showSuccessMessage('Markers', (actions.length - errors) + ' of ' + actions.length + ' items updated');
+        if(errors > 0) showErrorMessage('Markers', errors + ' items could not be updated');
+    });
+
+}
+// M/E BOM rows (mechanical items and EPLAN devices) can be dragged into the Process BOM, see addPBOMItem()
 function setLeafItemsDragable() {
 
-    $('#mebom-tbody .content-item.leaf').each(function() {
-    
-        let elemRow = $(this);
+    $('#mebom-tbody .content-item').not('.ecad-item').not('.ecad-group').each(function() {
 
-        elemRow.attr('draggable'  , 'true');
-        elemRow.attr('ondragstart', function() {});
-        elemRow.attr('ondragend'  , function() {});
-    
+        if(isBlank($(this).attr('data-link'))) return;
+        if($(this).attr('draggable') === 'true') return;
+
+        this.setAttribute('draggable', 'true');
+        this.addEventListener('dragstart', function(e) {
+            let elemRow = $(this);
+            e.dataTransfer.setData('text/plain', JSON.stringify({
+                link       : elemRow.attr('data-link'),
+                title      : elemRow.attr('data-title'),
+                partNumber : elemRow.attr('data-part-number'),
+                quantity   : Number(elemRow.attr('data-quantity')) || 1
+            }));
+        });
+
     });
 
 }
@@ -550,17 +768,165 @@ function setLeafItemsDragable() {
 // Process BOM Tree
 function afterPBOMCompletion(id, data) {
 
-    let elemControls = $('#pbom-actions');
+    let elemControls = $('#pbom-controls');
 
-    $('<div></div>').prependTo(elemControls)
-        .addClass('button')
+    if($('#pbom-save').length === 0) {
+
+        $('<div></div>').prependTo(elemControls)
+            .attr('id', 'pbom-save')
+            .addClass('button')
+            .addClass('default')
+            .html('Save')
+            .click(function() { savePBOM(); });
+
+        $('<div></div>').prependTo(elemControls)
+            .attr('id', 'pbom-match')
+            .addClass('button')
+            .attr('title', 'Find parts contained in both mechanical and electrical BOM (anchors) and propose the Process BOM')
+            .html('Match M/E')
+            .click(function() { matchMEP(); });
+
+        let elemDrop = document.getElementById('pbom');
+            elemDrop.addEventListener('dragover', function(e) { e.preventDefault(); });
+            elemDrop.addEventListener('drop', function(e) {
+                e.preventDefault();
+                try { addPBOMItem(JSON.parse(e.dataTransfer.getData('text/plain'))); } catch(error) { }
+            });
+
+    }
+
+    $('#pbom-tbody').children('.level-1').each(function() {
+        addPBOMRowControls($(this), $(this).attr('data-quantity'), 'saved');
+    });
+
+}
+// Match M/E: Process BOM = mechanical top level positions + additional EPLAN devices next to their anchor
+// (part contained in both BOMs) + the EPLAN location item for locations without anchor. Only missing positions are proposed.
+// ponytail: extras of anchors below top level are placed on the Process BOM top level as well (no new sub assemblies are created)
+function matchMEP() {
+
+    let getTotalE = function(partNumber) {
+        let total = 0;
+        for(let location of ecadLocations) for(let device of location.devices) if(device.partNumber === partNumber) total += device.quantity;
+        return total;
+    }
+
+    for(let part of mebomParts.filter(part => part.level === 1)) {
+        addPBOMItem({ link : part.link, title : part.title, partNumber : part.partNumber, quantity : part.quantity, source : 'M' }, true);
+    }
+
+    for(let location of ecadLocations) {
+
+        let anchors = location.devices.filter(device => device.isAnchor);
+
+        if(anchors.length === 0) {
+            addPBOMItem({ link : location.link, title : location.title, partNumber : '', quantity : 1, source : 'E ' + location.title + ' (no anchor)' }, true);
+            continue;
+        }
+
+        let anchorLabel = anchors.map(anchor => anchor.partNumber).join(', ');
+
+        for(let anchor of anchors) {
+            let totalM = mebomParts.filter(part => part.partNumber === anchor.partNumber).reduce((sum, part) => sum + Number(part.totalQuantity), 0);
+            let totalE = getTotalE(anchor.partNumber);
+            if(totalM !== totalE) {
+                $('#pbom-tbody').children('.level-1').filter(function() { return $(this).attr('data-part-number') === anchor.partNumber; })
+                    .addClass('pbom-warning')
+                    .find('.pbom-source').html('M ⚠ quantity M ' + totalM + ' / E ' + totalE);
+            }
+        }
+
+        for(let device of location.devices.filter(device => !device.isAnchor)) {
+            addPBOMItem({ link : device.link, title : device.title, partNumber : device.partNumber, quantity : device.quantity, source : 'E ' + location.title + ' → ' + anchorLabel }, true);
+        }
+
+    }
+
+}
+// Process BOM editing: positions are added to / changed in / removed from the first level of the Process BOM root
+function addPBOMItem(data, skipSaved) {
+
+    if(isBlank(data.link)) return;
+
+    let elemExisting = $('#pbom-tbody').children('.level-1').not('.pbom-removed').filter(function() {
+        return $(this).attr('data-link') === data.link;
+    }).first();
+
+    if(elemExisting.length > 0) {
+        if(skipSaved && !elemExisting.hasClass('pbom-new')) return;
+        let elemInput = elemExisting.find('input.pbom-qty');
+        elemInput.val(Number(elemInput.val()) + Number(data.quantity));
+        elemExisting.addClass('pbom-changed');
+        return;
+    }
+
+    let elemRow = genTreeRow('pbom', { title : data.title, link : data.link, partNumber : data.partNumber, level : 1 })
+        .appendTo($('#pbom-tbody'))
+        .addClass('pbom-new');
+
+    addPBOMRowControls(elemRow, data.quantity, data.source || 'manual');
+
+    $('#pbom-no-data').addClass('hidden');
+    $('#pbom-content').show();
+
+}
+function addPBOMRowControls(elemRow, quantity, source) {
+
+    $('<td></td>').appendTo(elemRow).addClass('pbom-source').html(source);
+
+    $('<input></input>').appendTo($('<td></td>').appendTo(elemRow))
+        .attr('type', 'number')
+        .addClass('pbom-qty')
+        .css('width', '60px')
+        .val(Number(quantity) || 1)
+        .click(function(e) { e.stopPropagation(); })
+        .change(function() { elemRow.addClass('pbom-changed'); });
+
+    $('<div></div>').appendTo($('<td></td>').appendTo(elemRow))
         .addClass('icon')
-        .addClass('icon-add')
-        .click(function() {
-            insertNewPBOMNode(null);
+        .addClass('icon-delete')
+        .attr('title', 'Remove from Process BOM')
+        .click(function(e) {
+            e.stopPropagation();
+            if(elemRow.hasClass('pbom-new')) elemRow.remove();
+            else elemRow.toggleClass('pbom-removed').css('opacity', elemRow.hasClass('pbom-removed') ? 0.4 : 1);
         });
 
-    
+}
+function savePBOM() {
+
+    let actions = [];
+
+    $('#pbom-tbody').children('.level-1').each(function() {
+
+        let elemRow  = $(this);
+        let quantity = Number(elemRow.find('input.pbom-qty').val()) || 1;
+
+        if(elemRow.hasClass('pbom-new')) {
+            actions.push(['/plm/bom-add', { linkParent : links.pbom, linkChild : elemRow.attr('data-link'), quantity : quantity }]);
+        } else if(elemRow.hasClass('pbom-removed')) {
+            actions.push(['/plm/bom-remove', { link : links.pbom, edgeId : elemRow.attr('data-edgeId') }]);
+        } else if(elemRow.hasClass('pbom-changed')) {
+            actions.push(['/plm/bom-update', { linkParent : links.pbom, linkChild : elemRow.attr('data-link'), edgeId : elemRow.attr('data-edgeId'), quantity : quantity }]);
+        }
+
+    });
+
+    if(actions.length === 0) return;
+
+    $('#overlay').show();
+
+    // sequential: parallel writes to the same BOM may collide on item numbers
+    let chain = Promise.resolve();
+    let errors = 0;
+
+    for(let action of actions) chain = chain.then(() => $.post(action[0], action[1]).then(response => { if(response.error) errors++; }));
+
+    chain.then(function() {
+        $('#overlay').hide();
+        if(errors > 0) showErrorMessage('Process BOM', errors + ' of ' + actions.length + ' changes could not be saved');
+        insertBOM(links.pbom, config.appEditor.panels.insertPBOM);
+    });
 
 }
 

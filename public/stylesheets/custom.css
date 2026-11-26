@@ -62,13 +62,6 @@ textarea:focus-visible,
 
 /*  FRAMEWORK-FIXES  ------------------------------------------------------------ */
 
-/* Touch-Targets: Icon-Buttons 32 -> 40px (Minimum-Trefferflaeche) */
-.button.icon {
-    height    : 40px;
-    line-height : 40px;
-    min-width : 40px;
-    width     : 40px;
-}
 /* 300ms-Tap-Delay auf Touch vermeiden */
 .button, .tile, .menu-command, a { touch-action : manipulation; }
 

@@ -4859,9 +4859,9 @@ function insertGridGroup(id, title) {
         .click(function() {
             $(this).toggleClass('collapsed');
             if($(this).hasClass('collapsed')) {
-                $(this).parent().nextUntil('.table-group').addClass('hidden');
+                $(this).parent().nextUntil('.table-group').addClass('group-collapsed');   // not 'hidden': saveGridData removes hidden rows in PLM
             } else {
-                $(this).parent().nextUntil('.table-group').removeClass('hidden');
+                $(this).parent().nextUntil('.table-group').removeClass('group-collapsed');
             }
         });
 
@@ -5103,7 +5103,7 @@ function saveGridData(id) {
     elemTBody.children('.changed').each(function() {
 
         let elemRow = $(this);
-        let rowId   = elemRow.attr('data-link').split('/').pop();
+        let rowId   = (elemRow.attr('data-link') || '').split('/').pop();   // new rows have no link yet
 
         if(!elemRow.hasClass('new')) {
 
@@ -5160,7 +5160,11 @@ function saveGridData(id) {
         }
 
         if(!isBlank(settings[id].afterSave)) settings[id].afterSave(id);
-        
+
+    }).catch(function(error) {   // a failed request must not leave the overlay open
+        console.error(error);
+        $('#overlay').hide();
+        showErrorMessage('Error when saving', 'Not all changes could be saved, please reload the page and check the list');
     });
 
 }
@@ -5198,7 +5202,7 @@ function gridFilterRows(id, filters) {
     if(isBlank(filters)) return result;
 
     let elemTBody = $('#' + id + '-tbody');
-        elemTBody.children('.hidden').removeClass('hidden');
+        elemTBody.children('.filtered-out').removeClass('filtered-out');   // not 'hidden': saveGridData removes hidden rows in PLM
 
     elemTBody.children().each(function() {
 
@@ -5216,7 +5220,7 @@ function gridFilterRows(id, filters) {
 
         }
 
-        if(!visible) elemRow.addClass('hidden'); else result.push(elemRow);
+        if(!visible) elemRow.addClass('filtered-out'); else result.push(elemRow);
 
     });
 
@@ -5282,7 +5286,7 @@ function gridResetSelection(id, unhideAll) {
     $('#' + id).find('.selected').removeClass('selected');
     $('#' + id).find('.highlighted').removeClass('highlighted');
 
-    if(unhideAll) $('#' + id + '-tbody').children('.hidden').removeClass('hidden');
+    if(unhideAll) $('#' + id + '-tbody').children('.filtered-out').removeClass('filtered-out');
 
 }
 

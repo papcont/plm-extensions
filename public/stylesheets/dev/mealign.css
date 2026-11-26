@@ -4,17 +4,22 @@
 
     --border-landing-h : 36px;
     --border-landing-v : 18px;
-    --border-h         : 26px;
+    --border-h         : 12px;
     --border-v         : 18px;
 
     --width-search : 500px;
 
 
-    --width-mcad    : 500px;
-    --width-ecad    : 600px;
-    --width-details : 380px;
+    /* both BOMs equally wide so the center column (viewer, instance lists, Process BOM) sits in the middle and gets the rest:
+       1366px -> BOMs 365px / center ~590px, 1536px (1920 at 125%) -> 428px / ~630px, 1705px -> 491px / ~675px, 1920px -> 500px / ~870px;
+       narrow windows: 1000px -> 260px / ~430px, 900px -> 260px / ~330px (the BOMs scroll sideways, header switches hide them) */
+    --width-mcad    : clamp(260px, calc(37vw - 140px), 500px);
+    --width-ecad    : var(--width-mcad);   /* fits because the E-BOM hides [REV:w], shows the EPLAN number below the item and hides empty columns */
+    --width-details : var(--width-ecad);   /* Details replaces the E-BOM column, it never squeezes the center */
     /* --width-viewer  : 600px; */
     --height-viewer : 400px;
+    --top-center       : 38%;    /* viewer above, step tabs + instance lists or Process BOM below */
+    --height-center-tabs : 44px;
     --height-counter  : 22px;
     --width-counter  : 33px;
 }
@@ -34,6 +39,7 @@
 }
 #mcad,
 #alignment,
+#pbom,
 #ecad,
 #details { border-width : var(--border-v) var(--border-h); }
 #mcad    { width : var(--width-mcad); }
@@ -41,14 +47,91 @@
 .viewer {
     top    : 0px;
     right  : calc(var(--width-ecad) + var(--width-details) + (3 * var(--border-h)));
-    bottom : 60%;
+    bottom : calc(100% - var(--top-center));
     left   : calc(var(--width-mcad) + (2 * var(--border-h)));
 }
-#alignment {
-    top : 40%;
+/* viewer tools as one row in a band below the model instead of two rows on top of it: the 3D view ends 40px higher
+   (the viewer reads its container size), the toolbar sits in the free band */
+#viewer .adsk-viewing-viewer { height : calc(100% - 40px) !important; overflow : visible !important; clip-path : inset(0px 0px -40px 0px); }   /* open only downwards for the toolbar, a too wide canvas must not cover the side panels */
+#viewer #guiviewer3d-toolbar {
+    align-items     : center;
+    bottom          : -37px !important;
+    display         : flex !important;
+    gap             : 8px;
+    justify-content : center;
+    left            : 0px !important;
+    right           : 0px !important;
+    width           : auto !important;
+}
+#viewer #guiviewer3d-toolbar .adsk-control-group { display : flex; flex-shrink : 0; margin : 0px !important; }
+#viewer #guiviewer3d-toolbar .adsk-control-group.adsk-hidden { display : none; }
+#viewer #guiviewer3d-toolbar .adsk-button { box-sizing : border-box !important; height : 32px !important; margin : 1px !important; width : 32px !important; }
+/* narrower windows: 16 buttons of 32px need ~580px, the viewer is only ~570px wide at 1285px; below ~1100px it scrolls sideways (no scrollbar, the band is only 40px high) */
+@media (max-width : 1400px) {
+    #viewer #guiviewer3d-toolbar { gap : 4px; }
+    #viewer #guiviewer3d-toolbar .adsk-button { height : 28px !important; width : 28px !important; }
+}
+@media (max-width : 1100px) {
+    #viewer #guiviewer3d-toolbar { justify-content : flex-start; overflow-x : auto; scrollbar-width : none; }
+}
+/* center column: viewer on top, below two steps as tabs: 1 instance lists, 2 Process BOM (one visible at a time) */
+#center-tabs {
+    align-items   : flex-end;
+    border-bottom : 1px solid var(--color-surface-level-4);
+    box-sizing    : border-box;
+    display       : flex;
+    gap           : 4px;
+    height        : var(--height-center-tabs);
+    padding       : 0px var(--border-h);
+    position      : absolute;
+    top           : var(--top-center);
+}
+#alignment,
+#pbom {
+    border-top-width : 8px;
+    bottom           : 0px;
+    top              : calc(var(--top-center) + var(--height-center-tabs));
+}
+/* !important: the framework shows panels with inline display styles after loading */
+body:not(.center-pbom) #pbom,
+.center-pbom #alignment { display : none !important; }
+.no-viewer .viewer { display : none; }
+.no-viewer #center-tabs { top : 0px; }
+.no-viewer #alignment,
+.no-viewer #pbom { top : var(--height-center-tabs); }
+.center-tab {
+    border-bottom : 4px solid transparent;   /* as the instance list tabs below */
+    cursor        : pointer;
+    display       : flex;
+    gap           : 8px;
+    line-height   : 40px;
+    padding       : 0px 10px;
+    white-space   : nowrap;
+}
+.center-tab:hover { border-bottom-color : var(--color-surface-level-5); }
+.center-tab.selected {
+    border-bottom-color : var(--color-blue-500);
+    font-weight         : 700;
+}
+.center-tab-step { opacity : 0.6; }
+.center-tab-count {
+    background    : var(--color-surface-level-3);
+    border-radius : 10px;
+    font-size     : 12px;
+    font-weight   : 400;
+    line-height   : 20px;
+    margin-top    : 10px;
+    height        : 20px;
+    padding       : 0px 8px;
+}
+.center-tab-count:empty { display : none; }
+#toggle-viewer {
+    margin : 0px 0px 6px auto;
 }
 .viewer,
-#alignment {
+#center-tabs,
+#alignment,
+#pbom {
     right  : calc(var(--width-ecad) + var(--width-details) + (3 * var(--border-h)));
     left   : calc(var(--width-mcad) + (2 * var(--border-h)));
 }
@@ -92,21 +175,29 @@
 
 .no-mcad #mcad   { left : calc(-1px - var(--width-mcad) - (2 * var(--border-h))); }
 .no-mcad .viewer,
-.no-mcad #alignment { left : 0px; }
+.no-mcad #center-tabs,
+.no-mcad #alignment,
+.no-mcad #pbom { left : 0px; }
 
 .no-ecad .viewer,
-.no-ecad #alignment { right : calc(var(--width-details) + (2 * var(--border-h))); }
+.no-ecad #center-tabs,
+.no-ecad #alignment,
+.no-ecad #pbom { right : calc(var(--width-details) + (2 * var(--border-h))); }
 .no-ecad #ecad      { right : calc(-1px - var(--width-ecad) - (2 * var(--border-h))); }
 /* .no-ecad #mcad-sync { height : 542px; top : calc(50% - 300px);} */
 
 
 .no-details .viewer,
-.no-details #alignment { right : calc(var(--width-ecad) + (2 * var(--border-h))); }
+.no-details #center-tabs,
+.no-details #alignment,
+.no-details #pbom      { right : calc(var(--width-ecad) + (2 * var(--border-h))); }
 .no-details #ecad      { right : 0px; }
 .no-details #details   { right : calc(-1px - var(--width-details) - (2 * var(--border-h))); }
 
 .no-ecad.no-details .viewer,
-.no-ecad.no-details #alignment { right : 0px; }
+.no-ecad.no-details #center-tabs,
+.no-ecad.no-details #alignment,
+.no-ecad.no-details #pbom      { right : 0px; }
 .no-ecad.no-details #ecad      { right : calc(-1px - var(--width-ecad) - (2 * var(--border-h))); }
 
 /* .no-bom .viewer,
@@ -135,6 +226,41 @@
 .screen-landing #header-toolbar .button { display : none; }
 .screen-main #landing { display : none; }
 
+/* side panels are narrower now: the search field gives way, panel titles and buttons stay complete */
+/* all panel toolbars alike: tools left, the search field fills the rest of the row */
+#mcad-actions,
+#ecad-actions,
+#details-actions { justify-content : flex-start; }
+#mcad .panel-search,
+#ecad .panel-search,
+#pbom .panel-search { flex : 1 1 auto; max-width : none; min-width : 140px; }
+#pbom-title { display : none; }   /* the step tab "2 Process BOM" names the panel */
+#pbom-controls { flex : 1 1 auto; justify-content : flex-start; min-width : 0; }
+/* text buttons in all panel toolbars alike: compact, never squeezed (the search field gives way instead) */
+#main .panel-header .button:not(.icon):not(.panel-search),
+#main .panel-actions .button:not(.icon):not(.panel-search),
+#main .panel-controls .button:not(.icon):not(.panel-search) { flex-shrink : 0; min-width : 0; padding-left : 14px; padding-right : 14px; }
+#main .panel-search-input { min-width : 0; }
+/* safety net on small screens: a toolbar that is still too long scrolls sideways instead of hiding buttons */
+#main .panel-actions,
+#main .panel-controls { overflow-x : auto; scrollbar-width : thin; }
+/* framework hides scrollbars (.no-scrollbar): show thin ones so columns outside the panel (e.g. Installation Date) can be found */
+#main .panel-content { scrollbar-width : thin; }
+#ecad .ecad-item-number {   /* EPLAN article number below the item, see mealign.js moveECADNumberIntoItem */
+    color       : var(--color-font);
+    display     : block;
+    font-size   : 11px;
+    line-height : 14px;
+    opacity     : 0.65;
+}
+/* instance lists: the group row above already shows the part number; picklists narrower than the framework's 192px */
+#grids .field-id-PART_NUMBER { display : none; }
+#grids .picklist-controls { width : 140px; }
+#toggle-viewer { flex-shrink : 0; }
+#pbom td.pbom-source { white-space : nowrap !important; }
+#mcad-title,
+#ecad-title { flex-shrink : 0; }
+
 /* .panel-actions .with-toggle::after { line-height : 36px; } */
 .panel-actions {
     justify-content: right;
@@ -153,6 +279,45 @@
     min-width : 40px;
     width     : 40px;
 } 
+/* framework renders td.tree-first-col as flex, which takes it out of the table layout: rows end at different widths.
+   Entries are shown in full in all tables (no '...'): long texts wrap, so all columns stay visible in the panel */
+table { table-layout : auto !important; }
+.tree th { white-space : normal !important; }
+.tree td {
+    white-space   : normal !important;
+    overflow-wrap : anywhere;
+}
+.tree td.tree-column-quantity,
+.tree td.tree-column-unit_of_measure {
+    white-space   : nowrap !important;
+    overflow-wrap : normal;
+}
+td.tree-first-col {
+    display        : table-cell !important;
+    overflow       : visible !important;
+    max-width      : none !important;
+    min-width      : 180px;
+    box-sizing     : border-box;   /* tree indent (up to 86px) counts into the 180px, else deep levels push the last column out of the panel */
+    height         : auto !important;
+    line-height    : 18px !important;
+    padding-top    : 4px !important;
+    padding-bottom : 4px !important;
+}
+td.tree-first-col > * {
+    display        : table-cell !important;
+    vertical-align : middle;
+    height         : auto !important;
+    line-height    : 18px !important;
+}
+td.tree-first-col > .tree-nav,
+td.tree-first-col > .tree-number {
+    padding-right : 6px !important;
+    white-space   : nowrap !important;
+}
+.tree-descriptor {
+    overflow      : visible !important;
+    text-overflow : clip !important;
+}
 .tree-column-icon {
     text-align : center;
     max-width  : 16px;
@@ -173,6 +338,17 @@
     line-height : 38px;
     justify-content : center;
 }
+/* instance list tabs are the second level below the step tabs: left aligned like them, active tab in text color
+   instead of red, so each area has one red tab */
+#tabs {
+    border-bottom : 1px solid var(--color-surface-level-4);
+    gap           : 4px;
+}
+#tabs > div {
+    flex    : 0 1 auto;
+    padding : 0px 10px;
+}
+#tabs > div.selected { border-bottom-color : currentColor; }
 #tabs .icon {
     line-height : 36px;
 } 
@@ -199,10 +375,12 @@
 table.row-hovering tr.highlighted:hover td.content-item-check-box,
 table.row-hovering tbody tr.highlighted:hover td.content-item-check-box,
 tr.highlighted > td.content-item-check-box {
-    background   : var(--color-status-red) !important;
+    background   : var(--color-selected-border) !important;   /* selection, not status: red means missing */
 }
+/* rows filtered by a selection in the M-BOM (not .hidden, which the framework saves as deleted) */
+#grids .mcad-filtered, .mapping-hidden { display : none !important; }
 #grids .panel-actions {
-    justify-content : end;
+    justify-content : flex-start;   /* like all panel toolbars; "end" cut off the first buttons when space was short */
 }
 #grids .field-id-SOURCE {
     max-width : 20px;
@@ -287,10 +465,18 @@ th.field-id-SOURCE span::before {
     min-width : 28px;
     width     : 20px;
 }
-.field-id-TAG {
-    max-width : 40px;
-    min-width : 40px;
-    width     : 40px;
+/* Process BOM: BMK sub nodes from the instance lists (display only) and positions whose instances do not match the quantity */
+#pbom .pbom-instance td {
+    font-style : italic;
+}
+#pbom .pbom-quantity-mismatch .tree-column-quantity {
+    color       : #dd2222;
+    font-weight : bold;
+}
+.field-id-TAG {   /* full BMK, e.g. =WQ1+M1-MA1 */
+    max-width : 120px;
+    min-width : 120px;
+    width     : 120px;
 }
 .field-id-PART_NUMBER {
     max-width : 90px;
@@ -376,9 +562,12 @@ th.sync-column {
 
 /*  ECAD PANEL */
 /* ----------------------------------------------------------------------------- */
+#ecad .ecad-sync-status-column  { width : 24px; text-align : center; }
+#ecad .tree-column-unit_of_measure { width : 40px; }
 #ecad .content-item.status-e-only  > td.ecad-sync-status-column { background : var(--color-surface-level-3) !important; }
 #ecad .content-item.status-missing > td.ecad-sync-status-column { background : var(--color-status-red     ) !important; }
 #ecad .content-item.status-mapped  > td.ecad-sync-status-column { background : var(--color-status-yellow  ) !important; }
 #ecad .content-item.status-match   > td.ecad-sync-status-column { background : var(--color-status-green   ) !important; }
 #ecad .table-group  > td { background : var(--color-surface-level-3) !important; }
 #ecad .content-item > td { background : var(--color-surface-level-1) !important; }
+#ecad .content-item.selected > td:not(.ecad-sync-status-column) { background : var(--color-selected-background) !important; }

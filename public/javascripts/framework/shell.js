@@ -25,7 +25,9 @@ const SHELL_EMBED_PARTS = {
     'instances'      : { bom : [['#toggle-bom', '-no-bom']], details : [['#toggle-details', '-no-details']] },
     'compare'        : { details : [['#toggle-details', '-no-details-panels']] },
     'variants'       : { details : [['#button-toggle-details', '+with-summary']] },
-    'variants-bom'   : { details : [['#button-toggle-details', '-no-details']] },
+    'variants-bom'   : { details : [['#button-toggle-details', '-no-details']], viewer : [['#button-toggle-viewer', '-viewer-off']] },
+    'mealign'        : { bom : [['#toggle-mcad', '-no-mcad']], viewer : [['#toggle-viewer', '-no-viewer']], details : [['#toggle-details', '-no-details']] },
+    'mepbom'         : { details : [['#toggle-details', '-no-details']] },
     'abom'           : { details : [['#toggle-summary', '-no-summary']] },
     'bom-export-attachment-studio' : { details : [['#toggle-details', '+with-details']], map : [['#toggle-attachments', '+with-attachments']] }
 };

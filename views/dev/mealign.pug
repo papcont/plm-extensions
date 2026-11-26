@@ -40,9 +40,20 @@ block body
 
             .surface-level-2#mcad.pos-abs-left
             .surface-level-1#viewer.viewer
+            .surface-level-1#center-tabs(role='tablist')
+                .center-tab.selected(data-center='alignment' role='tab' tabindex='0' aria-selected='true')
+                    span.center-tab-step 1
+                    span Align Instances
+                    span.center-tab-count#center-count-alignment
+                .center-tab(data-center='pbom' role='tab' tabindex='0' aria-selected='false')
+                    span.center-tab-step 2
+                    span Process BOM
+                    span.center-tab-count#center-count-pbom
+                #toggle-viewer.button.with-toggle.toggle-on(title='Show or hide the 3D viewer' role='button' tabindex='0') 3D Viewer
             .surface-level-1#alignment.pos-abs-bottom
                 #tabs.tabs(data-tab-group='types')
                 #grids
+            .surface-level-1#pbom.pos-abs-bottom
             .surface-level-2#ecad.pos-abs-right
             .surface-level-2#details.pos-abs-right
 

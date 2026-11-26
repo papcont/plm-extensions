@@ -127,8 +127,7 @@ function runPromised(url, headers) {
         console.log('    Error in runPromised() ');
         console.log('------------+++++++------------');
         console.log(' > url : ' + url);
-        console.log(headers);
-        console.log(error);
+        console.log(error);   // no headers: they contain the bearer token
     });
 
 }
@@ -3353,6 +3352,7 @@ router.post('/upload-file', async (req, res) => {
     console.log();
 
     const link            = req.headers.link || "";
+    if(!link || !isValidLink(link)) return res.status(400).json({ error : true, message : 'Invalid link' });   // Link kommt als Header, nicht über validateLinkParameters
     const url             = getTenantLink(req) + link;
     const encodedFileName = req.headers["x-file-name"] || "";
     const fileSizeHeader  = req.headers["x-file-size"] || "";    
@@ -5790,12 +5790,12 @@ router.post('/search', function(req, res) {
             }
             sendResponse(req, res, { data : result, status : response.status }, false);
         }).catch(function (error) {
-            error.response.data = { row : [] };
+            if(error.response) error.response.data = { row : [] };   // a network error (reset, timeout) has no response: must not crash the server
             sendResponse(req, res, error.response, true);
         });
 
     }
-   
+
 });
 function setBodyFields(body, fields, grid) {
    
@@ -8087,12 +8087,12 @@ function getExcelExportBOM(req, res, path, storeFile, sheet) {
             requestsFields.push(runPromised(baseURL + bomView.link + '/fields', req.session.headers));
         }
 
-        Promise.all(requestsBasics).then(function(responses) {
+        return Promise.all(requestsBasics).then(function(responses) {
 
             let views = responses;
             let index = 0;
 
-            Promise.all(requestsFields).then(function(fields) {
+            return Promise.all(requestsFields).then(function(fields) {
 
                 for(let view of views) {
                     if(view.data.name === sheet.bomView) {
@@ -8109,7 +8109,7 @@ function getExcelExportBOM(req, res, path, storeFile, sheet) {
                 let headers        = getCustomHeaders(req);
                     headers.Accept = 'application/vnd.autodesk.plm.bom.bulk+json';
 
-                axios.get(bomURL + '&viewDefId=' + bomViewId, {
+                return axios.get(bomURL + '&viewDefId=' + bomViewId, {
                     headers : headers
                 }).then(function(response) {
 
@@ -8225,7 +8225,7 @@ function getExcelExportBOM(req, res, path, storeFile, sheet) {
                 });
             });
         });
-    });
+    }).catch(function(error) { sendResponse(req, res, error.response, true); });   // no catch crashed the server (e.g. expired session)
 
 }
 function getBOMPartsList(data, fields, selectItems, hideRoot) {
@@ -8488,7 +8488,7 @@ function getExcelExportGrid(req, res, path, storeFile, sheet) {
         sheet.pending = false;
         getExcelExportData(req, res, path, storeFile);
 
-    });
+    }).catch(function(error) { sendResponse(req, res, error.response, true); });   // no catch crashed the server (e.g. expired session)
 
 }
 function getExcelExportPicklists(req, res, path, storeFile, sheet) {
@@ -8518,7 +8518,7 @@ function getExcelExportPicklists(req, res, path, storeFile, sheet) {
         sheet.pending = false;
         getExcelExportData(req, res, path, storeFile);
 
-    });
+    }).catch(function(error) { sendResponse(req, res, error.response, true); });   // no catch crashed the server (e.g. expired session)
 
 }
 function getPicklistTypeLabel(picklist) {
@@ -8557,7 +8557,7 @@ function getExcelExportScripts(req, res, path, storeFile, sheet) {
         sheet.pending = false;
         getExcelExportData(req, res, path, storeFile);
 
-    });
+    }).catch(function(error) { sendResponse(req, res, error.response, true); });   // no catch crashed the server (e.g. expired session)
 
 }
 function getScriptImports(script) {
@@ -8612,7 +8612,7 @@ function getExcelExportWorkspaces(req, res, path, storeFile, sheet) {
         sheet.pending = false;
         getExcelExportData(req, res, path, storeFile);
 
-    });
+    }).catch(function(error) { sendResponse(req, res, error.response, true); });   // no catch crashed the server (e.g. expired session)
 
 }
 function getWorkspaceTypeLabel(workspace) {

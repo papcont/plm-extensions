@@ -2,6 +2,15 @@ require('./lib/console-buffer').start();
 
 const crypto = require('crypto');
 
+// console.log(error) of an axios error prints the request incl. the user's bearer token (server log, console buffer):
+// axios errors print status, method, URL and message only
+const util = require('util');
+require('axios').interceptors.response.use(undefined, function(error) {
+    let config = error.config || {};
+    error[util.inspect.custom] = () => 'AxiosError ' + ((error.response && error.response.status) || error.code || '') + ' ' + String(config.method || '').toUpperCase() + ' ' + (config.url || '') + ': ' + error.message;
+    return Promise.reject(error);
+});
+
 let pathEnvironment = './environment.js';
 if (!require('fs').existsSync(pathEnvironment) && process.env.NODE_ENV === 'production') {
     pathEnvironment = './environments/template.js';
@@ -49,6 +58,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     const erp         = require('./routes/erp');
     const iot         = require('./routes/iot');
     const sourcing    = require('./routes/sourcing');
+    const applus      = require('./routes/applus');
     const { fchmodSync } = require('fs');
     const environment = require(pathEnvironment);
     const app         = express();
@@ -199,19 +209,20 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.use(favicon(path.join(__dirname, 'public', 'favicon.ico')));
     app.use(morgan('dev'));
     app.use(session({
-        // kein festes Secret im Code: aus SESSION_SECRET, sonst zufällig je Start (Sessions liegen ohnehin im Speicher)
-        secret: process.env.SESSION_SECRET || require('node:crypto').randomBytes(32).toString('hex'),
+        // Browser trennen Cookies nicht nach Port: ein Name je Port, sonst überschreiben sich parallele Server auf localhost (8080/8081) die Sitzung samt PKCE-Verifier
+        name: 'connect.sid.' + (new URL(app.locals.redirectUri).port || 'default'),
+        secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
         proxy: true,
         resave: false,
         saveUninitialized: false,
+        rolling: true,
+        store: sessionStore,
         cookie: {
             httpOnly : true,
             sameSite : 'lax',
-            secure   : 'auto',          // Secure nur bei HTTPS (auch hinter Proxy, siehe proxy: true)
-            maxAge   : 90 * 60 * 1000   // 90 Minuten, bei jeder Anfrage verlängert (rolling)
-        },
-        rolling: true,
-        store: sessionStore   // Upstream 2026-10: gemeinsamer Session-Store (app.locals.sessionStore)
+            secure   : 'auto',          // Secure flag only when the request arrived via HTTPS (also behind a proxy, see proxy: true)
+            maxAge   : 90 * 60 * 1000   // 90 minutes, renewed with every request
+        }
     }));
     // Maschinen-Eingänge VOR dem globalen 50-MB-Parser: erst Secret/Signatur und Größe prüfen, dann begrenzt parsen
     // (Plan Phase 0 Schritt 7, PLAT-026). Sie setzen req.machineAuthenticated für CSRF und Session-Pflicht.
@@ -260,6 +271,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.use('/erp', modules.requireModule('integration'), guards.requireSessionExcept(['/webhooks/lean-change-order']), erp);
     app.use('/iot', modules.requireModule('iot'), guards.requireSessionExcept(['/uplink']), iot);
     app.use('/sourcing', modules.requireModule('supplier'), landing.validatePLMSession, sourcing);
+    app.use('/applus', modules.requireModule('feige-variants'), landing.validatePLMSession, applus);   // Feige: APplus-Stücklistenexporte (Variant BOM Editor)
     // Storage nur mit Session, ohne Verzeichnis-Listing; Exporte nur für die erzeugende Session (Plan Phase 0 Schritt 5)
     // Datei-Exporte und Download-Ordner sind gemeinsame Ablagen (Data Manager, BOM-Dateidownload): lesen nur Systemadministratoren (PLAT-REV-008)
     app.use(['/storage/exports', '/storage/downloads'], landing.validatePLMSession, require('./lib/admin-auth').requireSystemAdmin);

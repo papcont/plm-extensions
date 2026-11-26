@@ -12,7 +12,7 @@ $(document).ready(function() {
     // setAddinMode();
 
     $('#header-title').html(config.labels.appTitle || 'M/E BOM Editor');
-    $('#sync-title'  ).html(config.labels.syncMCAD || 'Synchronize Mechancial BOM');
+    $('#sync-title'  ).html(config.labels.syncMCAD || 'Synchronize Mechanical BOM');
 
     workspaces = config.tabs;
 
@@ -232,7 +232,7 @@ function openItem(link) {
             showStartupError({
                 title        : 'Missing Data',
                 details      : 'This editor requires an Mechanical BOM with viewable file, but such data could not be found in context of<br><strong>' + responses[0].data.title + '</strong>',
-                instructions : 'Select an Mechanical BOM in field <strong>' + config.wsContext.fieldIds.mcad + '</strong> or update your server configuration to use another field referencing the right Mechancial BOM'
+                instructions : 'Select a Mechanical BOM in field <strong>' + config.wsContext.fieldIds.mcad + '</strong> or update your server configuration to use another field referencing the right Mechanical BOM'
             });
 
         } else {

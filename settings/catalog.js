@@ -16,10 +16,14 @@ module.exports = {
         "integration",
         "admin",
         "feige-variants",
+        "visiconsult-mep",
         "assistant"
     ],
+    // Kundenmodule: feige-variants = Variant BOM Editor + /applus (APplus-Abgleich, in app.js an das Modul gebunden);
+    // visiconsult-mep = M/E Alignment und M/E & Process BOM Editor (Settings-Schlüssel mep, Kontext Equipments bzw. Assets)
     customerModules : [
-        "feige-variants"
+        "feige-variants",
+        "visiconsult-mep"
     ],
     apps : [
         { id : "start", route : "/start", view : "start", module : "core", title : "PLM UX Extensions", license : "basic", status : "ready" },
@@ -451,6 +455,38 @@ module.exports = {
             status : "ready"
         },
         {
+            id : "mealign",
+            route : "/mealign",
+            view : "dev/mealign",
+            module : "visiconsult-mep",
+            title : "M/E Alignment",
+            license : "standard",
+            status : "pilot",
+            context : {
+                accepts : "item",
+                roles : [
+                    "equipments",
+                    "assets"
+                ]
+            }
+        },
+        {
+            id : "mepbom",
+            route : "/mepbom",
+            view : "dev/mepbom",
+            module : "visiconsult-mep",
+            title : "M/E & Process BOM Editor",
+            license : "standard",
+            status : "pilot",
+            context : {
+                accepts : "item",
+                roles : [
+                    "equipments",
+                    "assets"
+                ]
+            }
+        },
+        {
             id : "data",
             route : "/data",
             view : "admin/data",
@@ -830,6 +866,7 @@ module.exports = {
             "/image": "core",
             "/image-cache": "core",
             "/upload-image": "core",
+            "/upload-file": "core",
             "/grid": "core",
             "/add-grid-row": "core",
             "/update-grid-row": "core",
