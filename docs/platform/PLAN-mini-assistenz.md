@@ -9,7 +9,27 @@ Stand 26.11.2026. Status: Stufe 1 (Prototyp) gebaut, `public/javascripts/apps/ho
 - Tempo: 21 Tokens/s ohne eingebettete Erweiterung, 5 Tokens/s mit eingebetteter Erweiterung (gleichzeitige Grafiklast); Antwortzeit 5–24 s.
 - A1 Bedienhilfe: mit dem ganzen Bildschirmauszug unbrauchbar (Antwort „Fertig.“ bzw. erfundene Schritte). Mit Vorauswahl passender Bedienelemente, einem Beispiel und Kürzung brauchbar („1. Klicke **Neues Paket** …“). Erfundene Namen (z. B. „Speichern“) werden nicht fett und damit nicht anklickbar.
 - A2 Kommentar: schnell (≈ 2 s), aber kaum mehr als die Stichworte, teils grammatisch falsch („keine Konstruktionsfehler“).
-- Einschätzung: 1,5B reicht für einfache Wegweisung, nicht für verlässliche Formulierung. Nächster Schritt (Stufe 2): Phi-3.5 mini bzw. ein 3B-Modell gegen den Messsatz, auf einem Büro-Laptop ohne Grafikkarte.
+- Einschätzung: 1,5B reicht für einfache Wegweisung, nicht für verlässliche Formulierung.
+
+## 0b. Ergebnis Stufe 2 – Vergleich (26.11.2026, gleicher Rechner, Erweiterung eingebettet, gleicher Prompt)
+
+Messsatz: vier Bedienfragen im Lieferantenpakete-Center (neues Paket, Pakete eines Lieferanten, überfällige Pakete, bester Lieferant für ein Teil) und zwei Kommentare.
+
+| | Qwen2.5 1.5B | Phi-3.5 mini (3.8B, MIT) |
+|---|---|---|
+| Download / Grafikspeicher | ≈ 840 MB / ≈ 1,6 GB | ≈ 2,1 GB / ≈ 3,7 GB |
+| Erstes Laden / aus Cache | ≈ 90 s / ≈ 3 s | ≈ 220 s / (nicht gemessen) |
+| Tempo | 5–23 Tokens/s | 9–15 Tokens/s |
+| Bedienhilfe richtig | 1 von 4 | 0 von 4 (teils richtige Teile, aber falsche Reihenfolge, erfundene Schritte, Floskeln, ignoriert „höchstens 4 Schritte“) |
+| Antwortzeit Bedienhilfe | 1–22 s | 10–17 s |
+| Kommentar | 1 s, kaum mehr als die Stichworte | 5–7 s, ganze Sätze, aber Erfundenes („Präventionsmaßnahmen“) und ein zerschossenes Wort mit kyrillischen Zeichen |
+
+Schluss: Keins der beiden Modelle erreicht die Schwelle aus Abschnitt 6 (≥ 80 % brauchbar, keine erfundenen Knöpfe, ≤ 10 s). Die Mini-Assistenz im Browser lohnt sich für diese Aufgaben derzeit nicht.
+
+Empfehlung statt Stufe 3:
+1. **Ohne Schlüssel: feste Hilfe ohne Modell.** Passende Bedienelemente per Stichwortsuche im Bildschirmauszug als anklickbare Liste („Passend zu deiner Frage: Neues Paket, Lieferant …“) plus Kurzanleitungen je Erweiterung (`harmonia/apps/<name>.md`). Verlässlich, sofort, kostenlos.
+2. **Lokal mit Datenschutz:** Ollama im Firmennetz mit einem 7–8B-Modell (Stufe 4), wenn ein Kunde keine Cloud-KI will.
+3. Den Prototyp (`home-mini.js`) als Experiment im Zahnrad lassen; erneut messen, wenn WebLLM bessere kleine Modelle bringt.
 
 ## 1. Ziel
 

@@ -666,3 +666,4 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 #hm-mini-panel .hm-note { font-size : 12px; margin : 0; }
 #hm-mini-panel progress { accent-color : var(--c-accent); width : 100%; }
 .hm-msg-mini { border-left : 3px solid #8a7cf0; padding-left : 8px; }
+#hm-mini-model { background : var(--c-canvas); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); color : var(--c-ink); font : inherit; font-size : 12px; height : 26px; padding : 0 6px; }
