@@ -1884,8 +1884,9 @@ function addECADFieldCells(id, bomPartsList) {
     let fieldIds  = config.ecadBOM.fieldIds;
     let source    = config.ecadBOM.bomFields;
     let locations = {};
+    let isLocation = part => part.hasChildren && isBlank(part.details[source.tag]);   // a device with BMK stays a device even with its own (CAD) BOM below
 
-    for(let part of bomPartsList) if(part.hasChildren) locations[part.partNumber] = part.details[source.title] || part.title;
+    for(let part of bomPartsList) if(isLocation(part)) locations[part.partNumber] = part.details[source.title] || part.title;
 
     $('#' + id + '-tbody').children('.content-item').each(function() {
 
@@ -1893,7 +1894,7 @@ function addECADFieldCells(id, bomPartsList) {
         let part    = bomPartsList.find(p => String(p.edgeId) === String(elemRow.attr('data-edgeId')));
 
         if(isBlank(part)) return;
-        if(part.hasChildren) { elemRow.addClass('ecad-location'); return; }
+        if(isLocation(part)) { elemRow.addClass('ecad-location'); return; }
 
         let location = locations[part.parent] || '';
         let tag      = part.details[source.tag] || '';
@@ -2192,7 +2193,8 @@ function fillCableFields(gridRow, ecadRow, tags, tag) {
     if(isBlank(part)) return;
 
     let index = [...tags].sort(numeric).indexOf(tag);
-    let cable = ecadParts.find(other => (other !== part) && (other.parent === part.parent) && (other.level === part.level) && (bmk(other).length === tags.length));
+    let isDevice = other => workspaces.some(workspace => workspace.label === other.details[config.ecadBOM.bomFields.class]);   // a motor/sensor next to it is no cable
+    let cable    = ecadParts.find(other => (other !== part) && (other.parent === part.parent) && (other.level === part.level) && (bmk(other).length === tags.length) && !isDevice(other));
 
     if(isBlank(cable)) return;
 
@@ -2332,7 +2334,7 @@ function updateGridRowCellFromECADItem(elemRow, fieldId, ecadItemData) {
 
     if(elemField.length === 0) return;
 
-    setFieldValue(elemField, ecadItemData);
+    setFieldValue(elemField, (ecadItemData.type === 'string') ? ecadItemData.value : ecadItemData);   // empty text would else be written as [object Object]
 
 }
 

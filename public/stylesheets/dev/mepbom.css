@@ -73,6 +73,12 @@
 
 
 #pbom-action-save { order : -1; }
+/* Process BOM: table-layout fixed without header row splits the width evenly over all cells - narrow controls, the position gets the rest */
+#pbom-tbody td[class*="tree-column-"]  { width : 60px; }
+#pbom-tbody td.tree-column-quantity    { width : 40px; }
+#pbom-tbody td.pbom-source             { width : 50px; }
+#pbom-tbody td:has(> .pbom-qty)        { width : 70px; }
+#pbom-tbody td:has(> .icon-delete)     { width : 30px; }
 .panel-actions { justify-content: end;}
 
 .no-bom #bom { left : calc(-1px - var(--width-bom) - (2 * var(--border-h))); }

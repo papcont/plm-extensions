@@ -207,6 +207,8 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.use(favicon(path.join(__dirname, 'public', 'favicon.ico')));
     app.use(morgan('dev'));
     app.use(session({
+        // Browser trennen Cookies nicht nach Port: ein Name je Port, sonst überschreiben sich parallele Server auf localhost (8080/8081) die Sitzung samt PKCE-Verifier
+        name: 'connect.sid.' + (new URL(app.locals.redirectUri).port || 'default'),
         secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
         proxy: true,
         resave: false,
