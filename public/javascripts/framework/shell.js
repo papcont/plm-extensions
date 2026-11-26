@@ -50,7 +50,9 @@ $(document).ready(function() {
     if($('#header-avatar').length) elemPrefs.insertBefore('#header-avatar'); else elemPrefs.appendTo(elemToolbar);
     $('<button type="button" id="shell-theme" role="switch"></button>').appendTo(elemPrefs)
         .attr({ 'aria-checked' : String(theme !== 'light'), 'aria-label' : 'Dunkles Design', 'data-en-aria-label' : 'Dark mode', title : 'Hell / Dunkel', 'data-en-title' : 'Light / dark' })
-        .append('<span class="shell-theme-knob" aria-hidden="true"></span>')
+        .append('<span class="shell-theme-knob" aria-hidden="true">'
+            + '<svg class="sun" viewBox="0 0 24 24" width="12" height="12"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg>'
+            + '<svg class="moon" viewBox="0 0 24 24" width="12" height="12"><path fill="currentColor" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></span>')
         .on('click', function() { shellSetTheme(theme === 'light' ? 'dark' : 'light'); });
     const elemLang = $('<div id="shell-lang" role="group" aria-label="Sprache"></div>').appendTo(elemPrefs);
     for(const code of ['de', 'en']) {
@@ -176,7 +178,12 @@ function shellSetContext(link) {
         // Apps, die einen Reiter brauchen (z. B. Stückliste), nur anbieten, wenn der Workspace ihn hat
         const apps = candidates.filter(function(app) { return !app.tabs.length || (tabsKnown && app.tabs.every(function(tab) { return tabsKnown.includes(tab); })); });
         elemMenu.empty();
-        const any = apps.length + assetApps.length;
+        const createAction = (shell.start || []).find(function(action) { return action.toWsId === assetWs && action.wsIds.includes(Number(split[4])); });
+        const reachable = assetApps.filter(function(app) {
+            if(assets === null) return true;   // noch nicht geladen
+            return (app.wsIds.includes(productWs) && products.length) || (app.wsIds.includes(assetWs) && assets.length);
+        }).length + (assets !== null && !assets.length && createAction ? 1 : 0);
+        const any = apps.length + reachable;
         $('#shell-open').toggleClass('disabled', any === 0).attr('aria-disabled', any === 0)
             .attr('title', any ? 'Mit diesem Item in einer anderen Anwendung weiterarbeiten' : 'Keine passende Anwendung für das aktuelle Item');
         for(const app of apps) {
@@ -287,13 +294,14 @@ function shellCreateHints(wsId) {
     $('#shell-create-hints').remove();
     $.get('/shell/readiness/workspace', { wsId : wsId }).done(function(r) {
         const felder = (r && r.felder) || [];
-        if(!felder.length) return;
+        if(!felder.length && !(r && r.hinweis)) return;
         let tries = 0;
         const place = function() {
             const content = $('#shell-create-content');
             if(!content.length || !content.find('.field').length) { if(++tries < 30) setTimeout(place, 200); return; }
             const box = $('<div id="shell-create-hints" role="note"></div>').insertBefore(content);
             $('<b></b>').text(shellT('Später im Workflow nötig', 'Needed later in the workflow')).appendTo(box);
+            if(r.hinweis) $('<div></div>').text(r.hinweis).appendTo(box);
             const list = $('<ul></ul>').appendTo(box);
             for(const f of felder) {
                 $('<li></li>').appendTo(list).text(f.feld + ' – ' + shellT('für ', 'for ') + f.schritte.join(', ')).attr('title', f.gruende.join('\n'));

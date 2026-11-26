@@ -233,3 +233,18 @@ Plan-SHA256: 53EDE0AD7E9AE375C9BC9C0A1CA7E4BA23AFE714688B1936C784C991C60AA208
     - In Creation: „Submit to Approvers“ fehlt ein Freigeber (Validierungsskript Zeile 26); mit Freigeber „bereit“.
     - In Review: „Approve“ scheitert ohne Responsible (Zeilen 466/468). Auf der Startseite erscheinen die rote Hinweiszahl und eine rote Bestätigung mit Grund.
   - Gebaut vom Host, **nicht unabhängig geprüft**. Abnahme 32 (R8 gleich Startseite) nur per Code-Pfad belegt, nicht live.
+- Codex-Prüfung 1 Design-Review + B11 (frisch, Basis `0a731bc8`, Stand `375f9f85`, Ergebnis `scratchpad/claudex-b11/claudex-n2_uttz_/result.json`, 191 s): **REVISE**, 7 Befunde, vom Host nachgeprüft.
+  - **Angenommen:**
+    - REV-002: Produkt-/Asset-Suche gleicht bis zu 50 Treffer ab.
+    - REV-003: „Weiterarbeiten in …“ ist nur mit erreichbarem Ziel aktiv.
+    - REV-004: Hinweis „nicht verfügbar“ auch beim Anlegen.
+    - REV-005: Zahl gegen Text gilt als nicht prüfbar.
+    - REV-006: Kennzeichnung „Nicht automatisch prüfbar“.
+    - REV-007: Risiko nur bei Bedingung und Übergang auf oberster Ebene, sonst „unsicher“.
+  - **Nicht übernommen:** REV-001 (gelöschte `storage/erp/webhook-registration.json`) ist nicht Teil der Änderung. Der Nutzer wurde erneut auf die Gefahr doppelter ERP-Übergaben hingewiesen; die Entscheidung liegt bei ihm.
+  - **Hinweise des Nutzers, im selben Schritt behoben:**
+    - „Verwendet in“ las die falsche Kante (FM liefert bei where-used die Baugruppe als `child`); auch `get_where_used` zeigt jetzt die Ebene.
+    - Detailfelder hatten keinen Abstand zum Rand.
+    - Schrift in den Kopfleisten-Knöpfen saß zu tief; Schalterbild nicht auf Texthöhe.
+    - Sonne/Mond am Hell/Dunkel-Schalter.
+  - **Live geprüft:** „Verwendet in“ am O-Ring öffnet Dichtungen; Felder 12 px vor dem Rand; Text in den Knöpfen 4,5/4,5 px. Tests 301 grün, Agent-Prüfungen 24/24.

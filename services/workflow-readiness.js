@@ -5,6 +5,7 @@ const tools   = require('./ai/agent/tools');
 const explain = require('./ai/agent/explain');
 
 const CACHE_MS = 10 * 60 * 1000;
+const NOT_CHECKED = 'Nicht automatisch prüfbar: ';
 const defCache = new Map();   // "<wsId>|<userId>" -> { until, value }
 
 // ---------- Bedingungen auswerten (nur feste Muster) ----------
@@ -65,10 +66,12 @@ function evaluate(cond, fields) {
     if(len) left = left === null ? 0 : (Array.isArray(left) ? left.length : String(left).length);
     const right = raw === 'null' ? null : /^['"]/.test(raw) ? raw.slice(1, -1) : Number(raw);
     if(Array.isArray(left)) return null;               // Vergleich einer Liste ohne .length: nicht auswertbar
+    // Zahl gegen Text: FM liefert Zahlenfelder teils als Text, das Skript sieht vielleicht eine Zahl. Nicht raten (REV-005)
+    if(typeof right === 'number' && typeof left === 'string') return null;
     let r;
     switch(op) {
-        case '===': case '==': r = left === right || (typeof right === 'number' && Number(left) === right); break;
-        case '!==': case '!=': r = !(left === right || (typeof right === 'number' && Number(left) === right)); break;
+        case '===': case '==': r = left === right; break;
+        case '!==': case '!=': r = left !== right; break;
         default:
             if(left === null || right === null) return null;
             const a = Number(left), b = Number(right);
@@ -125,14 +128,29 @@ function transitionRisks(code, customID) {
     const lines = explain.mask(code);
     const { first, ranges } = explain.callPath(lines, customID);
     if(first < 0) return [];
+    // Klammertiefe am Zeilenanfang relativ zum Rumpf des Bereichs (Funktion oder case-Block): 0 = oberste Ebene
+    const depthIn = ([a, b]) => {
+        const out = {}; let depth = 0, base = null;
+        for(let i = a; i <= b; i++) {
+            if(i > a && base === null) base = depth;
+            out[i] = base === null ? 0 : depth - base;
+            for(const ch of lines[i]) { if(ch === '{') depth++; else if(ch === '}') depth--; }
+        }
+        return out;
+    };
     const calls = [];
-    for(const [a, b] of ranges) for(let i = a; i <= b; i++) if(/performWorkflowTransition(ByCustomID)?\s*\(/.test(lines[i])) calls.push({ range : [a, b], line : i });
+    for(const range of ranges) {
+        const depth = depthIn(range);
+        for(let i = range[0]; i <= range[1]; i++) if(/performWorkflowTransition(ByCustomID)?\s*\(/.test(lines[i])) calls.push({ range, line : i, depth });
+    }
     if(calls.length < 2) return [];
+    // Nur Bedingungen direkt im Rumpf vor einem Übergang, der ebenfalls direkt im Rumpf steht, gelten als sicher (REV-007);
+    // steckt eins davon in einem Zweig, ist der Ablauf nicht sicher ableitbar -> "unsicher"
     const risks = [];
     for(const call of calls) {
         for(let i = call.range[0]; i < call.line; i++) {
             const g = /if\s*\(\s*item\.([A-Z0-9_]{1,64})\s*!==?\s*null\s*\)\s*return\b/.exec(lines[i]);
-            if(g) risks.push({ feld : g[1], zeile : i + 1, uebergangZeile : call.line + 1 });
+            if(g) risks.push({ feld : g[1], zeile : i + 1, uebergangZeile : call.line + 1, unsicher : call.depth[i] !== 0 || call.depth[call.line] !== 0 });
         }
     }
     return risks;
@@ -162,14 +180,16 @@ function stepPoints(def, t, fields, titles) {
     if(val) for(const r of validationRules(val.code, t.customID)) {
         const result = evaluate(r.bedingung, fields);
         if(result === false) continue;
-        punkte.push({ art : 'validierung', status : result === true ? 'fehlt' : 'unbekannt', meldung : r.meldung,
+        // nicht auswertbar: ausdrücklich so kennzeichnen (REV-006), nie als bereit
+        punkte.push({ art : 'validierung', status : result === true ? 'fehlt' : 'unbekannt', meldung : (result === true ? '' : NOT_CHECKED) + r.meldung,
                       felder : fieldsIn(r.bedingung).map(id => titles[id] || id), beleg : nameOf(val) + ', Zeile ' + r.zeile });
     }
     const act = scriptOf(def, t.scriptActionId);
     if(act) for(const r of transitionRisks(act.code, t.customID)) {
         const empty = scriptValue(fields[r.feld]);
-        if(empty === undefined) { punkte.push({ art : 'risiko', status : 'unbekannt', meldung : 'Skript schaltet mehrfach; Feld ' + (titles[r.feld] || r.feld) + ' nicht sichtbar', felder : [titles[r.feld] || r.feld], beleg : nameOf(act) + ', Zeile ' + r.zeile }); continue; }
+        if(empty === undefined) { punkte.push({ art : 'risiko', status : 'unbekannt', meldung : NOT_CHECKED + 'Skript schaltet mehrfach; Feld ' + (titles[r.feld] || r.feld) + ' nicht sichtbar', felder : [titles[r.feld] || r.feld], beleg : nameOf(act) + ', Zeile ' + r.zeile }); continue; }
         if(empty !== null && !(Array.isArray(empty) && !empty.length)) continue;
+        if(r.unsicher) { punkte.push({ art : 'risiko', status : 'unbekannt', meldung : NOT_CHECKED + 'Skript schaltet mehrfach und prüft „' + (titles[r.feld] || r.feld) + '“ in einem Zweig.', felder : [titles[r.feld] || r.feld], beleg : nameOf(act) + ', Zeilen ' + r.zeile + ' und ' + r.uebergangZeile }); continue; }
         punkte.push({ art : 'risiko', status : 'scheitert', meldung : 'Scheitert voraussichtlich, solange „' + (titles[r.feld] || r.feld) + '“ leer ist: das Skript führt zwei Übergänge in einem Lauf aus.',
                       felder : [titles[r.feld] || r.feld], beleg : nameOf(act) + ', Zeilen ' + r.zeile + ' und ' + r.uebergangZeile });
     }
@@ -237,7 +257,7 @@ async function workspaceHints(ctx, wsId) {
         const val  = scriptOf(wf.def, t.scriptValidationId);
         if(val) for(const r of validationRules(val.code, t.customID)) for(const id of fieldsIn(r.bedingung)) add(id, name, r.meldung);
         const act  = scriptOf(wf.def, t.scriptActionId);
-        if(act) for(const r of transitionRisks(act.code, t.customID)) add(r.feld, name, 'Ohne Wert scheitert „' + name + '“ (Skript schaltet zweimal).');
+        if(act) for(const r of transitionRisks(act.code, t.customID).filter(x => !x.unsicher)) add(r.feld, name, 'Ohne Wert scheitert „' + name + '“ (Skript schaltet zweimal).');
     }
     return { felder : [...map.values()].map(e => ({ id : e.id, feld : e.feld, schritte : [...e.schritte], gruende : [...e.gruende].slice(0, 3) })) };
 }

@@ -378,3 +378,15 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 #hm-confirm:not(.hidden) ~ #hm-todo-hint, #hm-confirm:not(.hidden) ~ #hm-history-toggle, #hm-confirm:not(.hidden) ~ #hm-selection,
 #hm-confirm:not(.hidden) ~ #hm-bookmark, #hm-confirm:not(.hidden) ~ #hm-open-fm { display : none; }
 #hm-confirm > span:first-child { flex : 0 0 auto; }
+
+/* Details: Felder enden mit Abstand vor dem Rand, Beschriftung schrumpft in schmalen Spalten mit (Befund 26.11.2026) */
+.hm-body #details .field { box-sizing : border-box; padding-right : 12px; }
+.hm-body #details .field-label { flex : 0 0 38%; max-width : 170px; min-width : 0; overflow-wrap : anywhere; }
+.hm-body #details .field-value { flex : 1 1 auto; min-width : 0; }
+.hm-body #details .field-value input, .hm-body #details .field-value textarea, .hm-body #details .field-value select {
+    box-sizing : border-box; max-width : 100%; min-width : 0; width : 100%;
+}
+
+/* Kopfleiste: Text mittig (das Framework lässt 6px Innenabstand oben/unten bei 28px Höhe), Schalterbild auf Texthöhe */
+.hm-body #header-toolbar > .button { align-items : center; display : inline-flex; padding-bottom : 0; padding-top : 0; line-height : 1; }
+.hm-body #header-toolbar .hm-toggle::after { align-self : center; height : auto; line-height : 1; }

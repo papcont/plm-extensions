@@ -104,3 +104,7 @@
 #shell-create .field.shell-later .field-label::after { color : var(--c-accent); content : ' ◆'; font-size : 10px; }
 /* Deaktivierte Shell-Knöpfe sichtbar lassen (vorher dunkle Schrift auf dunklem Grund): gedämpft wie deaktivierte Schalter */
 #header #shell-open.disabled, #header #shell-start.disabled { background : rgba(255,255,255,0.06) !important; border-color : rgba(255,255,255,0.14) !important; color : #ffffff !important; cursor : default; opacity : 0.4; }   /* !important wie die Framework-Regel .dark-theme .button.disabled */
+/* Sonne (hell) / Mond (dunkel) im Knopf des Schalters */
+#shell-theme .shell-theme-knob { align-items : center; color : #0d1724; display : flex; justify-content : center; }
+#shell-theme .shell-theme-knob .moon, #shell-theme[aria-checked='true'] .shell-theme-knob .sun { display : none; }
+#shell-theme[aria-checked='true'] .shell-theme-knob .moon { display : block; color : #0d1724; }

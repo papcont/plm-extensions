@@ -62,9 +62,11 @@ const isPlainObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
 async function referencing(ctx, wsId, field, link, title) {
     if(!wsId) return [];
     const query = encodeURIComponent('workspaceId=' + wsId + ' AND ITEM_DETAILS:' + field + '="' + title + '"');
-    const found = await tools._fm(ctx, '/api/v3/search-results?limit=10&offset=0&page=1&query=' + query).catch(() => null);
+    // gleicher Titel kann mehrfach vorkommen: bis 50 Treffer per Link abgleichen (REV-002); mehr gilt als unvollständig
+    const found = await tools._fm(ctx, '/api/v3/search-results?limit=50&offset=0&page=1&query=' + query).catch(() => null);
     const out = [];
-    for(const hit of tools.listOf(found, 'items').slice(0, 10)) {
+    if(found && Number(found.totalCount) > 50) out.unvollstaendig = true;
+    for(const hit of tools.listOf(found, 'items').slice(0, 50)) {
         const rec   = await tools._fm(ctx, hit.__self__).catch(() => null);
         const value = rec && tools.itemFields(rec)[field];
         if(value && value.value && value.value.link === link) out.push({ link : hit.__self__, title : tools.text(rec.title) });
@@ -82,7 +84,7 @@ router.get('/related', handle(async function(req, ctx) {
     const title = tools.text(item.title).replace(/\s*\[REV:[^\]]*\]$/, '').replace(/["\\]/g, '');
     if(!title) return { assets : [], products : [] };
     const [assets, products] = await Promise.all([referencing(ctx, Number(ids.assets), field, link, title), referencing(ctx, Number(ids.products), field, link, title)]);
-    return { assets, products, assetWs : Number(ids.assets) || null, productWs : Number(ids.products) || null };
+    return { assets, products, assetWs : Number(ids.assets) || null, productWs : Number(ids.products) || null, unvollstaendig : !!(assets.unvollstaendig || products.unvollstaendig) };
 }));
 
 // Vorausschau auf Workflow-Schritte (PLAN-freigabe.md B11): je angebotenem Schritt, was fehlt oder scheitern wird (nur lesend)

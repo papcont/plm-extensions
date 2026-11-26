@@ -71,6 +71,25 @@ test('feste Muster: leer, Anzahl, Verknüpfung; Unbekanntes bleibt unbekannt (Ab
     assert.strictEqual(humanize('item.ASSIGNEE !== null', { ASSIGNEE : 'Assignee' }), 'Assignee gesetzt');
 });
 
+test('Codex REV-005/006/007: strikter Vergleich, Kennzeichnung, Risiko nur auf oberster Ebene', () => {
+    // Zahl gegen Text wird nicht geraten
+    assert.strictEqual(evaluate('item.COUNT === 1', { COUNT : { value : '1' } }), null);
+    assert.strictEqual(evaluate('item.COUNT === 1', { COUNT : { value : 1 } }), true);
+    // Bedingung in einem Zweig: unsicher statt "scheitert"
+    const nested = ["switch(customTransID) {", "    case 'APPROVE':", "        go();", "        break;", "}",
+        "function go() {", "    item.performWorkflowTransitionByCustomID('A', 'x');", "    if(item.MODE === 'x') {", "        if(item.F !== null) return;", "    }",
+        "    item.performWorkflowTransitionByCustomID('B', 'y');", "}"].join('\n');
+    assert.deepStrictEqual(transitionRisks(nested, 'APPROVE').map(r => r.unsicher), [true]);
+    assert.deepStrictEqual(transitionRisks(ACTION, 'APPROVE').map(r => r.unsicher), [false]);
+});
+
+test('nicht auswertbare Regel trägt die Kennzeichnung (REV-006)', async () => {
+    defCache.clear();
+    const r = await readiness.readiness({ stub : stub(), userId : 'u1' }, LINK);
+    const p = r.schritte.find(x => x.schritt === 'Submit to Approvers').punkte.find(x => x.status === 'unbekannt');
+    assert.match(p.meldung, /^Nicht automatisch prüfbar: Strange rule/);
+});
+
 test('Skripte zerlegen: Validierung, Risiko „zwei Übergänge in einem Lauf“', () => {
     const rules = validationRules(VALIDATION, 'SUBMIT_TO_APPROVERS_1');
     assert.deepStrictEqual(rules.map(r => r.meldung), ['At least one Approver must be defined', 'Approval Type needed', 'Strange rule']);

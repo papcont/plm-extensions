@@ -714,7 +714,7 @@ function homeConfirmTransition(elemSelect, params) {
         elemBar.toggleClass('destructive', step.status === 'scheitert' || elemBar.hasClass('destructive')).toggleClass('hm-warn', step.status === 'fehlt');
         const first = issues[0];
         $('<span class="hm-confirm-issue"></span>').appendTo(elemBar)
-            .text((first.status === 'fehlt' ? shellT('Fehlt: ', 'Missing: ') : first.status === 'unbekannt' ? shellT('Prüfen: ', 'Check: ') : '') + first.meldung + (issues.length > 1 ? ' (+' + (issues.length - 1) + ')' : ''))
+            .text((first.status === 'fehlt' ? shellT('Fehlt: ', 'Missing: ') : '') + first.meldung + (issues.length > 1 ? ' (+' + (issues.length - 1) + ')' : ''))
             .attr('title', issues.map(function(p) { return p.meldung + (p.beleg ? ' [' + p.beleg + ']' : ''); }).join('\n'));
         $('<button type="button" class="hm-link"></button>').appendTo(elemBar).text(shellT('Details', 'Details')).click(function() { homeShowReadiness(step.link); });
     }
@@ -757,7 +757,7 @@ function homeShowReadiness(mark) {
     box.remove();
     box = $('<div id="hm-ready-list" role="dialog"></div>').attr('aria-label', shellT('Vorausschau auf Workflow-Schritte', 'Workflow step preview')).appendTo('#hm-todo');
     $('#hm-ready').attr('aria-expanded', 'true');
-    const label = { bereit : shellT('bereit', 'ready'), fehlt : shellT('fehlt etwas', 'missing input'), scheitert : shellT('scheitert', 'will fail'), unbekannt : shellT('prüfen', 'check'), 'nicht angeboten' : shellT('nicht angeboten', 'not offered') };
+    const label = { bereit : shellT('bereit', 'ready'), fehlt : shellT('fehlt etwas', 'missing input'), scheitert : shellT('scheitert', 'will fail'), unbekannt : shellT('nicht automatisch prüfbar', 'not checkable automatically'), 'nicht angeboten' : shellT('nicht angeboten', 'not offered') };
     $('<h3></h3>').text(shellT('Nächste Schritte', 'Next steps')).appendTo(box);
     for(const h of r.hinweise) $('<p class="hm-note"></p>').text(h).appendTo(box);
     for(const s of r.schritte) {
@@ -796,10 +796,11 @@ function homeInsertMap(link, item, tabs, rightColumn) {
         const left = [], right = [];
         const list = function(value) { return Array.isArray(value) ? value : []; };
 
+        // Bei "where-used" ist die verwendende Baugruppe das "child" der Kante, "parent" ist das Teil selbst (live geprüft 26.11.2026)
         const parents = (whereUsed && whereUsed.edges) ? whereUsed.edges.filter(function(edge) { return edge.depth === 1; }).map(function(edge) {
-            const node = (whereUsed.nodes || []).find(function(n) { return n.item && n.item.urn === edge.parent; });
-            return node ? { title : node.item.title, link : node.item.link } : null;
-        }).filter(Boolean) : [];
+            const node = (whereUsed.nodes || []).find(function(n) { return n.item && n.item.urn === edge.child; });
+            return node ? { title : String(node.item.title || '').replace(/\s*\[REV:[^\]]*\]$/, ''), link : node.item.link } : null;
+        }).filter(function(p, i, all) { return p && p.link && all.findIndex(function(q) { return q && q.link === p.link; }) === i; }) : [];
 
         const related = [];
         for(const section of item.sections || []) for(const field of section.fields || []) {
@@ -1129,8 +1130,8 @@ function homeAddItem(p) {
     // Vorausschau (B11): Felder, die spätere Workflow-Schritte des neuen Datensatzes brauchen
     if(p.toWsId) $.get('/shell/readiness/workspace', { wsId : p.toWsId }).done(function(r) {
         const felder = (r && r.felder) || [];
-        if(!felder.length) return;
-        $('<p class="hm-note hm-later"></p>').insertBefore(form).text(shellT('Später im Workflow nötig: ', 'Needed later in the workflow: ') + felder.map(function(f) { return f.feld + ' (' + f.schritte.join(', ') + ')'; }).join('; '))
+        if(!felder.length && !(r && r.hinweis)) return;
+        $('<p class="hm-note hm-later"></p>').insertBefore(form).text(shellT('Später im Workflow nötig: ', 'Needed later in the workflow: ') + (felder.length ? felder.map(function(f) { return f.feld + ' (' + f.schritte.join(', ') + ')'; }).join('; ') : r.hinweis))
             .attr('title', felder.map(function(f) { return f.feld + ': ' + f.gruende.join(' / '); }).join('\n'));
     });
     for(const f of p.fields || []) {

@@ -295,7 +295,10 @@ async function getBom(ctx, { link, depth = 2 }) {
 
 async function getWhereUsed(ctx, { link }) {
     const data   = await fm(ctx, link + '/where-used?depth=10') || {};
-    const parents = listOf(data, 'nodes').map(n => ({ ...ref(n), depth : n.depth ?? null })).filter(p => p.link && p.link !== link);
+    // Ebene steht an den Kanten: bei where-used ist "child" die verwendende Baugruppe (live geprüft 26.11.2026)
+    const depthOf = {};
+    for(const e of listOf(data, 'edges')) if(e.child && (depthOf[e.child] === undefined || e.depth < depthOf[e.child])) depthOf[e.child] = e.depth;
+    const parents = listOf(data, 'nodes').map(n => ({ ...ref(n), depth : depthOf[n.item?.urn] ?? n.depth ?? null })).filter(p => p.link && p.link !== link);
     return cap({ totalCount : data.totalCount ?? parents.length, parents }, 100, 'parents');
 }
 
