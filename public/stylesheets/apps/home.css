@@ -347,3 +347,34 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 .hm-tile-title { display : -webkit-box; font-size : 12px; font-weight : 600; line-height : 1.3; -webkit-line-clamp : 2; -webkit-box-orient : vertical; overflow : hidden; }
 .hm-tile-ws { color : var(--c-faint); font-size : 11px; overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
 .hm-brief-list li.critical .hm-note { color : var(--c-signal); }   /* Rot nur für „jetzt handeln“ (E-03) */
+
+/* Vorausschau auf Workflow-Schritte (B11): Hinweiszahl, Hinweis in der Bestätigung, Liste */
+#hm-ready { font-size : 12px; font-weight : 600; white-space : nowrap; }
+#hm-ready.fails { color : var(--c-signal); }
+#hm-confirm.hm-warn { background : var(--c-accent-bg); box-shadow : inset 0 0 0 1px var(--c-accent); }
+.hm-confirm-issue { font-size : 12px; font-weight : 600; max-width : 360px; overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
+#hm-confirm.destructive .hm-confirm-issue { color : var(--c-signal); }
+#hm-ready-list { background : var(--c-paper); border : 1px solid var(--c-line); border-radius : var(--c-radius-surface); box-shadow : 0 8px 24px rgba(0,0,0,0.18); display : flex; flex-direction : column; gap : 8px; left : 14px; max-height : 60vh; overflow : auto; padding : 12px 14px; position : absolute; top : 100%; width : min(520px, 90vw); z-index : 30; }
+#hm-ready-list h3 { color : var(--c-ink); font-size : 13px; font-weight : 600; margin : 0; }
+#hm-ready-list .hm-keep { align-self : flex-end; }
+.hm-ready-step { border-left : 3px solid var(--c-line); padding : 2px 0 2px 10px; }
+.hm-ready-step.st-fehlt { border-left-color : var(--c-accent); }
+.hm-ready-step.st-scheitert { border-left-color : var(--c-signal); }
+.hm-ready-step.marked { background : var(--c-accent-bg); }
+.hm-ready-head { align-items : center; display : flex; gap : 8px; justify-content : space-between; font-size : 13px; color : var(--c-ink); }
+.hm-ready-point { color : var(--c-slate); font-size : 12px; margin-top : 2px; }
+/* Bestätigung in der festen Leiste: kürzen statt überlaufen (Befund bei 800 px, 26.11.2026) */
+#hm-confirm { flex : 1 1 auto; min-width : 0; overflow : hidden; }
+#hm-confirm > span { flex : 0 1 auto; min-width : 0; overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
+#hm-confirm > button { flex : none; }
+#hm-ready { flex : none; }
+
+/* Kopfleiste passt in 1536 px (Befund 26.11.2026: Schalter schoben "Weiterarbeiten in …" und Suche aus dem Bild) */
+.hm-body #header-toolbar .hm-toggle { padding : 0 10px; }
+.hm-body #header-toolbar .hm-toggle::after { margin-left : 8px; }
+.hm-body #shell-search { flex : 1 1 160px; min-width : 120px; }
+@media (max-width : 1700px) { .hm-body #shell-tenant { display : none; } }
+/* Bestätigung bekommt die ganze Leiste: Hinweis, Verlauf, Auswahl, Lesezeichen und FM-Link weichen solange */
+#hm-confirm:not(.hidden) ~ #hm-todo-hint, #hm-confirm:not(.hidden) ~ #hm-history-toggle, #hm-confirm:not(.hidden) ~ #hm-selection,
+#hm-confirm:not(.hidden) ~ #hm-bookmark, #hm-confirm:not(.hidden) ~ #hm-open-fm { display : none; }
+#hm-confirm > span:first-child { flex : 0 0 auto; }

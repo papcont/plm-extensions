@@ -54,14 +54,31 @@ const NOT_CALLS = new Set(['if', 'for', 'while', 'switch', 'return', 'function',
 // Auszug: case-Block des Schritts (customID) und die daraus aufgerufenen Funktionen (zwei Ebenen), mit Zeilennummern
 function excerpt(code, customID) {
 
-    const lines  = mask(code);
+    const lines = mask(code);
+    const { first, ranges } = callPath(lines, customID);
+    if(first < 0) ranges.push([0, Math.min(lines.length - 1, 60)]);
+
+    ranges.sort((a, b) => a[0] - b[0]);
+    const out = [];
+    let count = 0;
+    for(const [a, b] of ranges) {
+        if(out.length) out.push('…');
+        for(let i = a; i <= b && count < MAX_LINES; i++, count++) out.push((i + 1) + ': ' + lines[i]);
+    }
+    let text = out.join('\n');
+    if(text.length > MAX_SCRIPT) text = text.slice(0, MAX_SCRIPT) + '\n[gekürzt]';
+    return { auszug : text, abschnittGefunden : first >= 0 };
+
+}
+
+// case-Block des Schritts und die daraus aufgerufenen Funktionen (zwei Ebenen) als Zeilenbereiche; first = -1, wenn es keinen case gibt
+function callPath(lines, customID) {
+
     const ranges = [];
     const caseRe = new RegExp('case\\s*[\'"]' + String(customID).replace(/[^A-Za-z0-9_]/g, '') + '[\'"]');
     const first  = lines.findIndex(l => caseRe.test(l));
 
-    if(first < 0) {
-        ranges.push([0, Math.min(lines.length - 1, 60)]);
-    } else {
+    if(first >= 0) {
         ranges.push(caseBlock(lines, first));
         let names = [], done = new Set();
         const collect = ([a, b]) => { for(let i = a; i <= b; i++) for(const m of lines[i].matchAll(/(^|[^.\w])([A-Za-z_]\w*)\s*\(/g)) if(!NOT_CALLS.has(m[2])) names.push(m[2]); };
@@ -82,17 +99,7 @@ function excerpt(code, customID) {
             names = next;
         }
     }
-
-    ranges.sort((a, b) => a[0] - b[0]);
-    const out = [];
-    let count = 0;
-    for(const [a, b] of ranges) {
-        if(out.length) out.push('…');
-        for(let i = a; i <= b && count < MAX_LINES; i++, count++) out.push((i + 1) + ': ' + lines[i]);
-    }
-    let text = out.join('\n');
-    if(text.length > MAX_SCRIPT) text = text.slice(0, MAX_SCRIPT) + '\n[gekürzt]';
-    return { auszug : text, abschnittGefunden : first >= 0 };
+    return { first, ranges };
 
 }
 
@@ -236,6 +243,13 @@ async function explainProblem(ctx, { link, transition, status, message }) {
                 .map(t => ({ name : tools.text(t.name), nach : tools.text(t.toState?.title), link : t.__self__, freigeschaltetFuer : (t.workspaces || []).map(name) }));
         } else nichtLesbar.push('Lebenszyklus-Übergänge' + (lt.status === 403 ? ' (keine Berechtigung)' : ''));
     }
+    // Vorausschau (B11): alle angebotenen Schritte mit fehlenden Vorbedingungen und Skript-Risiken
+    if(offered.ok && tools.listOf(offered.v, 'transitions', 'items').length) {
+        try {
+            const ready = await require('../../workflow-readiness').readiness(ctx, link, { item, offered : offered.v });
+            result.vorausschau = ready.schritte.filter(s => s.punkte.length).map(s => ({ schritt : s.schritt, status : s.status, punkte : s.punkte.map(p => p.meldung + (p.beleg ? ' [' + p.beleg + ']' : '')) }));
+        } catch(e) { nichtLesbar.push('Vorausschau'); }
+    }
     if(nichtLesbar.length) result.nichtLesbar = nichtLesbar;
 
     // Größe begrenzen: zuerst Skriptauszüge kürzen
@@ -249,4 +263,4 @@ function isBlank(value) {
     return tools.text(value) === '';
 }
 
-module.exports = { explainProblem, _internal : { mask, excerpt, readMessage } };
+module.exports = { explainProblem, mask, callPath, caseBlock, _internal : { mask, excerpt, readMessage } };

@@ -469,6 +469,20 @@ async function checkDataQuality(ctx, { link }) {
         else add('R6', label, 'ok', 'info', cp.processes.length + ' Prozesse, ' + open.length + ' offen, keiner überfällig');
     }
 
+    // R8 Vorbedingungen der nächsten Workflow-Schritte (PLAN-freigabe.md B11): was fehlt, was wird scheitern
+    const r8 = 'Vorbedingungen der nächsten Schritte';
+    if(tabs && !tabs.includes('WORKFLOW_ACTIONS')) skip('R8', r8, 'Workspace hat keinen Workflow');
+    else {
+        try {
+            const ready = await require('../../workflow-readiness').readiness(ctx, link, { item });
+            const open  = ready.schritte.filter(s => s.status === 'fehlt' || s.status === 'scheitert');
+            if(ready.hinweise.length && !ready.schritte.some(s => s.punkte.length)) add('R8', r8, 'skipped', 'info', ready.hinweise.join(' '));
+            else if(open.length) add('R8', r8, 'finding', open.some(s => s.status === 'scheitert') ? 'high' : 'medium',
+                open.map(s => s.schritt + ': ' + s.punkte.filter(p => p.status === 'fehlt' || p.status === 'scheitert').map(p => p.meldung).join('; ')).join(' | '));
+            else add('R8', r8, 'ok', 'info', ready.schritte.length + ' angebotene Schritte ohne offene Vorbedingung');
+        } catch(e) { add('R8', r8, 'incomplete', 'info', 'Vorausschau nicht lesbar'); }
+    }
+
     results.sort((a, b) => a.id.localeCompare(b.id));
     return { item : text(item.title), lifecycle, link, results };
 

@@ -299,6 +299,7 @@ function homeOpenItem(link, via) {
     $('#hm-workspace, #hm-status, #hm-todo-hint').text('');
     $('#hm-status').addClass('hidden');
     $('#hm-confirm').addClass('hidden').empty();
+    $('#hm-ready, #hm-ready-list').remove(); homeReadiness = null;   // Vorausschau gehört zum vorigen Item
     $('#hm-history-toggle').addClass('hidden');
     $('#hm-bookmark').prop('disabled', true);
     $.get('/plm/bookmarks', { timestamp : Date.now() }, function(response) {
@@ -387,6 +388,7 @@ function homeOpenItem(link, via) {
         insertWorkflowActions(link, params);
         // Das Framework führt den Übergang sofort beim Auswählen aus. Hier: erst Rückfrage in der Leiste.
         $('#hm-workflow-actions').off('change').on('change', function() { homeConfirmTransition($(this), params); });
+        homeLoadReadiness(link);
 
     }).fail(failed);
 
@@ -704,9 +706,20 @@ function homeConfirmTransition(elemSelect, params) {
     elemSelect.prop('disabled', true);
     elemBar.removeClass('hidden').toggleClass('destructive', HOME_DESTRUCTIVE.test(name));
 
-    $('<span></span>').appendTo(elemBar).text($('#hm-status').text() + ' → ' + name + ' ausführen?');
-    const elemKeep = $('<button type="button" class="hm-keep"></button>').appendTo(elemBar).text('Abbrechen').click(reset);
-    $('<button type="button" class="hm-go"></button>').appendTo(elemBar).text('Ausführen').click(function() {
+    $('<span></span>').appendTo(elemBar).text($('#hm-status').text() + ' → ' + name + shellT(' ausführen?', '?'));
+    // Vorausschau (B11): was diesem Schritt fehlt oder woran er scheitern wird, bevor ausgeführt wird
+    const step = homeReadiness && homeReadiness.link === homeLink ? homeReadiness.schritte.find(function(s) { return s.link === elemSelect.val(); }) : null;
+    const issues = step ? step.punkte.filter(function(p) { return p.status === 'fehlt' || p.status === 'scheitert' || p.status === 'unbekannt'; }) : [];
+    if(issues.length) {
+        elemBar.toggleClass('destructive', step.status === 'scheitert' || elemBar.hasClass('destructive')).toggleClass('hm-warn', step.status === 'fehlt');
+        const first = issues[0];
+        $('<span class="hm-confirm-issue"></span>').appendTo(elemBar)
+            .text((first.status === 'fehlt' ? shellT('Fehlt: ', 'Missing: ') : first.status === 'unbekannt' ? shellT('Prüfen: ', 'Check: ') : '') + first.meldung + (issues.length > 1 ? ' (+' + (issues.length - 1) + ')' : ''))
+            .attr('title', issues.map(function(p) { return p.meldung + (p.beleg ? ' [' + p.beleg + ']' : ''); }).join('\n'));
+        $('<button type="button" class="hm-link"></button>').appendTo(elemBar).text(shellT('Details', 'Details')).click(function() { homeShowReadiness(step.link); });
+    }
+    const elemKeep = $('<button type="button" class="hm-keep"></button>').appendTo(elemBar).text(shellT('Abbrechen', 'Cancel')).click(reset);
+    $('<button type="button" class="hm-go"></button>').appendTo(elemBar).text(shellT('Ausführen', 'Run')).click(function() {
         elemBar.addClass('hidden').empty();
         elemSelect.prop('disabled', false);
         clickWorkflowAction(elemSelect, params);
@@ -715,6 +728,44 @@ function homeConfirmTransition(elemSelect, params) {
     elemBar.off('keydown').on('keydown', function(e) { if(e.key === 'Escape') reset(); });
     elemKeep.focus();
 
+}
+
+// ---------- Vorausschau auf Workflow-Schritte (PLAN-freigabe.md B11) ----------
+
+let homeReadiness = null;
+function homeLoadReadiness(link) {
+    homeReadiness = null;
+    $('#hm-ready').remove(); $('#hm-ready-list').remove();
+    $.get('/shell/readiness', { link : link }).done(function(r) {
+        if(homeLink !== link || !r || !r.schritte) return;
+        homeReadiness = r;
+        const open = r.schritte.filter(function(s) { return s.status === 'fehlt' || s.status === 'scheitert'; });
+        const fails = open.some(function(s) { return s.status === 'scheitert'; });
+        if(!open.length && !r.hinweise.length) return;
+        $('<button type="button" id="hm-ready" class="hm-link"></button>').insertAfter('#hm-workflow-actions').toggleClass('fails', fails)
+            .text(open.length ? '⚠ ' + open.length + (open.length === 1 ? shellT(' Hinweis', ' note') : shellT(' Hinweise', ' notes')) : 'ⓘ')
+            .attr({ title : shellT('Was die nächsten Schritte brauchen', 'What the next steps need'), 'aria-expanded' : 'false', 'aria-controls' : 'hm-ready-list' })
+            .click(function() { homeShowReadiness(); });
+    });
+}
+
+// Liste aller Schritte mit ihren Punkten; mark = Link des Schritts, der hervorgehoben wird
+function homeShowReadiness(mark) {
+    const r = homeReadiness; if(!r) return;
+    let box = $('#hm-ready-list');
+    if(box.length && !mark) { box.remove(); $('#hm-ready').attr('aria-expanded', 'false'); return; }
+    box.remove();
+    box = $('<div id="hm-ready-list" role="dialog"></div>').attr('aria-label', shellT('Vorausschau auf Workflow-Schritte', 'Workflow step preview')).appendTo('#hm-todo');
+    $('#hm-ready').attr('aria-expanded', 'true');
+    const label = { bereit : shellT('bereit', 'ready'), fehlt : shellT('fehlt etwas', 'missing input'), scheitert : shellT('scheitert', 'will fail'), unbekannt : shellT('prüfen', 'check'), 'nicht angeboten' : shellT('nicht angeboten', 'not offered') };
+    $('<h3></h3>').text(shellT('Nächste Schritte', 'Next steps')).appendTo(box);
+    for(const h of r.hinweise) $('<p class="hm-note"></p>').text(h).appendTo(box);
+    for(const s of r.schritte) {
+        const row = $('<div class="hm-ready-step"></div>').toggleClass('marked', !!mark && s.link === mark).addClass('st-' + s.status.replace(' ', '-')).appendTo(box);
+        $('<div class="hm-ready-head"></div>').appendTo(row).append($('<b></b>').text(s.schritt)).append($('<span class="hm-chip"></span>').text(label[s.status] || s.status));
+        for(const p of s.punkte) $('<div class="hm-ready-point"></div>').appendTo(row).text(p.meldung).attr('title', p.beleg || '');
+    }
+    $('<button type="button" class="hm-keep"></button>').text(shellT('Schließen', 'Close')).appendTo(box).click(function() { box.remove(); $('#hm-ready').attr('aria-expanded', 'false'); });
 }
 
 // Alles aus, nur die in config.viewerFeatures freigegebenen Funktionen an
@@ -1075,6 +1126,13 @@ function homeAddItem(p) {
     if(p.reason) $('<p></p>').text(p.reason).appendTo(card);
 
     const form = $('<div class="hm-fields"></div>').appendTo(card);
+    // Vorausschau (B11): Felder, die spätere Workflow-Schritte des neuen Datensatzes brauchen
+    if(p.toWsId) $.get('/shell/readiness/workspace', { wsId : p.toWsId }).done(function(r) {
+        const felder = (r && r.felder) || [];
+        if(!felder.length) return;
+        $('<p class="hm-note hm-later"></p>').insertBefore(form).text(shellT('Später im Workflow nötig: ', 'Needed later in the workflow: ') + felder.map(function(f) { return f.feld + ' (' + f.schritte.join(', ') + ')'; }).join('; '))
+            .attr('title', felder.map(function(f) { return f.feld + ': ' + f.gruende.join(' / '); }).join('\n'));
+    });
     for(const f of p.fields || []) {
         const row   = $('<label class="hm-field"></label>').appendTo(form);
         $('<span></span>').text(f.title + (f.offen ? ' *' : '')).appendTo(row);

@@ -47,3 +47,16 @@ Dazu kamen Wünsche:
 - **Anlege-Formular für Assets** zeigt alle 172 Felder in 17 Abschnitten. Eine Auswahl der Abschnitte (`createHideSections` o. ä.) wäre sinnvoll.
 - **Asset-Aktion:** Die neue Aktion „Asset aus diesem Item“ ist nur in der Mandantenkonfiguration contelosuxdemo hinterlegt.
 - **CI-Frage:** Framework-Buttons `.button.default` in anderen Apps sind laut CI schwarz-weiß, auf der Startseite blau (E-03). Ob die CI-Datei für alle Apps auf Blau umgestellt wird, ist offen.
+
+## Nachtrag nach dem Live-Test (26.11.2026)
+
+- **„Weiterarbeiten in …“** unterscheidet jetzt nach dem Kontext, den eine App wirklich braucht (Befund des Nutzers: Das Services Portal braucht nicht zwingend ein Asset):
+  - **nur Asset:** Asset BOM Editor, BOM Instances Editor (Mechatronic BOM Editor, noch in Entwicklung, ebenso);
+  - **Produkt oder Asset:** Services Portal, Service BOM Editor (Katalog-Rolle `assets` ergänzt, das Asset hat ENGINEERING_BOM und SERVICE_BOM);
+  - **Suche:** `GET /shell/related` findet Produkte (95) und Assets (904), deren ENGINEERING_BOM auf das Item zeigt;
+  - **Ausgegraut** wird nur bei fehlendem Kontext, mit Grund.
+  - Geprüft am Jet Engine (Produkt HE-26-001618, kein Asset) und an „Aufbau oben“ (Asset A000019). Service BOM Editor und Instances Editor laden mit dem jeweiligen Kontext.
+- **Kopfleiste bei 1536 px:** „Weiterarbeiten in …“ und Suche waren aus dem Bild geschoben. Die Ansichts-Schalter sind kompakter, der Mandantenname wird unter 1700 px ausgeblendet.
+- **Deaktivierte Shell-Knöpfe:** Sie waren unsichtbar (Framework-Regel `.dark-theme .button.disabled` mit `!important`) und sind jetzt gedämpft sichtbar.
+- **Bestätigungsleiste:** Sie kürzt den Text, statt überzulaufen. Solange sie sichtbar ist, weichen Hinweis, Auswahl, Lesezeichen und FM-Link.
+- **„Dringend“:** Die neue Reihenfolge ist aktiv (eskaliert, Meilenstein kritisch nach Fälligkeit, dann neueste).

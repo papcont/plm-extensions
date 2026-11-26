@@ -224,3 +224,12 @@ Plan-SHA256: 53EDE0AD7E9AE375C9BC9C0A1CA7E4BA23AFE714688B1936C784C991C60AA208
   - Angenommen (Plan): REV-001 (Änderung ohne sichere Freigeber-Zuordnung gesperrt), REV-002 (Abnahme 3a Pre-Release → Production), REV-003 (ein Server-Prozess als harte Voraussetzung, Lock-Datei), REV-004 (Reservierung über Temp-Datei + `link`).
   - Abgelehnt: REV-007 („Warum?“ an reinen Lese-/Lesezeichenfehlern ohne FM-Aktion bringt keine Erklärung; Freigabe-Ansicht existiert noch nicht), REV-008 (gelöschte `storage/erp/webhook-registration.json` ist nicht Teil von B10, liegt seit vorher ungestaged im Arbeitsbaum; Hinweis an den Nutzer weitergegeben).
   - Diese letzten Korrekturen sind **nicht mehr unabhängig geprüft**. Live gegen contelosuxdemo: Auszug für „Approve“ ohne Ausblendungen lesbar, Lebenszyklus-Fall liefert „Revise“ mit freigeschalteten Workspaces.
+- B11 gebaut (26.11.2026, Entscheidungen des Nutzers: drei Anzeigeorte, eigene Rechte, feste Muster):
+  - **Code:** `services/workflow-readiness.js` (Validierungs- und Bedingungsskripte zerlegt, feste Muster gegen Feldwerte, Risikomuster „zwei Übergänge in einem Lauf“, Cache nur je Person). Endpunkte `GET /shell/readiness` und `/shell/readiness/workspace`.
+  - **Oberfläche:** Startseite mit Hinweiszahl und Bestätigung vor dem Ausführen; Anlegen (Shell-Formular, Harmonia-Karte) mit „Später im Workflow nötig“.
+  - **Prüfungen:** Datenqualitätsregel R8, `explain_problem` mit `vorausschau`.
+  - **Tests:** `test/platform/workflow-readiness.test.js` (Abnahme 29–31, 33–35), gesamt 299 grün, Agent-Prüfungen 24/24.
+  - **Live auf contelosuxdemo** (LCO-000016 = 1033/34463):
+    - In Creation: „Submit to Approvers“ fehlt ein Freigeber (Validierungsskript Zeile 26); mit Freigeber „bereit“.
+    - In Review: „Approve“ scheitert ohne Responsible (Zeilen 466/468). Auf der Startseite erscheinen die rote Hinweiszahl und eine rote Bestätigung mit Grund.
+  - Gebaut vom Host, **nicht unabhängig geprüft**. Abnahme 32 (R8 gleich Startseite) nur per Code-Pfad belegt, nicht live.

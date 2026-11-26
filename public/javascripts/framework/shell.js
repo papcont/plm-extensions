@@ -159,13 +159,16 @@ function shellSetContext(link) {
         return app.wsIds.includes(Number(split[4])) && app.route !== document.location.pathname;
     });
 
-    // Asset-Apps (Asset BOM Editor, Instances Editor, Services Portal) bei einem Item: über die Assets, die auf das Item verweisen.
-    // Ohne Asset ausgegraut mit Hinweis und "Asset aus diesem Item anlegen …" (Design-Review 26.11.2026)
+    // Apps, die ein Produkt oder Asset als Kontext brauchen (Asset BOM Editor, Instances Editor: nur Asset; Services Portal,
+    // Service BOM Editor: Produkt oder Asset), bei einem Item über die Produkte/Assets, deren ENGINEERING_BOM auf das Item zeigt.
+    // Ausgegraut nur, wenn keiner der passenden Kontexte existiert; ohne Asset zusätzlich "Asset aus diesem Item anlegen …"
     const ids       = (typeof common !== 'undefined' && common.workspaceIds) || {};
-    const assetWs   = Number(ids.assets);
-    const isItem    = shellContext && Number(split[4]) === Number(ids.items) && assetWs;
-    const assetApps = !isItem ? [] : (shell.apps || []).filter(function(app) { return app.wsIds.includes(assetWs) && app.route !== document.location.pathname; });
-    let assets = null;   // null = noch nicht geladen
+    const assetWs   = Number(ids.assets), productWs = Number(ids.products);
+    const isItem    = shellContext && Number(split[4]) === Number(ids.items) && (assetWs || productWs);
+    const assetApps = !isItem ? [] : (shell.apps || []).filter(function(app) {
+        return !app.wsIds.includes(Number(split[4])) && (app.wsIds.includes(assetWs) || app.wsIds.includes(productWs)) && app.route !== document.location.pathname;
+    });
+    let assets = null, products = null;   // null = noch nicht geladen
 
     let tabsKnown = null;
     const render = function() {
@@ -181,18 +184,21 @@ function shellSetContext(link) {
                 .attr('href', app.route + '?wsId=' + split[4] + '&dmsId=' + split[6] + '&theme=' + theme);
         }
         if(!assetApps.length) return;
-        $('<div class="shell-menu-group" role="presentation"></div>').appendTo(elemMenu).text(assets && assets.length ? shellT('Mit dem Asset', 'With the asset') : shellT('Braucht ein Asset', 'Needs an asset'));
-        if(assets === null) { $('<div class="shell-menu-note"></div>').appendTo(elemMenu).text(shellT('Assets werden gesucht …', 'Looking for assets …')); return; }
+        $('<div class="shell-menu-group" role="presentation"></div>').appendTo(elemMenu).text(shellT('Über Produkt oder Asset', 'Via product or asset'));
+        if(assets === null) { $('<div class="shell-menu-note"></div>').appendTo(elemMenu).text(shellT('Produkte und Assets werden gesucht …', 'Looking for products and assets …')); return; }
         for(const app of assetApps) {
-            if(!assets.length) {
-                $('<span role="menuitem" aria-disabled="true" class="shell-menu-off"></span>').appendTo(elemMenu).text(app.title)
-                    .attr('title', shellT('Zu diesem Item gibt es noch kein Asset', 'There is no asset for this item yet'));
+            const contexts = [].concat(app.wsIds.includes(productWs) ? products : [], app.wsIds.includes(assetWs) ? assets : []);
+            if(!contexts.length) {
+                const onlyAsset = !app.wsIds.includes(productWs);
+                $('<span role="menuitem" aria-disabled="true" class="shell-menu-off"></span>').appendTo(elemMenu)
+                    .text(app.title + ' – ' + (onlyAsset ? shellT('braucht ein Asset', 'needs an asset') : shellT('braucht ein Produkt oder Asset', 'needs a product or asset')))
+                    .attr('title', onlyAsset ? shellT('Zu diesem Item gibt es noch kein Asset', 'There is no asset for this item yet') : shellT('Kein Produkt und kein Asset verweist auf dieses Item', 'No product or asset refers to this item'));
                 continue;
             }
-            for(const asset of assets.slice(0, 3)) {
-                const a = asset.link.split('/');
-                $('<a role="menuitem"></a>').appendTo(elemMenu).text(app.title + (assets.length > 1 ? ' · ' + asset.title : ''))
-                    .attr('title', asset.title).attr('href', app.route + '?wsId=' + a[4] + '&dmsId=' + a[6] + '&theme=' + theme);
+            for(const c of contexts.slice(0, 3)) {
+                const a = c.link.split('/');
+                $('<a role="menuitem"></a>').appendTo(elemMenu).text(app.title + ' · ' + c.title)
+                    .attr('title', c.title).attr('href', app.route + '?wsId=' + a[4] + '&dmsId=' + a[6] + '&theme=' + theme);
             }
         }
         const create = (shell.start || []).find(function(action) { return action.toWsId === assetWs && action.wsIds.includes(Number(split[4])); });
@@ -211,8 +217,8 @@ function shellSetContext(link) {
         });
     }
     if(assetApps.length) {
-        $.get('/shell/related-assets', { link : current }).done(function(r) { assets = (r && r.assets) || []; render(); })
-            .fail(function() { assets = []; render(); });
+        $.get('/shell/related', { link : current }).done(function(r) { assets = (r && r.assets) || []; products = (r && r.products) || []; render(); })
+            .fail(function() { assets = []; products = []; render(); });
     }
 
     // "Starten …": Aktionen, deren Ausgangs-Workspace zum aktuellen Datensatz passt
@@ -273,6 +279,29 @@ function shellStart(action, link) {
             .always(function() { button.removeClass('disabled'); });
     });
     $('#shell-create').show();   // .dialog ist per CSS ausgeblendet
+    shellCreateHints(action.toWsId);
+}
+
+// Vorausschau beim Anlegen (PLAN-freigabe.md B11): Felder, die spätere Workflow-Schritte brauchen; markiert, nicht verpflichtend
+function shellCreateHints(wsId) {
+    $('#shell-create-hints').remove();
+    $.get('/shell/readiness/workspace', { wsId : wsId }).done(function(r) {
+        const felder = (r && r.felder) || [];
+        if(!felder.length) return;
+        let tries = 0;
+        const place = function() {
+            const content = $('#shell-create-content');
+            if(!content.length || !content.find('.field').length) { if(++tries < 30) setTimeout(place, 200); return; }
+            const box = $('<div id="shell-create-hints" role="note"></div>').insertBefore(content);
+            $('<b></b>').text(shellT('Später im Workflow nötig', 'Needed later in the workflow')).appendTo(box);
+            const list = $('<ul></ul>').appendTo(box);
+            for(const f of felder) {
+                $('<li></li>').appendTo(list).text(f.feld + ' – ' + shellT('für ', 'for ') + f.schritte.join(', ')).attr('title', f.gruende.join('\n'));
+                content.find('[data-id="' + f.id + '"]').closest('.field').addClass('shell-later');
+            }
+        };
+        place();
+    });
 }
 
 // Formularwerte des Frameworks als typisierte Werte (Text, Zahl, true/false, JJJJ-MM-TT, { link }, [{ link }]); Bildfelder gibt es hier nicht

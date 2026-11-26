@@ -87,7 +87,7 @@ async function check(name, fn) { await fn(); passed++; console.log('ok  ' + name
         assert.equal(rule(r, 'R5').status, 'ok');
         assert.match(rule(r, 'R5').evidence, /nicht anwendbar/);
         assert.equal(rule(r, 'R7').status, 'ok');                      // DESCRIPTION = MAIN ASSEMBLY
-        assert.deepEqual(r.results.map(x => x.id), ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7']);
+        assert.deepEqual(r.results.map(x => x.id), ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8']);
     });
 
     await check('R1 Pflichtfeld wie item.js: required und dropDownSelection', async () => {

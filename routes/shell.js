@@ -57,28 +57,46 @@ function handle(work) {
 
 const isPlainObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
-// Assets zu einem Item (für "Weiterarbeiten in …": Asset BOM Editor, Instances Editor, Services Portal).
-// Suche über den Titel im Verknüpfungsfeld, danach exakter Abgleich des Links (Titel können doppelt vorkommen).
-router.get('/related-assets', handle(async function(req, ctx) {
+// Produkte und Assets zu einem Item (für "Weiterarbeiten in …": Apps, die ein Produkt oder Asset als Kontext brauchen).
+// Suche über den Titel im Feld ENGINEERING_BOM, danach exakter Abgleich des Links (Titel können doppelt vorkommen).
+async function referencing(ctx, wsId, field, link, title) {
+    if(!wsId) return [];
+    const query = encodeURIComponent('workspaceId=' + wsId + ' AND ITEM_DETAILS:' + field + '="' + title + '"');
+    const found = await tools._fm(ctx, '/api/v3/search-results?limit=10&offset=0&page=1&query=' + query).catch(() => null);
+    const out = [];
+    for(const hit of tools.listOf(found, 'items').slice(0, 10)) {
+        const rec   = await tools._fm(ctx, hit.__self__).catch(() => null);
+        const value = rec && tools.itemFields(rec)[field];
+        if(value && value.value && value.value.link === link) out.push({ link : hit.__self__, title : tools.text(rec.title) });
+    }
+    return out;
+}
+
+router.get('/related', handle(async function(req, ctx) {
     const link = String(req.query.link || '');
     tools.parseLink(link);
-    const ids     = (req.app.locals.common && req.app.locals.common.workspaceIds) || {};
-    const assetWs = Number(ids.assets);
-    const field   = ((req.app.locals.applications.abom || {}).assetFieldIDs || {}).ebom || 'ENGINEERING_BOM';
-    if(!assetWs || !/^[A-Z0-9_]{1,64}$/.test(field)) return { assets : [], workspaceId : null };
+    const ids   = (req.app.locals.common && req.app.locals.common.workspaceIds) || {};
+    const field = ((req.app.locals.applications.abom || {}).assetFieldIDs || {}).ebom || 'ENGINEERING_BOM';
+    if(!/^[A-Z0-9_]{1,64}$/.test(field)) return { assets : [], products : [] };
     const item  = await tools._fm(ctx, link);
     const title = tools.text(item.title).replace(/\s*\[REV:[^\]]*\]$/, '').replace(/["\\]/g, '');
-    if(!title) return { assets : [], workspaceId : assetWs };
-    const query = encodeURIComponent('workspaceId=' + assetWs + ' AND ITEM_DETAILS:' + field + '="' + title + '"');
-    const found = await tools._fm(ctx, '/api/v3/search-results?limit=10&offset=0&page=1&query=' + query).catch(() => null);
-    const hits  = tools.listOf(found, 'items').slice(0, 10);
-    const assets = [];
-    for(const hit of hits) {
-        const asset = await tools._fm(ctx, hit.__self__).catch(() => null);
-        const value = asset && tools.itemFields(asset)[field];
-        if(value && value.value && value.value.link === link) assets.push({ link : hit.__self__, title : tools.text(asset.title) });
-    }
-    return { assets, workspaceId : assetWs };
+    if(!title) return { assets : [], products : [] };
+    const [assets, products] = await Promise.all([referencing(ctx, Number(ids.assets), field, link, title), referencing(ctx, Number(ids.products), field, link, title)]);
+    return { assets, products, assetWs : Number(ids.assets) || null, productWs : Number(ids.products) || null };
+}));
+
+// Vorausschau auf Workflow-Schritte (PLAN-freigabe.md B11): je angebotenem Schritt, was fehlt oder scheitern wird (nur lesend)
+router.get('/readiness', handle(async function(req, ctx) {
+    const link = String(req.query.link || '');
+    tools.parseLink(link);
+    return require('../services/workflow-readiness').readiness(ctx, link);
+}));
+
+// Für das Anlegen: Felder, die spätere Workflow-Schritte brauchen
+router.get('/readiness/workspace', handle(async function(req, ctx) {
+    const wsId = Number(req.query.wsId);
+    if(!Number.isInteger(wsId) || wsId < 1 || wsId > 999999) return { felder : [] };
+    return require('../services/workflow-readiness').workspaceHints(ctx, wsId);
 }));
 
 // Briefing der leeren Startseite: Aufgaben, Änderungen an beobachteten Items, zuletzt angesehen (nur lesend)

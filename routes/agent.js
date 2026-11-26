@@ -421,7 +421,7 @@ const SPECIAL = {
         const opts = {};
         for(const [fid, list] of Object.entries(intent.pickLists || {})) opts[fid] = await actions.options(t.ctx, list).catch(() => []);
         t.send('item', {
-            id, actionId : a.id, title : a.title, reason : input.reason || '',
+            id, actionId : a.id, title : a.title, reason : input.reason || '', toWsId : a.toWsId,
             fields : Object.keys(fields).map(fid => ({ fieldId : fid, title : intent.labels[fid] || fid, type : intent.fieldTypes[fid] || '', options : opts[fid], value : fields[fid], offen : intent.missing.some(m => m.fieldId === fid) })),
             linked : { field : a.linkField, first : items[0], many : intent.many ? items : [] },
             files  : intent.files.map(f => files.publicMeta(files.get(t.sid, f, t.binding))),

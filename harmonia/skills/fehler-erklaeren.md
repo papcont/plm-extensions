@@ -1,6 +1,6 @@
 ---
 name: fehler-erklaeren
-beschreibung: Erklärt in Klartext, warum ein Workflow-Schritt oder Speichern scheitert oder warum ein Item bzw. Abschnitt gesperrt ist, mit Beleg und konkreter Abhilfe.
+beschreibung: Erklärt in Klartext, warum ein Workflow-Schritt oder Speichern scheitert oder warum ein Item bzw. Abschnitt gesperrt ist, und was vor einem Schritt noch fehlt; mit Beleg und konkreter Abhilfe.
 werkzeuge: [explain_problem, get_item, get_workflow, propose_change]
 module: [core]
 ---
@@ -16,6 +16,7 @@ module: [core]
    - `schritt.fuerDichAngeboten` = false → der Schritt wird dir in diesem Zustand nicht angeboten (Zustand oder Berechtigung).
    - `schritt.skripte[].auszug` mit `schritt.felderImSkript` → welche Bedingung im Skript greift, mit Zeilennummer und aktuellem Feldwert.
    - `meldung.erkannt` und `hinweise` → was die FM-Meldung eigentlich sagt.
+   - `vorausschau` → je angebotenem Schritt, was fehlt („fehlt“) oder woran er scheitern wird („scheitert“), mit Skriptzeile. Damit auch Fragen wie „Was muss ich vor ‚Submit to Approvers‘ tun?“ beantworten, bevor etwas schiefgeht.
 3. Bekannte Fälle aus dem Mandantenwissen („Bekannte Fehlermeldungen“) zuerst abgleichen.
 4. Lässt sich die Ursache durch einen Feldwert beheben und ist das Feld freigegeben, `propose_change` vorschlagen.
 

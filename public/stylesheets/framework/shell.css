@@ -98,3 +98,9 @@
 #shell-lang button[aria-pressed='true'] { background : rgba(255,255,255,0.16); color : #ffffff; }
 #shell-theme:focus-visible, #shell-lang button:focus-visible { outline : 2px solid var(--c-accent, #61A2F4); outline-offset : 1px; }
 @media (prefers-reduced-motion : reduce) { #shell-theme .shell-theme-knob { transition : none; } }
+/* Anlegen: Felder, die spätere Workflow-Schritte brauchen (B11) */
+#shell-create-hints { background : var(--c-accent-bg); border-left : 3px solid var(--c-accent); border-radius : var(--c-radius-control); color : var(--c-ink); font-size : 12px; margin : 8px 12px; padding : 8px 10px; }
+#shell-create-hints ul { margin : 4px 0 0; padding-left : 18px; }
+#shell-create .field.shell-later .field-label::after { color : var(--c-accent); content : ' ◆'; font-size : 10px; }
+/* Deaktivierte Shell-Knöpfe sichtbar lassen (vorher dunkle Schrift auf dunklem Grund): gedämpft wie deaktivierte Schalter */
+#header #shell-open.disabled, #header #shell-start.disabled { background : rgba(255,255,255,0.06) !important; border-color : rgba(255,255,255,0.14) !important; color : #ffffff !important; cursor : default; opacity : 0.4; }   /* !important wie die Framework-Regel .dark-theme .button.disabled */

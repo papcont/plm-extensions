@@ -367,7 +367,8 @@ module.exports = {
                 accepts : "item",
                 tabs : [ "BOM_LIST" ],
                 roles : [
-                    "products"
+                    "products",
+                    "assets"
                 ]
             }
         },
