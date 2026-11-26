@@ -347,7 +347,14 @@ function homeEmbedSnapshot() {
         d.querySelectorAll('.selected, [aria-selected=true]').forEach(function(e) { if(vis(e)) add('Ausgewählt: ', e.textContent); });
         d.querySelectorAll('#message, .message, .no-data-text, .error').forEach(function(e) { if(vis(e)) add('Meldung: ', e.textContent); });
         d.querySelectorAll('th').forEach(function(e) { if(vis(e)) add('Spalte: ', e.textContent); });
-        out.text = lines.join('\n').slice(0, 6000);
+        // Offene Formularfelder (Framework: .field-value.field-editable[data-id]) für propose_form_fill; Werte gehen nicht mit, nur leer/gefüllt
+        d.querySelectorAll('.field-value.field-editable[data-id]').forEach(function(e) {
+            if(!vis(e) || lines.length > 400) return;
+            const f = homeFormFieldInfo(e);
+            add('Formularfeld: ', f.id + ' | ' + f.label + ' | ' + f.kind + (f.required ? ' | Pflicht' : '') + (f.empty ? ' | leer' : ' | gefüllt'));
+        });
+        const form = lines.filter(function(l) { return l.indexOf('Formularfeld: ') === 0; });   // offenes Formular zuerst, damit es nicht abgeschnitten wird
+        out.text = form.concat(lines.filter(function(l) { return l.indexOf('Formularfeld: ') !== 0; })).join('\n').slice(0, 6000);
     } catch(e) { out.text = ''; }
     return out;
 }
@@ -1229,6 +1236,7 @@ async function homeAsk(question) {
                                      break;
                     case 'attachment': pendingProposals.push(homeAddAttachment(payload)); answer = null; break;
                     case 'memory'    : homeAddMemoryCard(payload); answer = null; break;
+                    case 'formfill'  : homeAddFormFill(payload); answer = null; break;
                     case 'item'    : pendingProposals.push(homeAddItem(payload)); answer = null; break;
                     case 'findings': homeAddFindings(payload); answer = null; break;
                     case 'proposal': pendingProposals.push(homeAddProposal(payload)); answer = null; break;
@@ -1298,7 +1306,8 @@ function homeLinkApps(elem) {
 
 // Bedienelemente, die Harmonia **fett** nennt, in der eingebetteten Erweiterung zeigen; Knöpfe, die nur etwas öffnen
 // (Dialog, Reiter, Filter), löst der Klick des Nutzers aus. Speichern, Löschen, Freigeben usw. nie: das bleibt der eigene Klick dort.
-const HOME_UI_RISKY = /save|speicher|delete|lösch|remove|entfern|submit|einreich|approve|genehmig|freigeb|release|confirm|bestätig|apply|übernehm|send|transfer|übertrag|import|sync|reject|ablehn|archiv|close|schließ|perform|ausführ|upload|hochlad|run|start|execute/i;
+// Alles, was schreibt, anlegt oder abschickt: nur hervorheben, nie auslösen (auch "Anlegen"/"Create" im Formular)
+const HOME_UI_RISKY = /save|speicher|delete|lösch|remove|entfern|submit|einreich|absend|approve|genehmig|freigeb|release|confirm|bestätig|apply|übernehm|send|transfer|übertrag|import|sync|reject|ablehn|archiv|close|schließ|perform|ausführ|upload|hochlad|run|start|execute|anleg|creat|erstell|hinzufüg|\badd\b|\bok\b|fertig|done|finish|abschließ|commit|eintrag|update|aktualisier|zuordn|assign|verknüpf|link\b|clone|klon|kopier|copy|move|verschieb|duplicate/i;
 function homeUiFind(label) {
     if($('#hm-embed').hasClass('hidden')) return null;
     let d; try { d = document.getElementById('hm-embed-frame').contentDocument; } catch(e) { return null; }
@@ -2001,3 +2010,71 @@ $(function() {
     });
     $('#hm-edit-bar, #hm-edit-config').on('keydown', function(e) { if(e.key === 'Escape') $('#hm-edit-cancel').click(); });
 });
+
+
+// ---------- Formulare in eingebetteten Erweiterungen vorbefüllen (PLAN-vorbefuellen.md V2) ----------
+// Nur Felder des Frameworks (.field-value.field-editable[data-id]); Verweis- und Suchauswahlfelder nicht (eigene Suche des Frameworks).
+// Eingetragen wird erst mit "Eintragen"; gespeichert nur mit dem Knopf des Formulars selbst – den klickt Harmonia nie.
+function homeFormFieldInfo(e) {
+    // e = Wert-Element des Frameworks (.field-value.field-editable[data-id]); Feld = umgebendes .field mit .field-label
+    const field = e.closest('.field') || e;
+    const input = e.querySelector('textarea, select, input:not([type=hidden])');
+    const label = ((field.querySelector('.field-label') || {}).textContent || e.getAttribute('data-title') || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    const lookup = /field-type-(single-select|multi-select|filtered|image|radio|linking)/.test(e.className) || !!e.querySelector('.picklist-controls, .filtered-picklist-options');
+    const secret = (input && input.type === 'password') || /passw|kennwort|secret|token|api[_ -]?key|credential/i.test((e.getAttribute('data-id') || '') + ' ' + label);
+    let kind = 'nicht vorbefüllbar';
+    if(secret) kind = 'Zugangsdaten (nicht vorbefüllbar)';
+    else if(lookup) kind = 'Suchauswahl (nicht vorbefüllbar)';
+    else if(input) kind = input.tagName === 'TEXTAREA' ? 'Text mehrzeilig' : input.tagName === 'SELECT' ? 'Auswahl' : input.type === 'checkbox' ? 'Kästchen' : (input.type === 'date' || /field-type-date/.test(e.className)) ? 'Datum' : (input.type === 'number' || /field-type-(integer|float|money|decimal)/.test(e.className)) ? 'Zahl' : 'Text';
+    const empty = !input || (input.type === 'checkbox' ? !input.checked : !String(input.value || '').trim());
+    return { id : e.getAttribute('data-id'), field : field, label : label, kind : kind, required : field.classList.contains('required') || e.classList.contains('required'), empty : empty, input : kind.indexOf('nicht') < 0 ? input : null };
+}
+
+function homeFormFill(fields) {
+    let d; try { d = document.getElementById('hm-embed-frame').contentDocument; } catch(e) { d = null; }
+    const result = { filled : [], skipped : [] };
+    if(!d || $('#hm-embed').hasClass('hidden')) { result.skipped = fields.map(function(f) { return { fieldId : f.fieldId, why : shellT('keine Erweiterung offen', 'no extension open') }; }); return result; }
+    const w = d.defaultView;
+    for(const f of fields) {
+        const e = [...d.querySelectorAll('.field-value.field-editable[data-id="' + String(f.fieldId).replace(/[^A-Z0-9_]/gi, '') + '"]')].find(function(x) { return x.offsetParent !== null; });
+        if(!e) { result.skipped.push({ fieldId : f.fieldId, why : shellT('Feld nicht im offenen Formular', 'field not in the open form') }); continue; }
+        const info = homeFormFieldInfo(e), input = info.input;
+        if(!input) { result.skipped.push({ fieldId : f.fieldId, label : info.label, why : shellT('Suchauswahl, bitte selbst wählen', 'lookup field, please choose yourself') }); continue; }
+        const v = f.value;
+        if(input.type === 'checkbox') input.checked = v === true || /^(true|ja|yes|1)$/i.test(String(v));
+        else if(input.tagName === 'SELECT') {
+            const want = String(v).trim().toLowerCase();
+            const opt = [...input.options].find(function(o) { return o.text.trim().toLowerCase() === want || o.value.toLowerCase() === want; });
+            if(!opt) { result.skipped.push({ fieldId : f.fieldId, label : info.label, why : shellT('Wert nicht in der Auswahl', 'value not in the list') }); continue; }
+            input.value = opt.value;
+        } else input.value = String(v);
+        for(const type of ['input', 'change']) input.dispatchEvent(new w.Event(type, { bubbles : true }));
+        if(w.jQuery) w.jQuery(input).trigger('change');
+        info.field.classList.add('shell-prefilled');
+        info.field.setAttribute('title', shellT('Von Harmonia vorgeschlagen – bitte prüfen', 'Suggested by Harmonia – please check'));
+        result.filled.push({ fieldId : f.fieldId, label : info.label });
+    }
+    return result;
+}
+
+function homeAddFormFill(p) {
+    const card = $('<section class="hm-acard hm-proposal hm-formfill"></section>').appendTo('#hm-log');
+    $('<h3></h3>').text(shellT('Formular vorbefüllen?', 'Prefill form?')).appendTo(card);
+    if(p.reason) $('<p></p>').text(p.reason).appendTo(card);
+    const list = $('<dl class="hm-formfill-list"></dl>').appendTo(card);
+    const labelOf = function(id) {   // Beschriftung aus dem offenen Formular, sonst die Feld-ID
+        try { const e = document.getElementById('hm-embed-frame').contentDocument.querySelector('.field-value.field-editable[data-id="' + String(id).replace(/[^A-Z0-9_]/gi, '') + '"]'); return e ? homeFormFieldInfo(e).label : ''; } catch(x) { return ''; }
+    };
+    for(const f of p.fields || []) { $('<dt></dt>').text(f.label || labelOf(f.fieldId) || f.fieldId).appendTo(list); $('<dd></dd>').text(typeof f.value === 'boolean' ? (f.value ? shellT('ja', 'yes') : shellT('nein', 'no')) : String(f.value)).appendTo(list); }
+    $('<p class="hm-note"></p>').text(shellT('Trägt die Werte in das offene Formular der Erweiterung ein. Gespeichert wird erst mit dem Knopf im Formular.', 'Enters the values into the open form of the extension. Nothing is saved until you use the button in the form.')).appendTo(card);
+    const row  = $('<div class="hm-key-actions"></div>').appendTo(card);
+    const go   = $('<button type="button" class="hm-go"></button>').text(shellT('Eintragen', 'Fill in')).appendTo(row);
+    $('<button type="button" class="hm-link"></button>').text(shellT('Verwerfen', 'Discard')).appendTo(row).on('click', function() { card.remove(); });
+    go.on('click', function() {
+        const r = homeFormFill(p.fields || []);
+        row.empty();
+        $('<p class="hm-note"></p>').text(shellT(r.filled.length + ' Felder eingetragen und markiert; bitte prüfen und im Formular speichern.', r.filled.length + ' fields filled and marked; please check and save in the form.')).appendTo(card);
+        if(r.skipped.length) $('<p class="hm-note hm-warn-text"></p>').text(shellT('Nicht eingetragen: ', 'Not filled: ') + r.skipped.map(function(s) { return (s.label || s.fieldId) + ' (' + s.why + ')'; }).join('; ')).appendTo(card);
+    });
+    homeScrollLog();
+}

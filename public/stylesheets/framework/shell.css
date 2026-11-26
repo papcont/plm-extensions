@@ -134,3 +134,7 @@ body.light-theme #hm-log .hm-uiref-act { color : #004f9e; }
 #shell-create .field.shell-prefilled .field-label::after { color : #4a8fdc; content : ' ✦'; font-size : 10px; }
 .shell-prefill-note { background : var(--c-accent-bg, rgba(74,143,220,0.12)); border-left : 3px solid #4a8fdc; border-radius : 4px; color : var(--c-ink, inherit); font-size : 12px; margin : 8px 12px; padding : 8px 10px; }
 .shell-prefill-note .shell-link { background : none; border : 0; color : #4a8fdc; cursor : pointer; font : inherit; padding : 0; text-decoration : underline; }
+
+/* Von Harmonia vorbefüllte Felder in Formularen der Erweiterungen (V2) */
+.field.shell-prefilled { border-left : 3px solid #4a8fdc; padding-left : 6px; }
+.field.shell-prefilled .field-label::after { color : #4a8fdc; content : ' ✦'; font-size : 10px; }

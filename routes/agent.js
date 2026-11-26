@@ -532,6 +532,19 @@ const SPECIAL = {
     },
 
     // Notiz fürs Gedächtnis: nur Karte, gespeichert wird erst mit dem Klick des Nutzers (POST /agent/memory)
+    // Formular einer eingebetteten Erweiterung vorbefüllen (V2): nur Karte; eingetragen wird im Browser mit "Eintragen", gespeichert im Formular
+    propose_form_fill : async function(t, { fields, reason }) {
+        const clean = [];
+        for(const f of fields) {
+            if(!/^[A-Z0-9_]{1,64}$/.test(String(f.fieldId))) throw new tools.ToolError('Feld-ID ungültig: ' + f.fieldId);
+            const v = f.value;
+            if(!(typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 2000))) throw new tools.ToolError('Wert ungültig für ' + f.fieldId);
+            clean.push({ fieldId : f.fieldId, label : String(f.label || '').slice(0, 80), value : v });
+        }
+        t.send('formfill', { fields : clean, reason : String(reason || '').slice(0, 500) });
+        return { shownToUser : true, note : 'Nicht eingetragen und nicht gespeichert. Der Nutzer klickt "Eintragen" und speichert im Formular.' };
+    },
+
     propose_memory : async function(t, { text }) {
         try { text = memory.clean(text); if(!memory.get(t.binding.userId).enabled) throw new memory.MemoryError('Das Gedächtnis ist ausgeschaltet; nichts vorschlagen.'); }
         catch(error) { throw new tools.ToolError(error.message); }
@@ -716,7 +729,7 @@ router.delete('/files/:id', fileOp(async function(req, res) {
 
 function stepLabel(name) {
     return ({
-        propose_memory : 'Notiz wird vorgeschlagen', search_items : 'Suche in Fusion Manage', get_item : 'Item wird gelesen', get_bom : 'Stückliste wird gelesen',
+        propose_memory : 'Notiz wird vorgeschlagen', propose_form_fill : 'Formular wird vorbereitet', search_items : 'Suche in Fusion Manage', get_item : 'Item wird gelesen', get_bom : 'Stückliste wird gelesen',
         get_where_used : 'Verwendung wird ermittelt', get_change_processes : 'Change-Prozesse werden gelesen', get_affected_items : 'Betroffene Items werden gelesen', get_workflow : 'Workflow wird gelesen',
         get_relationships : 'Beziehungen werden gelesen', get_attachments : 'Dateien werden geprüft', get_sourcing : 'Lieferanten werden gelesen',
         check_data_quality : 'Datenqualität wird geprüft', propose_change : 'Änderungsvorschlag wird vorbereitet',
