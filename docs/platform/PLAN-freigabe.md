@@ -63,10 +63,20 @@ Je Item: Lebenszyklus-Zustand, aktuelle Revision, Arbeitsversion, Pflichtfelder 
 - **Sichere Ablage (FREIGABE-R4-003, R4-005):** `preflightId` erzeugt nur der Server (32 Hex-Zeichen, `crypto.randomBytes`); jeder Zugriff prüft zuerst `^[a-f0-9]{32}$`, dann Nutzer, Sitzung, Generation und Ablaufzeit, sonst 404. Clientwerte werden nie ungeprüft zu Dateinamen. Aufräumen beim Start und alle 10 Minuten (abgelaufene löschen); höchstens 10 gültige Vorprüfungen je Nutzer (älteste wird ersetzt) und 500 je Mandant; ist das Schreiben nicht möglich, gibt es keine Vorprüfung und damit kein „Freigeben“. Eine Vorprüfung dient nur dem **Start** einer Operation; alles, was „Nachholen“ braucht (Umfang, Kanten, Fingerabdrücke, Übergangs-Links, Revisionen, Felder), wird beim Start vollständig in die Operationsdatei kopiert (FREIGABE-R5-005). Das Auslaufen der Vorprüfung berührt laufende Operationen daher nicht.
 
 ### B4 Weg, Übergang, Revision
-- **Weg (FREIGABE-006):** aus dem Lebenszyklus-Zustand, nicht aus angebotenen Übergängen: alle Items Unreleased/Pre-Release → **Erstfreigabe** (direkt); mindestens ein Item Released → **Änderung** (Freigeber Pflicht, gemischte Auswahl = Änderung).
-- **Übergang (FREIGABE-R2-004):** je Quellzustand laut S0 (Unreleased → „Release“, Released → „Revise“, Pre-Release → belegter Übergang), aufgelöst über die von FM gelieferten Übergänge; gespeichert und übertragen wird der **stabile Übergangs-Link** (z. B. `/api/v3/workflows/…/transitions/14`), der Name dient nur der Anzeige. Fehlt der erwartete Übergang, ist das Item blockiert (mit Grund).
+- **Weg (FREIGABE-006):** aus dem Lebenszyklus-Zustand, nicht aus angebotenen Übergängen: alle Items Unreleased/Pre-Release → **Erstfreigabe** (direkt); mindestens ein Item Released oder Production → **Änderung** (Freigeber Pflicht, gemischte Auswahl = Änderung).
+- **Übergang (FREIGABE-R2-004, FREIGABE-R6-009):** je Quellzustand laut S0: Unreleased → 14 „Release“, Pre-Release → 3 „Release to Production“ (Ziel Production), Released → 15 „Revise“, **Production → 4 „Production Revision“**. Aufgelöst über die von FM gelieferten Übergänge; gespeichert und übertragen wird der **stabile Übergangs-Link** (z. B. `/api/v3/workflows/…/transitions/14`), der Name dient nur der Anzeige. Fehlt der erwartete Übergang, ist das Item blockiert (mit Grund).
 - **Revision (FREIGABE-R2-003):** Schema `letters` (w → A, A → B, Z → AA), konfigurierbar `applications.home.release.revisionScheme`. Der Server berechnet den Vorschlag; die Person darf ihn je Item überschreiben. Zulässig ist eine Überschreibung nur, wenn sie dem Schema entspricht, **nach** der aktuellen Revision liegt und in der **Revisionshistorie** des Items noch nicht vorkommt (FREIGABE-R3-009; Historie über den in S0 belegten FM-Endpunkt, Teil des Fingerabdrucks). Ist die Historie nicht vollständig lesbar, sind für dieses Item nur Vorschläge erlaubt, keine Überschreibung. Überschreibungen werden getrennt von den abgeleiteten Werten übertragen und gehen in den Absichts-Hash.
-- **Reihenfolge (FREIGABE-003, FREIGABE-R3-005):** Ob FM Eltern und Kinder in **einem** LCO gemeinsam freigibt, klärt S0. Bestätigt S0 das, bleibt es ein LCO. Andernfalls gilt verbindlich: **zwei Abläufe nacheinander, kein automatischer Folge-LCO.** Der erste Ablauf gibt die unterste noch offene Ebene frei (aus den Kanten aus B2, nicht aus der Reihenfolge der BOM-Antwort); Eltern stehen in der Tabelle als „nach Freigabe der Kinder“. Nach bestätigter Freigabe bietet die Karte „Nächste Ebene freigeben“ an, das eine neue Vorprüfung und eine neue Operation startet. Das Drei-Klick-Ziel gilt dann je Ebene; Abnahme 1 wird entsprechend gemessen.
+- **Reihenfolge (FREIGABE-003, FREIGABE-R3-005):** S0 hat bestätigt, dass FM Eltern und Kinder in **einem** LCO gemeinsam freigibt (Befund 11). Es bleibt bei einem LCO; die frühere Rückfalllösung „zwei Abläufe nach Ebenen“ entfällt.
+
+### B5a Freigeber-Zuordnung (FREIGABE-R6-010, Vorbedingung für Änderungen)
+Die Optionen von `CUSTOM_LOOKUP_ALL_USERS_VIEW` sind keine User-IDs, Namen kommen doppelt vor (S0, Befund 13).
+- **Vor S1 klären:** Wie lässt sich eine Lookup-Option eindeutig einer Person (`/api/v3/users/<id>`) zuordnen? Kandidaten:
+  - die Lookup-Quelle selbst (Workspace-Sicht mit E-Mail oder User-Link);
+  - der Abgleich über eine Aufgabe, die bei der Person ankommt (wie in S0 belegt).
+- **Ohne sichere Zuordnung:**
+  - **Server:** prüft die Regel „nicht nur die anlegende Person“ nicht nach Namen, sondern lehnt eine Änderung nur ab, wenn `APPROVERS` leer ist.
+  - **Ansicht:** zeigt bei Namensgleichheit „Freigeber nicht eindeutig“ und lässt die Person die Option bewusst wählen.
+- **Abnahme 2** gilt erst nach dieser Klärung.
 
 ### B5 LCO-Felder (FREIGABE-007)
 Neue Mandanten-Konfiguration `applications.home.release` in `settings/contelosuxdemo.js`: `workspace : 'leanChangeOrders'`, Feldbelegung (`TITLE` aus Startitem + Anzahl, `DESCRIPTION` aus Eingabe, `APPROVERS` bei Änderung, weitere Pflichtfelder mit Standardwerten oder als Eingabe), Picklist-Werte als Link. Beim Öffnen der Freigabe-Ansicht werden die Felddefinitionen von 1033 gelesen; fehlende Pflichtfelder ohne Standardwert erscheinen als Eingabe, „Freigeben“ bleibt bis dahin gesperrt. Alle Werte gehen in den Absichts-Hash.
@@ -76,7 +86,11 @@ Eigener Ablauf neben `create`/`attach` in `services/ai/agent/actions.js`, eigene
 1. **FM-Stand unverändert:** Der Server rechnet den **ungekürzten** Umfang, Kanten und Fingerabdrücke neu und vergleicht sie mit der gespeicherten Vorprüfung. Abweichung → Ablehnung vor dem LCO-POST, die Ansicht lädt eine neue Vorprüfung.
 2. **Entscheidungen der Person:** `excluded` muss eine Teilmenge des gespeicherten Umfangs sein, `revisionOverrides` nur Items der endgültigen Auswahl betreffen. Endgültige Auswahl = gespeicherter Umfang ohne `excluded`. Auf ihr laufen Weg (B4), R5 mit Elternsperren (B2) und die Prüfung der Überschreibungen erneut; gesperrte Items fallen mit Grund heraus, bleibt nichts übrig, gilt B2 „Leerer Umfang“.
 Absichts-Hash = Hash der Vorprüfung + Hash der Entscheidungen (sortierte `excluded`, Überschreibungen, Felder). Vom Client kommen nur Abwahlen, zulässige Revisions-Überschreibungen und LCO-Felder.
-**Eine Vorprüfung, höchstens ein LCO (FREIGABE-R5-001):** Beim Start wird zusätzlich zur Operationsdatei atomar (`wx`) die Datei `release-preflight/<preflightId>.used` mit `operationId` und Absichts-Hash angelegt. Existiert sie schon, bekommt eine Anfrage mit gleichem Absichts-Hash den Stand der vorhandenen Operation (auch bei anderer `operationId`, z. B. zweiter Tab oder Reload); eine andere Absicht wird mit 409 abgelehnt und braucht eine neue Vorprüfung. Absicht inkl. Übergangs-Links und Fingerabdrücken wird mit `wx` reserviert und gehasht.
+**Eine Vorprüfung, höchstens ein LCO (FREIGABE-R5-001, FREIGABE-R6-007):**
+- **Ein Datensatz:** Die Release-Operation wird in **einer** Datei reserviert, die nach der Vorprüfung benannt ist: `operations/release-<preflightId>.json`, angelegt mit `wx`. Sie enthält `operationId`, Absichts-Hash und den vollständigen Snapshot. Es gibt keine zweite Marker-Datei, also auch keinen Zwischenzustand mit nur einer von zwei Dateien.
+- **Gleiche Absicht:** Existiert die Datei schon, bekommt eine Anfrage mit gleichem Absichts-Hash den Stand dieser Operation, auch bei anderer `operationId` (zweiter Tab oder Neuladen).
+- **Andere Absicht:** 409, nötig ist eine neue Vorprüfung.
+- **Parallele Aufrufe:** Start, Nachholen und Erneut prüfen derselben Operation laufen über dieselbe laufende Promise (wie `run` in `actions.js`). Ein zweiter Prozess sieht den gespeicherten Zustand und schreibt nur ab dem nächsten nicht bestätigten Schritt.
 
 **Zustände (FREIGABE-R3-006).** Operation:
 
@@ -90,7 +104,7 @@ Absichts-Hash = Hash der Vorprüfung + Hash der Entscheidungen (sortierte `exclu
 | `revisions-set` | alle `revision = confirmed` | Schritt 5 (nach Endprüfung) | „Bereit zum Weiterschalten“ |
 | `transition-pending` | Übergang gesendet, Zustand noch nicht bestätigt | nur Nachlesen (Schritt 6), kein erneuter Übergang | „Wird bestätigt … (Aktualisieren)“ |
 | `submitted` | LCO in Review bestätigt | – | „Bei Freigebern“ |
-| `approved` | LCO in Approved, alle Items bestätigt | – | „Freigegeben“ |
+| `approved` | Freigabe nachgewiesen (siehe Schritt 6), alle Items bestätigt | – | „Freigegeben“ |
 | `failed` | FM hat einen Schritt eindeutig abgelehnt | betroffener Schritt erneut | Meldung + „Nachholen“ |
 | `needs-review` | Ergebnis unklar oder Abweichung | nur nach Prüfung durch die Person („Erneut prüfen“ liest neu, schreibt nicht) | Grund + Link zum LCO |
 
@@ -101,12 +115,20 @@ Je Item getrennt: `linked`, `transition`, `revision`, jeweils `pending | confirm
 3. **Übergang je Item:** nur wo abweichend; `If-Match`, wenn FM ein ETag liefert; danach lesen und `transition` bestätigen.
 4. **Revisionen:** Bulk-PATCH `toRelease`; Antwort auf Anzahl und Fehler prüfen, danach lesen und `revision` je Item bestätigen.
 5. **Weiterschalten nur bei vollständiger Bestätigung:** Erst wenn **alle** erwarteten Items in allen drei Teilzuständen `confirmed` sind. **Unmittelbar davor Endprüfung (FREIGABE-R3-001):** betroffene Items des LCO (exakte Menge, Übergang, Revision) und Fingerabdruck jedes Items neu lesen; jede Abweichung → `needs-review`, kein Übergang. Erstfreigabe: „Perform Direct Approval“; Änderung: „Submit to Approvers“. Der Übergang nach „Approved“ wird nur benutzt, wenn seine ID in `leanChangeOrderWebhook.transitionIds` steht (ERP, F4); sonst `needs-review` mit Hinweis.
-6. **Ergebnis nachlesen (FREIGABE-R2-009):** Nach der FM-Antwort LCO-Zustand sowie Lebenszyklus und Revision aller Items neu lesen. `approved` erst, wenn der LCO in Approved steht und alle Items Zustand und Revision laut Absicht haben; `submitted` erst, wenn der LCO in Review steht. Sonst Zustand `transition-pending` (Nachlesen über „Aktualisieren“, kein erneuter Übergang) bzw. `needs-review` bei widersprüchlichem Ergebnis.
+6. **Ergebnis nachlesen (FREIGABE-R2-009, FREIGABE-R6-002):**
+   - **Ende abwarten:** „Perform Direct Approval“ antwortet mit 202 und einer Task-Chain (S0, Befund 10). Bis 204 abfragen, höchstens 120 s; danach `transition-pending`.
+   - **Nachlesen:** LCO-Zustand, Workflow-Historie und je Item `/versions` (Zustand, Revision).
+   - **`approved`:** alle Items stehen mit Zustand und Revision laut Absicht in `/versions`, **und** die Historie enthält den Approved-Übergang dieser Operation. Der LCO-Zustand darf dabei `Approved` oder `Closed` sein, denn das Skript schließt sofort, wenn kein „Responsible“ gesetzt ist (S0).
+   - **`submitted`:** erst, wenn der LCO in Review steht. Sonst Zustand `transition-pending` (Nachlesen über „Aktualisieren“, kein erneuter Übergang) bzw. `needs-review` bei widersprüchlichem Ergebnis.
 Jeder Schritt erst nach Generationsprüfung; „Nachholen“ führt nur fehlende oder fehlgeschlagene Item-Schritte aus. Lehnt FM Schritt 5 ab (z. B. Validierung A2), bleibt der LCO in Creation und die Karte zeigt die Meldung.
 
 ### B7 Meine Freigaben (FREIGABE-008, 009)
 - Liste links „Meine Freigaben“, **serverseitig** gebildet: Einträge aus Outstanding Work, gefiltert nach Workspace-ID 1033 aus dem Item-Link (nicht nach Anzeigenamen) und Zustand Review. Klick öffnet den LCO auf der Startseite.
-- **Vollständigkeit (FREIGABE-R4-004):** Outstanding Work wird mit Paging gelesen, bis `totalCount` erreicht ist bzw. FM keine weitere Seite liefert (S0 belegt Paging-Parameter und Antwortform). Ist die Vollständigkeit nicht bestätigt, zeigt die Liste „unvollständig“ mit Link zu den Aufgaben in Fusion Manage, statt Einträge still zu unterschlagen.
+- **Vollständigkeit (FREIGABE-R4-004, FREIGABE-R6-008):** Laut S0 liefert Outstanding Work die ganze Liste in einer Antwort (`count`, `outstandingWork[]`, `recalculating`); `offset`/`limit` ignoriert FM.
+  - **Vollständig:** wenn `outstandingWork.length === count`.
+  - **Neuberechnung:** Bei `recalculating : true` zeigt die Liste „wird aktualisiert, neue Aufgaben erscheinen mit etwa 1 Minute Verzögerung“.
+  - **Abweichung:** Weicht die Länge von `count` ab, steht dort „unvollständig“ mit Link zu den Aufgaben in Fusion Manage.
+  - **Paging:** nur als Rückfalllösung, falls ein Mandant doch seitenweise antwortet.
 - „Freigeben“ (Approve) und „Zurückgeben“ (Return) über eine eigene Route `POST /shell/release/:dmsId/decide { decision : 'approve' | 'return', comment }`: Server prüft aktuellen Zustand Review, dass der Übergang der verlangten Entscheidung entspricht und für die Person angeboten wird, und bei „return“ einen nicht leeren, getrimmten Kommentar. Die Oberfläche sperrt „Zurückgeben“ ohne Kommentar. FM prüft zusätzlich die Berechtigung.
 
 ### B8 Harmonia (FREIGABE-R2-008)
@@ -138,6 +160,39 @@ Anlass: FM meldet z. B. „There has been a problem running a custom action (Lea
 - **Antwortform:** Ursache in einem Satz, Beleg (Feld, Zustand, Skriptzeile mit Nummer), Abhilfe als konkrete Schritte, dazu ein Vorschlag mit Klick, wo möglich (z. B. Feld setzen über `propose_change`). Harmonia trennt „belegt“ von „vermutet“. Die Fehlerreferenz (z. B. 1057) kann sie nicht auflösen, weil das Server-Log von Autodesk nicht abrufbar ist, und sagt das.
 - **Skill** `harmonia/skills/fehler-erklaeren.md` (Werkzeuge `get_item`, `explain_problem`, `propose_change`). Er ist für alle Workspaces freigegeben, nicht nur für Freigaben.
 
+### B11 Vorausschau auf Workflow-Schritte (Wunsch des Nutzers, 26.11.2026)
+Ziel: **vor** dem Ausführen bzw. schon beim Anlegen wissen, was ein späterer Workflow-Schritt braucht (z. B. Approver vor „Submit to Approvers“) und wo ein Skript scheitern wird (z. B. „Approve“ bei leerem „Responsible“).
+
+Entscheidungen des Nutzers (26.11.2026):
+- **Anzeige** an drei Stellen: vor dem Ausführen, beim Anlegen, als Datenqualitätsregel.
+- **Rechte:** nur die eigenen Rechte. Wer die Workflow-Definition nicht lesen darf, bekommt nur Pflichtfelder und angebotene Schritte; die Skript-Hinweise fehlen dann, und die Anzeige sagt das.
+- **Auswertung:** feste Muster, Rest als Text, ohne KI.
+
+**Gemeinsames Modul `services/workflow-readiness.js`** (nur lesend; nutzt `explain.js` für Maskierung und Auszug):
+- **Workflow-Definition** `/api/rest/workflows/<ws>.json` mit dem Token der Person lesen, 10 Minuten je Workspace und Person zwischenspeichern.
+- **Validierungsskripte:** Je Übergang den `case`-Block des Validierungsskripts zerlegen in Paare aus Bedingung und Meldung (`if(<bedingung>) msg.push('<text>')`).
+- **Bedingungen auswerten,** nur feste Muster gegen die aktuellen Feldwerte:
+  - `item.F === null` / `!== null`;
+  - `item.F.length === n` / `> n` / `< n`;
+  - `item.F === '<text>'`;
+  - Verknüpfung mit `&&` und `||`.
+
+  Alles andere gilt als „nicht auswertbar“ und erscheint als Meldungstext ohne Urteil.
+- **Bedingungsskripte** (`scriptConditionId`): gleiche Muster. Ergebnis „Schritt wird angeboten, wenn …“.
+- **Aktionsskripte, Risikomuster** „zwei Übergänge in einem Lauf“: Auf dem Aufrufpfad des Schritts stehen zwei oder mehr `performWorkflowTransitionByCustomID`. Ein späterer Aufruf hängt an einer Feldbedingung, etwa `if(item.F !== null) return;` vor dem zweiten Übergang. Ergebnis „Scheitert voraussichtlich, solange F leer ist“ (mit Feld und Zeile). Weitere Muster nur aus belegten Fällen.
+- **Pflichtfelder:** Leere Pflichtfelder (Validatoren) wie in R1.
+- **Ergebnis je angebotenem Schritt:** `{ schritt, link, status : 'bereit' | 'fehlt' | 'scheitert' | 'unbekannt', punkte : [{ art : 'validierung' | 'bedingung' | 'risiko' | 'pflichtfeld', feld, meldung, beleg : 'Skript <name> Zeile <n>' }] }`.
+- **Für das Anlegen** (`workspaceHints(ws)`): Felder, die Validierungs-, Bedingungs- und Risikomuster irgendeines Übergangs lesen, mit dem Schritt, für den sie nötig sind.
+
+**Anzeige:**
+1. **Vor dem Ausführen (Startseite):**
+   - In „Jetzt zu tun“ neben „Status ändern …“ steht die Zahl der Hinweise. Ein Klick öffnet die Liste je Schritt.
+   - Beim Auswählen eines Schritts zeigt die Bestätigungsleiste dessen Punkte („Fehlt: Approver …“, „Scheitert voraussichtlich: Responsible leer“). Ausführen bleibt möglich, die Leiste färbt sich wie bei gefährlichen Schritten.
+   - Endpunkt `GET /shell/readiness?link=` (Bindung an Sitzung und Person wie die übrigen Shell-Routen).
+2. **Beim Anlegen:** Shell-Formular „Starten …“ und Harmonia-Karte „Neuer Datensatz“ zeigen unter den Pflichtfeldern „Später im Workflow nötig“, z. B. „Approvers (für Submit to Approvers)“ und „Responsible (sonst scheitert Approve)“. Die Felder sind markiert, aber nicht verpflichtend. Endpunkt `GET /shell/readiness/workspace?wsId=`.
+3. **Datenqualität:** neue Regel R8 „Vorbedingungen der nächsten Schritte“ in `check_data_quality`. Befund je Schritt mit Status `fehlt` oder `scheitert`; ist die Definition nicht lesbar, `skipped` mit Grund.
+4. **Harmonia:** Ein neues Werkzeug ist nicht nötig. `explain_problem` bekommt zusätzlich das Readiness-Ergebnis, und der Skill `fehler-erklaeren` nutzt es auch für „Was muss ich vor X tun?“.
+
 ### B9 Shell (FREIGABE-011)
 `settings/contelosuxdemo.js` bekommt die **vollständige** gewünschte `startActions`-Liste (PR zu Item, Design Review zu Item, „Freigeben …“ als `lco-release`) und die Rolle `leanChangeOrders : 1033`. `cr-item` und `cr-pr` entfallen für contelosuxdemo (F2, FREIGABE-R2-002). Ein Test prüft das zusammengeführte `app.locals.shell.start` für contelosuxdemo: keine Aktion mit Ziel Change Request oder Change Order, Release vorhanden.
 
@@ -151,6 +206,7 @@ Anlass: FM meldet z. B. „There has been a problem running a custom action (Lea
 | S3 | A1/A2 Skriptkorrektur und Validierung in FM; **gesperrt bis A3-Vorbedingung erfüllt** | Konfiguration |
 | S4 | B8 Harmonia-Skill | nein |
 | S5 | B10 Fehler und Sperren erklären (unabhängig von S1–S4, kann vorgezogen werden) | nein |
+| S6 | B11 Vorausschau auf Workflow-Schritte. Erster Schritt: belegen, ob eine Person ohne Admin-Rechte `/api/rest/workflows/<ws>.json` lesen darf (Annahme, nicht geprüft) | nein |
 
 ## 7. Nicht-Ziele
 
@@ -161,7 +217,7 @@ Anlass: FM meldet z. B. „There has been a problem running a custom action (Lea
 
 ## 8. Abnahmekriterien
 
-1. Erstfreigabe: Auswahl von 3 Teilen + 2 unfreigegebenen Kindern → Tabelle zeigt 5 Items mit „Release“, w → A; „Freigeben“ legt einen LCO an (bzw. nach S0-Ergebnis zwei in Ebenenfolge), trägt 5 Items mit Übergang und Revision ein und schaltet auf „Approved“; FM zeigt danach Revision A und Zustand Released; ERP-Webhook wurde ausgelöst (Log).
+1. Erstfreigabe: Auswahl von 3 Teilen + 2 unfreigegebenen Kindern → Tabelle zeigt 5 Items mit „Release“, w → A; „Freigeben“ legt **einen** LCO an (S0: Eltern und Kinder gemeinsam), trägt 5 Items mit Übergang und Revision ein und schaltet per „Perform Direct Approval“ weiter. Die Karte zeigt „Freigegeben“, sobald die Task-Chain fertig ist und `/versions` Revision A und Released für alle 5 bestätigt; der LCO darf dabei „Closed“ sein. ERP-Webhook wurde ausgelöst (Log; nur prüfbar mit laufendem Tunnel).
 2. Änderung: freigegebenes Teil → „Revise“, A → B, Freigeber Pflicht; ohne Freigeber ist „Freigeben“ gesperrt; mit Freigeber steht der LCO in Review und erscheint bei der Freigeberin unter „Meine Freigaben“; „Freigeben“ dort führt zu Approved; „Zurückgeben“ ohne Kommentar wird von Oberfläche und Server abgelehnt.
 3. Gemischte Auswahl (ein Item freigegeben) wird als Änderung behandelt.
 4. Blockierende Befunde (leeres oder nicht lesbares Pflichtfeld, unfreigegebenes Kind außerhalb der Auswahl, fehlender Übergang) sperren das betroffene Item und seine Eltern und nennen den Grund.
@@ -189,6 +245,13 @@ Anlass: FM meldet z. B. „There has been a problem running a custom action (Lea
 26. „Warum ist das gesperrt?“ an einem Item mit leerem Pflichtfeld nennt Feld und Abschnitt; an einem Item im gesperrten Zustand nennt es Zustand und gesperrte Abschnitte.
 27. Kein Wert aus Zugangsdaten-Zeilen eines Skripts erscheint im Prompt, in der Antwort oder im Log (Test mit präpariertem Skript).
 28. Darf die Person keine Skripte lesen, erklärt Harmonia ohne Skript und sagt, dass die Skriptquelle fehlt.
+29. LCO in Creation ohne Approver: Vor „Submit to Approvers“ erscheint „fehlt: At least one Approver must be defined …“ mit Beleg aus dem Validierungsskript; mit Approver steht dort „bereit“.
+30. LCO in Review mit leerem „Responsible“: „Approve“ zeigt „scheitert voraussichtlich, solange Responsible leer ist“ mit Skriptzeilen; mit gesetztem „Responsible“ verschwindet der Hinweis.
+31. Anlegen eines LCO: Das Formular nennt „Approvers“ und „Responsible“ als später nötig, ohne sie zur Pflicht zu machen.
+32. R8 in der Datenqualitätsprüfung zeigt dieselben Punkte wie die Startseite.
+33. Person ohne Recht auf die Workflow-Definition: Hinweise nur zu Pflichtfeldern, Vermerk „Skript-Hinweise nicht verfügbar“, kein Fehler.
+34. Nicht auswertbare Bedingungen erscheinen als Text mit „nicht automatisch prüfbar“, nie als „bereit“.
+35. Kein Wert aus Zugangsdaten-Zeilen erscheint in einer Antwort der neuen Endpunkte (gleicher Test wie Abnahme 27).
 
 ## 9. Prüfung
 

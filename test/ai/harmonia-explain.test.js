@@ -34,7 +34,7 @@ const SCRIPT = [
 
 const LINK = '/api/v3/workspaces/1033/items/5';
 
-function fake({ workflow403 = false, title = 'LCO-1' } = {}) {
+function fake({ workflow403 = false, title = 'LCO-1', withVersions = false, extraRequired = false } = {}) {
     return async (path) => {
         if(path === LINK) return {
             title, currentState : { link : '/api/v3/workspaces/1033/workflows/1/states/1165', title : 'Review' },
@@ -45,7 +45,8 @@ function fake({ workflow403 = false, title = 'LCO-1' } = {}) {
                 { link : LINK + '/views/1/sections/2328', title : 'KPIs', sectionLocked : false, fields : [] }
             ] };
         if(path.endsWith('/fields')) return { fields : [
-            { __self__ : '/api/v3/workspaces/1033/views/1/fields/TITLE', name : 'Title', visibility : 'ALWAYS', fieldValidators : [{ validatorName : 'required' }] } ] };
+            { __self__ : '/api/v3/workspaces/1033/views/1/fields/TITLE', name : 'Title', visibility : 'ALWAYS', fieldValidators : [{ validatorName : 'required' }] } ].concat(extraRequired ? [
+            { __self__ : '/api/v3/workspaces/1033/views/1/fields/HIDDEN_REQ', name : 'Verdeckt', visibility : 'ALWAYS', fieldValidators : [{ validatorName : 'required' }] } ] : []) };
         if(path.endsWith('/sections')) return [
             { __self__ : '/api/v3/workspaces/1033/sections/2325', name : 'Header' },
             { __self__ : '/api/v3/workspaces/1033/sections/2327', name : 'Required Implementation Activities' },
@@ -59,6 +60,12 @@ function fake({ workflow403 = false, title = 'LCO-1' } = {}) {
                 transitions : [{ transitionID : 1780, customID : 'APPROVE', shortName : 'Approve', fromState : { stateID : 1165 }, toState : { stateID : 1165 },
                                  scriptConditionId : 0, scriptValidationId : 0, scriptActionId : 1047 }],
                 scripts : [{ ID : 1047, uniqueName : 'Lean Change Orders WF Actions', code : SCRIPT }] } };
+        }
+        if(path === LINK + '/versions') {
+            if(!withVersions) { const e = new Error('404'); e.response = { status : 404 }; throw e; }
+            return { versions : [
+                { item : { link : '/api/v3/workspaces/1033/items/6' }, status : 'WORKING', lifecycle : { title : 'Released' } },
+                { item : { link : LINK }, status : 'LATEST', version : 'A', lifecycle : { title : 'Released' } } ] };
         }
         throw new Error('unerwarteter Pfad ' + path);
     };
@@ -113,6 +120,38 @@ test('Ohne Recht auf Skripte: Erklärung ohne Skript mit Hinweis (Abnahme 28)', 
     assert.ok(r.nichtLesbar.some(n => /keine Berechtigung/.test(n)));
     assert.strictEqual(r.schritt.skripte, undefined);
     assert.strictEqual(r.schritt.fuerDichAngeboten, true);
+});
+
+test('Maskierung (R6-005): Schreibweisen mit Leerzeichen, unquotierte Schlüssel; Konstanten und Funktionsnamen bleiben', () => {
+    const m = (line) => explain._internal.mask(line).join('\n');
+    for(const line of ['// client id: abc', 'var api key = 1', 'headers["x-api-key"] = k', 'const private key = 1', "auth = 'Basic QWxhZGRpbjpvcGVu'", 'refresh_token = t'])
+        assert.strictEqual(m(line), '[ausgeblendet]', line);
+    assert.ok(!m('url = base + ' + FAKE_SECRET).includes(FAKE_SECRET), 'unquotierter Schlüssel');
+    assert.strictEqual(m("    case \"PERFORM_DIRECT_APPROVAL\":"), "    case \"PERFORM_DIRECT_APPROVAL\":");
+    assert.strictEqual(m("item.performWorkflowTransitionByCustomID('CLOSE');"), "item.performWorkflowTransitionByCustomID('CLOSE');");
+});
+
+test('Lange Konstante im case (eigener Befund): Auszug findet den Block', () => {
+    const code = "switch(customTransID) {\n    case \"PERFORM_DIRECT_APPROVAL\":\n        doIt();\n        break;\n}\nfunction doIt() { item.X = 1; }";
+    const r = explain._internal.excerpt(code, 'PERFORM_DIRECT_APPROVAL');
+    assert.strictEqual(r.abschnittGefunden, true);
+    assert.match(r.auszug, /function doIt/);
+});
+
+test('Lebenszyklus-Link (R6-001): Hinweis statt falscher Zuordnung', async () => {
+    const r = await explain.explainProblem({ stub : fake() }, { link : LINK, transition : '/api/v3/workflows/9223372036854775807/transitions/15' });
+    assert.match(r.schritt.hinweis, /Lebenszyklus-Übergang/);
+    assert.strictEqual(r.schritt.skripte, undefined);
+});
+
+test('Versionen (R6-003) und nicht prüfbare Pflichtfelder (R6-004)', async () => {
+    const r = await explain.explainProblem({ stub : fake({ withVersions : true, extraRequired : true }) }, { link : LINK });
+    assert.deepStrictEqual(r.versionen.dieserLink, { status : 'LATEST', version : 'A', lebenszyklus : 'Released' });
+    assert.strictEqual(r.versionen.arbeitsversion.link, '/api/v3/workspaces/1033/items/6');
+    assert.deepStrictEqual(r.pflichtfelderNichtPruefbar, ['Verdeckt']);
+    const ohne = await explain.explainProblem({ stub : fake() }, { link : LINK });
+    assert.strictEqual(ohne.versionen, undefined, '404 = Workspace ohne Revisionen, kein Eintrag');
+    assert.ok(!(ohne.nichtLesbar || []).includes('Versionen'));
 });
 
 test('Meldungen ohne Skript: 412, working version, lifecycle', () => {

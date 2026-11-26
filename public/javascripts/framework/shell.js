@@ -167,11 +167,17 @@ function shellStart(action, link) {
                  data : JSON.stringify({ operationId, actionId : action.id, contextLink : link, fields : shellTypedFields(elemContent) }) })
             .done(function(op) {
                 if(op.link) { $('#shell-create, #overlay').hide(); shellOpen(op.link); }
-                if(op.status !== 'done') showErrorMessage('Nicht vollständig', op.message || ('Offen: ' + (op.missing || []).join(', ')));
+                if(op.status !== 'done') {
+                    const text = op.message || ('Offen: ' + (op.missing || []).join(', '));
+                    showErrorMessage('Nicht vollständig', text);
+                    if(typeof homeAddWhy === 'function') homeAddWhy({ link : op.link || link, action : action.title, message : text });   // nur auf der Startseite (Harmonia)
+                }
             })
             .fail(function(xhr) {
                 const r = xhr.responseJSON || {};
-                showErrorMessage('Anlegen nicht möglich', (r.error || 'Fehler') + (r.missing ? ': ' + r.missing.map(function(m) { return m.title; }).join(', ') : ''));
+                const text = (r.error || 'Fehler') + (r.missing ? ': ' + r.missing.map(function(m) { return m.title; }).join(', ') : '');
+                showErrorMessage('Anlegen nicht möglich', text);
+                if(typeof homeAddWhy === 'function') homeAddWhy({ link : link, action : action.title, status : xhr.status, message : text });
             })
             .always(function() { button.removeClass('disabled'); });
     });

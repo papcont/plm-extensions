@@ -532,14 +532,19 @@ function homeFmMessage(response) {
 function homeAddWhy(info) {
     const box = $('<div class="hm-why" role="status"></div>').appendTo('#hm-log');
     $('<span></span>').appendTo(box).text('„' + info.action + '“ fehlgeschlagen' + (info.message ? ': ' + info.message.slice(0, 160) + (info.message.length > 160 ? ' …' : '') : ''));
-    $('<button type="button" class="hm-why-ask"></button>').appendTo(box).text('Warum?').click(function() {
+    homeWhyButton(info).appendTo(box);
+    $('#hm-log').scrollTop($('#hm-log')[0].scrollHeight);
+}
+
+// Button "Warum?" (auch in Vorgangskarten): fragt Harmonia mit Item, Aktion, Status und Meldung
+function homeWhyButton(info) {
+    return $('<button type="button" class="hm-why-ask"></button>').text('Warum?').click(function() {
         const lines = ['Warum ist „' + info.action + '“ an ' + info.link + ' fehlgeschlagen? Erkläre Ursache, Beleg und Abhilfe.'];
         if(info.transition) lines.push('Workflow-Schritt: ' + info.transition);
         if(info.status)     lines.push('HTTP-Status: ' + info.status);
         if(info.message)    lines.push('Meldung von Fusion Manage: ' + info.message);
         homeAsk(lines.join('\n'));
     });
-    $('#hm-log').scrollTop($('#hm-log')[0].scrollHeight);
 }
 
 // Hook des Frameworks nach einem Workflow-Schritt (contents/item.js clickWorkflowAction)
@@ -1018,7 +1023,9 @@ function homeRunOp(card, url, body, button) {
         .done(function(op) { homeShowOp(card, op); if(button && op.status === 'done') button.remove(); })
         .fail(function(xhr) {
             const r = xhr.responseJSON || {};
-            status.text((r.error || ('Fehler ' + xhr.status)) + (r.missing ? ': ' + r.missing.map(function(m) { return m.title; }).join(', ') : ''));
+            const text = (r.error || ('Fehler ' + xhr.status)) + (r.missing ? ': ' + r.missing.map(function(m) { return m.title; }).join(', ') : '');
+            status.text(text);
+            if(homeLink) homeWhyButton({ link : homeLink, action : card.children('h3').first().text() || 'Vorgang', status : xhr.status, message : text }).appendTo(status);
             if(button) button.data('running', false).prop('disabled', false);
             card.find('[data-field]').prop('disabled', false);
         });
@@ -1032,6 +1039,7 @@ function homeShowOp(card, op) {
     if(op.message) $('<div></div>').text(op.message).appendTo(status);
     if(op.status === 'done') return;
     if(op.missing && op.missing.length) $('<div></div>').text('Offen: ' + op.missing.join(', ')).appendTo(status);
+    if((op.link || homeLink) && op.message) homeWhyButton({ link : op.link || homeLink, action : op.title || card.children('h3').first().text() || 'Vorgang', message : op.message }).appendTo(status);
     $('<button type="button" class="hm-go"></button>').text('Nachholen').appendTo(status).on('click', function() {
         $(this).prop('disabled', true);
         homeRunOp(card, '/shell/actions/' + op.operationId + '/retry', {});

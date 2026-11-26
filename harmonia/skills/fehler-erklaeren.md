@@ -10,7 +10,8 @@ module: [core]
 ## Vorgehen
 1. `explain_problem` mit dem Item. Steht ein Schritt in der Frage (Name oder Link), ihn als `transition` mitgeben, die Meldung als `message` und den Status als `status`.
 2. Zuerst die Fakten prüfen, dann deuten:
-   - `pflichtfelderLeer` → welches Feld in welchem Abschnitt fehlt.
+   - `pflichtfelderLeer` → welches Feld in welchem Abschnitt fehlt. `pflichtfelderNichtPruefbar` → Pflichtfelder, die FM in der Antwort nicht geliefert hat (unsichtbar oder keine Rechte); nie als „alles gefüllt“ darstellen.
+   - `versionen` → ob der Link eine freigegebene Revision ist und welcher Link die Arbeitsversion hat (bei „not a working version“).
    - `gesperrteAbschnitte` / `unsichtbareAbschnitte` → was im aktuellen Zustand nicht änderbar ist.
    - `schritt.fuerDichAngeboten` = false → der Schritt wird dir in diesem Zustand nicht angeboten (Zustand oder Berechtigung).
    - `schritt.skripte[].auszug` mit `schritt.felderImSkript` → welche Bedingung im Skript greift, mit Zeilennummer und aktuellem Feldwert.

@@ -4,14 +4,25 @@
 const tools = require('./tools');
 
 const TRANSITION_LINK = /^\/api\/v3\/workspaces\/\d+\/workflows\/1\/transitions\/(\d+)$/;
-const SECRET_LINE     = /secret|client[_-]?id|password|passwort|token|authorization|bearer|api[_-]?key|credential|private[_-]?key/i;
-const SECRET_VALUE    = /(['"`])[A-Za-z0-9+/=_.\-]{20,}\1/g;
+const LIFECYCLE_LINK  = /^\/api\/v3\/workflows\/\d+\/transitions\/\d+$/;   // Lebenszyklus-Übergang (anderer ID-Raum als Workflow-Schritte)
+// Zeilen, die nach Zugangsdaten aussehen, fallen ganz weg (auch Schreibweisen mit Leerzeichen, Binde- oder Unterstrich)
+const SECRET_LINE     = /secret|client[\s_-]*id|pass[\s_-]*(word|wort)|pwd|token|authori[sz]ation|bearer|api[\s_-]*key|x-api|credential|private[\s_-]*key|signature|basic\s*['"`]|basic\s+[A-Za-z0-9+/=]{8,}/i;
+const LONG_VALUE      = /[A-Za-z0-9+/=_.\-]{24,}/g;
 const MAX_SCRIPT      = 5000;   // Zeichen je Skriptauszug
 const MAX_LINES       = 160;
 
+// Lange Zeichenfolge, die nach Schlüssel aussieht (quotiert oder nicht). Ausgenommen sind Bezeichner:
+// KONSTANTEN_MIT_UNTERSTRICH (z. B. 'PERFORM_DIRECT_APPROVAL') und reine Buchstabenwörter (camelCase-Funktionen).
+function looksLikeKey(s) {
+    if(/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(s)) return false;
+    if(/^[A-Za-z]+$/.test(s)) return false;
+    if(/^[a-z][A-Za-z]*(\.[a-z][A-Za-z]*)+$/.test(s)) return false;   // item.performWorkflowTransition o. ä.
+    return /\d/.test(s) || /[+/=]/.test(s);
+}
+
 // Zeilen mit Zugangsdaten-Mustern und lange Schlüssel-ähnliche Zeichenketten entfernen
 function mask(code) {
-    return String(code || '').split(/\r?\n/).map(line => SECRET_LINE.test(line) ? '[ausgeblendet]' : line.replace(SECRET_VALUE, '"[ausgeblendet]"'));
+    return String(code || '').split(/\r?\n/).map(line => SECRET_LINE.test(line) ? '[ausgeblendet]' : line.replace(LONG_VALUE, s => looksLikeKey(s) ? '[ausgeblendet]' : s));
 }
 
 // Rumpf einer Funktion bzw. eines case-Blocks ab Zeile start (Klammern zählen bzw. bis break)
@@ -102,12 +113,13 @@ async function explainProblem(ctx, { link, transition, status, message }) {
     const soft     = (p) => p.then(v => ({ ok : true, v }), e => ({ ok : false, status : e.response?.status || null }));
     const nichtLesbar = [];
 
-    const [item, defs, sections, offered, wf] = await Promise.all([
+    const [item, defs, sections, offered, wf, versions] = await Promise.all([
         fm(link),
         soft(fm('/api/v3/workspaces/' + wsId + '/fields')),
         soft(fm('/api/v3/workspaces/' + wsId + '/sections', { accept : 'application/vnd.autodesk.plm.sections.bulk+json' })),
         soft(fm(link + '/workflows/1/transitions')),
-        soft(fm('/api/rest/workflows/' + wsId + '.json'))
+        soft(fm('/api/rest/workflows/' + wsId + '.json')),
+        soft(fm(link + '/versions'))
     ]);
 
     // Zustand, Sperre, Abschnitte
@@ -123,18 +135,30 @@ async function explainProblem(ctx, { link, transition, status, message }) {
         zustand       : tools.text(item.currentState?.title) || null,
         lebenszyklus  : tools.text(item.lifecycle?.title) || null,
         version       : tools.text(item.version) || null,
-        arbeitsversion: item.workingVersion === undefined ? null : item.workingVersion === true,
+        istArbeitsversion : item.workingVersion === undefined ? null : item.workingVersion === true,
         gesperrt      : item.itemLocked === true,
         gesperrteAbschnitte  : [...seen.values()].filter(s => s.sectionLocked).map(s => tools.text(s.title)),
         unsichtbareAbschnitte: allSec.filter(s => !seen.has(String(s.__self__ || s.link || '').split('/').pop())).map(s => tools.text(s.name || s.title))
     };
 
-    // Pflichtfelder, die leer sind (nur sichtbare Felder)
+    // Versionen (revisionsgesteuerte Workspaces): welche Version ist die Arbeitsversion, ist dieser Link eine freigegebene Revision?
+    const versionList = versions.ok ? tools.listOf(versions.v, 'versions') : [];
+    if(versionList.length) {
+        const list = versionList;
+        const work = list.find(v => v.status === 'WORKING');
+        const own  = list.find(v => v.item?.link === link);
+        result.versionen = { dieserLink : own ? { status : own.status, version : own.version || 'w', lebenszyklus : tools.text(own.lifecycle?.title) } : null,
+                             arbeitsversion : work ? { link : work.item?.link || null, lebenszyklus : tools.text(work.lifecycle?.title) } : null };
+    } else if(!versions.ok && versions.status !== 404) nichtLesbar.push('Versionen');   // 404 oder leer: Workspace ohne Revisionen
+
+    // Pflichtfelder: leer, oder in der Item-Antwort gar nicht enthalten (dann nicht prüfbar, nie stillschweigend "ok")
     if(defs.ok) {
-        const values = tools.itemFields(item);
-        result.pflichtfelderLeer = tools.listOf(defs.v, 'fields')
-            .filter(d => d.visibility !== 'NEVER' && tools.isFieldRequired(d) && values[tools.fieldId(d)] && isBlank(values[tools.fieldId(d)].value))
+        const values   = tools.itemFields(item);
+        const required = tools.listOf(defs.v, 'fields').filter(d => d.visibility !== 'NEVER' && tools.isFieldRequired(d));
+        result.pflichtfelderLeer = required.filter(d => values[tools.fieldId(d)] && isBlank(values[tools.fieldId(d)].value))
             .map(d => ({ feld : d.name || d.title, id : tools.fieldId(d), abschnitt : secTitle(values[tools.fieldId(d)].sectionId) }));
+        const unknown = required.filter(d => !values[tools.fieldId(d)]).map(d => d.name || d.title || tools.fieldId(d));
+        if(unknown.length) result.pflichtfelderNichtPruefbar = unknown;
     } else nichtLesbar.push('Felddefinitionen');
 
     // Schritte, die FM dir gerade anbietet
@@ -149,7 +173,10 @@ async function explainProblem(ctx, { link, transition, status, message }) {
         const offeredMatch = (result.angeboteneSchritte || []).find(t => byId ? TRANSITION_LINK.exec(t.link || '')?.[1] === byId[1] : t.name.toLowerCase() === name);
         const schritt = { gefragt : transition, fuerDichAngeboten : !!offeredMatch, kommentar : offeredMatch?.kommentar || null };
 
-        if(!def) {
+        if(LIFECYCLE_LINK.test(transition)) {
+            schritt.hinweis = 'Das ist ein Lebenszyklus-Übergang (Freigabe/Revision eines Items), kein Workflow-Schritt. Er wird über einen Change-Prozess ausgeführt; ob er für den Change-Workspace freigeschaltet ist, zeigt der Status-Editor.';
+            delete schritt.fuerDichAngeboten;
+        } else if(!def) {
             nichtLesbar.push(wf.status === 403 ? 'Workflow-Definition und Skripte (keine Berechtigung)' : 'Workflow-Definition und Skripte');
         } else {
             const all   = def.transitions || [];
