@@ -1151,6 +1151,7 @@ async function homeAsk(question) {
                                      if(payload.quellen && payload.quellen.length) $('<p class="hm-cite"></p>').text('Quelle: ' + [...new Set(payload.quellen)].join('; ')).appendTo(answer);
                                      break;
                     case 'attachment': pendingProposals.push(homeAddAttachment(payload)); answer = null; break;
+                    case 'memory'    : homeAddMemoryCard(payload); answer = null; break;
                     case 'item'    : pendingProposals.push(homeAddItem(payload)); answer = null; break;
                     case 'findings': homeAddFindings(payload); answer = null; break;
                     case 'proposal': pendingProposals.push(homeAddProposal(payload)); answer = null; break;
@@ -1535,7 +1536,7 @@ function homeKeyOpen() {
 }
 function homeKeyClose() {
     $('#hm-key-input').val('');
-    $('#hm-key-panel').addClass('hidden'); $('#hm-key').attr('aria-expanded', 'false').trigger('focus');
+    $('#hm-key-panel').addClass('hidden'); $('#hm-key').attr('aria-expanded', 'false'); $('#hm-gear').trigger('focus');
 }
 function homeKeyCall(method, url, body) {
     return fetch(url, { method, headers : { 'Content-Type' : 'application/json' }, body : body ? JSON.stringify(body) : undefined })
@@ -1564,4 +1565,78 @@ $(function() {
     $('#hm-key-remove').on('click', function() {
         homeKeyCall('DELETE', '/agent/key').then(function() { return homeKeyCall('GET', '/agent/key'); }).then(homeKeyRender).catch(function(e) { $('#hm-key-status').text(e.message); });
     });
+});
+
+
+// ---------- Gedächtnis je Nutzer (26.11.2026) ----------
+// Harmonia schlägt Notizen nur vor (Karte "Merken?"); gespeichert wird mit dem Klick des Nutzers oder seiner eigenen Eingabe.
+function homeMemCall(method, url, body) {
+    return fetch(url, { method, headers : { 'Content-Type' : 'application/json' }, body : body ? JSON.stringify(body) : undefined })
+        .then(function(r) { return r.json().then(function(d) { if(!r.ok) throw new Error(d.error || ('Fehler ' + r.status)); return d; }); });
+}
+function homeMemRender(data) {
+    const list = $('#hm-mem-list').empty();
+    const notes = (data && data.notes) || [];
+    for(const n of notes) {
+        const li = $('<li></li>').appendTo(list);
+        $('<span></span>').text(n.text).appendTo(li);
+        $('<button type="button" class="hm-link"></button>').text(shellT('Löschen', 'Delete')).attr('aria-label', shellT('Notiz löschen: ', 'Delete note: ') + n.text).appendTo(li)
+            .on('click', function() { homeMemCall('DELETE', '/agent/memory/' + encodeURIComponent(n.id)).then(homeMemRender).catch(function(e) { $('#hm-mem-status').text(e.message); }); });
+    }
+    if(!notes.length) $('<li class="hm-note"></li>').text(shellT('Noch nichts gemerkt.', 'Nothing remembered yet.')).appendTo(list);
+    $('#hm-mem').text(shellT('Gedächtnis', 'Memory') + (notes.length ? ' · ' + notes.length : ''));
+}
+function homeMemOpen() {
+    $('#hm-key-panel').addClass('hidden'); $('#hm-key').attr('aria-expanded', 'false');
+    $('#hm-mem-panel').removeClass('hidden'); $('#hm-mem').attr('aria-expanded', 'true');
+    $('#hm-mem-status').text('');
+    homeMemCall('GET', '/agent/memory').then(homeMemRender).catch(function(e) { $('#hm-mem-status').text(e.message); });
+    $('#hm-mem-input').trigger('focus');
+}
+function homeMemClose() { $('#hm-mem-panel').addClass('hidden'); $('#hm-mem').attr('aria-expanded', 'false'); $('#hm-gear').trigger('focus'); }
+
+// Zahnrad: kleines Menü mit API-Schlüssel und Gedächtnis
+$(function() {
+    const menu = $('#hm-gear-menu'), gear = $('#hm-gear');
+    const close = function() { menu.addClass('hidden'); gear.attr('aria-expanded', 'false'); };
+    gear.on('click', function(e) { e.stopPropagation(); const open = menu.hasClass('hidden'); menu.toggleClass('hidden', !open); gear.attr('aria-expanded', String(open)); if(open) menu.children().first().trigger('focus'); });
+    menu.on('click', 'button', close).on('keydown', function(e) {
+        if(e.key === 'Escape') { close(); gear.trigger('focus'); }
+        if(e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const items = menu.children('button'); const i = items.index(document.activeElement); items.eq((i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length).trigger('focus'); }
+    });
+    $(document).on('click', function(e) { if(!$(e.target).closest('#hm-gear-menu, #hm-gear').length) close(); });
+});
+
+function homeAddMemoryCard(p) {
+    const card = $('<section class="hm-acard hm-proposal hm-memcard"></section>').appendTo('#hm-log');
+    $('<h3></h3>').text(shellT('Merken?', 'Remember?')).appendTo(card);
+    $('<p></p>').text(p.text).appendTo(card);
+    const row  = $('<div class="hm-key-actions"></div>').appendTo(card);
+    const save = $('<button type="button" class="hm-go"></button>').text(shellT('Merken', 'Remember')).appendTo(row);
+    const drop = $('<button type="button" class="hm-link"></button>').text(shellT('Verwerfen', 'Discard')).appendTo(row);
+    save.on('click', function() {
+        save.prop('disabled', true);
+        homeMemCall('POST', '/agent/memory', { text : p.text })
+            .then(function(d) { homeMemRender(d); row.empty(); $('<span class="hm-note"></span>').text(shellT('Gemerkt. Unter „Gedächtnis“ jederzeit löschbar.', 'Remembered. Delete any time under "Memory".')).appendTo(row); })
+            .catch(function(e) { save.prop('disabled', false); $('<p class="hm-error"></p>').text(e.message).appendTo(card); });
+    });
+    drop.on('click', function() { card.remove(); });
+    homeScrollLog();
+}
+
+$(function() {
+    if(!$('#hm-mem').length) return;
+    $('#hm-mem').on('click', function() { $('#hm-mem-panel').hasClass('hidden') ? homeMemOpen() : homeMemClose(); });
+    $('#hm-mem-close').on('click', homeMemClose);
+    $('#hm-mem-panel').on('keydown', function(e) { if(e.key === 'Escape') homeMemClose(); });
+    $('#hm-mem-input').on('keydown', function(e) { if(e.key === 'Enter') { e.preventDefault(); $('#hm-mem-save').click(); } });
+    $('#hm-mem-save').on('click', function() {
+        const text = $('#hm-mem-input').val().trim();
+        if(!text) return;
+        homeMemCall('POST', '/agent/memory', { text : text }).then(function(d) { $('#hm-mem-input').val(''); $('#hm-mem-status').text(''); homeMemRender(d); })
+            .catch(function(e) { $('#hm-mem-status').text(e.message); });
+    });
+    // Schlüssel- und Gedächtnis-Bereich nie gleichzeitig offen
+    $('#hm-key').on('click', function() { if(!$('#hm-mem-panel').hasClass('hidden')) { $('#hm-mem-panel').addClass('hidden'); $('#hm-mem').attr('aria-expanded', 'false'); } });
+    homeMemCall('GET', '/agent/memory').then(homeMemRender).catch(function() {});
 });

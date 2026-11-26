@@ -50,6 +50,8 @@ const TOOLS = [
       input_schema : { type : 'object', additionalProperties : false, required : ['name'], properties : { name : { type : 'string', maxLength : 63 } } } },
     { name : 'get_file_info', description : 'Liste der Dateien im Kontext dieser Frage: fileId, Name, Typ, Seiten (PDF), Absätze/Tabellen (Word), Blätter (Excel).',
       input_schema : { type : 'object', additionalProperties : false, required : [], properties : {} } },
+    { name : 'propose_memory', description : 'Schlägt eine kurze dauerhafte Notiz über den Nutzer selbst vor (Rolle, Zuständigkeit, laufende Projekte, Vorlieben bei Antworten), die du in künftigen Gesprächen kennst. Speichert NICHT; der Nutzer merkt per Klick. Nur bei klarem, dauerhaftem Nutzen; keine PLM-Datenwerte, keine Passwörter oder Schlüssel.',
+      input_schema : { type : 'object', additionalProperties : false, required : ['text'], properties : { text : { type : 'string', maxLength : 300 } } } },
     { name : 'propose_attachment', description : 'Schlägt vor, eine Datei aus dem Kontext an ein Item anzuhängen. Schreibt NICHT; der Nutzer hängt per Klick an.',
       input_schema : { type : 'object', additionalProperties : false, required : ['link', 'fileId'],
         properties : { link : linkProp, fileId : { type : 'string', maxLength : 32 }, reason : { type : 'string', maxLength : 500 } } } },
