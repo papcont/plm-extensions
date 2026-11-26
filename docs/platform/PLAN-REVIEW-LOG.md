@@ -302,4 +302,5 @@ Plan-SHA256: 53EDE0AD7E9AE375C9BC9C0A1CA7E4BA23AFE714688B1936C784C991C60AA208
     - REL-MED-005: Übergang muss zum erwarteten Zielzustand führen (`targets` je Quellzustand).
     - REL-LOW-006: Items mit blockierendem Befund sind in der Tabelle anfangs abgewählt.
   - **Abgelehnt:** REL-HIGH-003 (Bulk-PATCH ohne `If-Match`). Der PATCH schreibt nur Zeilen der eben angelegten eigenen LCO; der Plan legt Bulk-PATCH fest und `If-Match` für den Einzel-PUT beim Nachholen. Die Endprüfung liest Übergang und Revision jeder Zeile vor dem Weiterschalten nach.
-  - Tests 336 grün (Freigabe 35). Live-Gegenprobe nach diesen Korrekturen nicht möglich: contelosuxdemo antwortete am 26.11.2026 auf jedes `GET /api/v3/workspaces/57/items/<id>` mit 500 „Unknown error“.
+  - Tests 336 grün (Freigabe 35). Die 500er auf jedem Item-GET (ca. 11:55–12:10) kamen von einem per API angelegten Feld ME_CLASS einer anderen Sitzung, inzwischen behoben.
+  - Live-Gegenprobe danach (nur lesend, Stand `51ae4c43`): Zielzustandsprüfung passt zu den echten Übergängen (Release → Released, Revise → Released); freigegebene Links werden auf die Arbeitsversion aufgelöst; Vorprüfung über 200 Items 14,6 s.
