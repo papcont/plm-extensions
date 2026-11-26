@@ -247,3 +247,8 @@ html.shell-embedded .row-status .legend-swatch { border-radius : 50%; height : 8
 @media (max-width : 1900px) {
     html.shell-app-data { --border-h : 16px; --width-filters : 340px; --width-options : 280px; --width-console : 280px; }
 }
+/* Nutzerverwaltung eingebettet: mittlerer Bereich fest 800 px zentriert in einer ~530 px Spalte, ragte links über die Gruppenliste */
+html.shell-app-users .control { left : 0 !important; right : 0 !important; }
+@media (max-width : 1900px) {
+    html.shell-app-users { --width-console : 320px; --panel-border-width-h : 20px; }
+}

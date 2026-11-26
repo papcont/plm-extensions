@@ -3,6 +3,26 @@
 // Gewonnen aus dem Quellcode (framework, contents, apps, admin, views, settings.js) am 26.11.2026; neue Texte hier ergänzen.
 const SHELL_DE = {
 
+    // ---------- Nutzerverwaltung (26.11.2026) ----------
+    'Add New User' : 'Neuen Nutzer anlegen',
+    'Add Multiple Users' : 'Mehrere Nutzer anlegen',
+    'Group Assignment' : 'Gruppen zuweisen',
+    'Select the groups and / or users that should be updated.' : 'Gruppen und/oder Nutzer wählen, die aktualisiert werden sollen.',
+    'Your account is excluded as it will never be updated.' : 'Dein eigenes Konto ist ausgenommen und wird nie geändert.',
+    'For each group, select if the selected users should be assigned or removed.' : 'Je Gruppe wählen, ob die gewählten Nutzer hinzugefügt oder entfernt werden.',
+    'Per default, the user list of each group will not be changed at all.' : 'Standardmäßig bleibt die Nutzerliste jeder Gruppe unverändert.',
+    'Create new single user in your tenant' : 'Einzelnen Nutzer im Mandanten anlegen',
+    'Create multiple new users in your tenant' : 'Mehrere Nutzer im Mandanten anlegen',
+    'Assign/unassign the selected users to the selected groups' : 'Gewählte Nutzer den gewählten Gruppen zuweisen oder entziehen',
+    'Reload the list of Groups' : 'Gruppenliste neu laden',
+    'Reload the list of Users' : 'Nutzerliste neu laden',
+    'Filter for new users that never logged in yet' : 'Nur neue Nutzer ohne bisherige Anmeldung',
+    'Last Login Date' : 'Letzte Anmeldung',
+    'This user never logged in to PLM yet' : 'Dieser Nutzer hat sich noch nie in PLM angemeldet',
+    'Remove All Groups' : 'Alle Gruppen entfernen',
+    'Skip All Groups' : 'Alle Gruppen überspringen',
+    'Add All Groups' : 'Alle Gruppen hinzufügen',
+
     // ---------- Gesammelt über alle eingebetteten Erweiterungen (26.11.2026): ERP, Export, Mandantenvergleich, Insights, Shortcuts, Cockpits, Änderungsauswirkung, Service, Pakete ----------
     'Select an item on the left to review and transfer its Bill of Materials' : "Links ein Item wählen, um seine Stückliste zu prüfen und zu übertragen",
     'Select an item to view its Bill of Materials' : "Item wählen, um seine Stückliste zu sehen",
