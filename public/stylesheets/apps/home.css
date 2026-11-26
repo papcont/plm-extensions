@@ -526,3 +526,10 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 /* Gedächtnis-Schalter */
 .hm-mem-switch { align-items : center; color : var(--c-ink); cursor : pointer; display : flex; font-size : 12px; gap : 8px; }
 .hm-mem-switch input { accent-color : var(--c-accent); height : 14px; margin : 0; width : 14px; }
+/* Startseite ohne Scrollbalken: alles passt ins Fenster, nur "Erweiterungen" scrollt in sich (Design-Review 26.11.2026).
+   Ist das Fenster zu klein, bekommt die Liste mindestens 140 px und die Seite scrollt wie bisher. */
+#hm-empty { flex : 1; gap : 12px; min-height : 0; padding : 18px 28px 12px; }
+#hm-empty > * { flex : none; }
+#hm-empty > section:has(#hm-brief-apps) { display : flex; flex : 1 1 auto; flex-direction : column; min-height : 140px; }
+#hm-brief-apps { flex : 1; min-height : 0; overflow : auto; padding-right : 4px; }
+#hm-brief-apps > * { flex : none; }
