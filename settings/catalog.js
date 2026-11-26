@@ -829,6 +829,7 @@ module.exports = {
             "/image": "core",
             "/image-cache": "core",
             "/upload-image": "core",
+            "/upload-file": "core",
             "/grid": "core",
             "/add-grid-row": "core",
             "/update-grid-row": "core",

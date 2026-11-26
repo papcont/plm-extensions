@@ -24,10 +24,10 @@
     "express-session": "*",
     "form-data": "*",
     "jszip": "^3.10.2",
+    "jsonwebtoken": "^9.0.3",
     "morgan": "*",
     "mqtt": "^5.15.2",
     "pug": "*",
-    "serve-favicon": "*",
-    "serve-index": "^1.9.1"
+    "serve-favicon": "*"
   }
 }

@@ -342,7 +342,6 @@ router.get('/viewing-file', function(req, res, next) {
     // let url = req.app.locals.vaultGatewayLink + '/AutodeskDM/Services/api/vault/v2/vaults/' + req.session.vaultId + '/file-versions/' + req.query.fileId;
     
     console.log(url);
-    console.log(req.session.headers);
 
     // res.json(result);
 
@@ -1125,8 +1124,6 @@ router.get('/files', function(req, res, next) {
     console.log('  ');
 
     let url = req.app.locals.vaultGatewayLink + '/AutodeskDM/Services/api/vault/v2/vaults/' + req.session.vaultId + '/files';
-
-    console.log(req.session.headers);
 
     axios.get(url, {
         headers : req.session.headers
