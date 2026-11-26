@@ -1,3 +1,4 @@
+/.claude/state/
 /keys/*.pem
 /node_modules
 /environment.js
@@ -11,9 +12,11 @@
 !/external/incoming/.gitkeep
 /tools/fm-mcp/tenants.json
 /environments/*
+/public/images/custom/*
 /uploads/*
 /settings/*
 /storage/cache/*
+/storage/images/*
 /storage/downloads/*
 /storage/excel-export/*
 /storage/zip-export/*

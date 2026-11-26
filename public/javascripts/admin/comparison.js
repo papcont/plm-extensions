@@ -75,25 +75,9 @@ function setUIEvents() {
             getWorkspaces('source');
         }
     });
-    $('#comparison-options input').keyup(function (e) {
-        let elemInput = $(this);
-        let value     = elemInput.val();
-        let id        = (elemInput.attr('id') === 'source-tenant') ? 'source' : 'target';
-        setTimeout(function() {
-            if(value === elemInput.val()) {
-                getWorkspaces(id);
-            };
-        }, 2000);
-    });
     $('#target-tenant').keydown(function (e) {
         if (e.keyCode == 13) {
             getWorkspaces('target');
-            $('.result-summary').html('');
-            $('.result-actions').html('');
-            $('.result-compare').hide();
-            $('#comparison-results').children().each(function() {
-                $(this).removeClass('match').removeClass('info').removeClass('diff').removeClass('varies').removeClass('disabled');
-            });
         }
     });
 
@@ -358,49 +342,61 @@ async function saveFile(fileHandler, fileName, fileContent) {
 // Set workspace selectors for both tenants
 function getWorkspaces(id, callback) {
 
+    $('#comparison-stop').click();
+
     let tenantName = $('#' + id + '-tenant').val();
-    
+
     if(tenantName === '') return;
-    
+
     $('#' + id + '-workspaces').attr('disabled', true).addClass('disabled');
     $('#overlay').show();
+    $('#message').hide();
 
     let elemSelect = $('#' + id + '-workspaces');
         elemSelect.children().remove();
 
     $.get('/plm/workspaces', { tenant : tenantName }, function(response) {
 
-        if(response.params.tenant !== tenantName) return;
+        if(response.error) {
 
-        $('#overlay').hide();
-        
-        environments[id].workspaces = response.data.items || [];
+            $('#comparison-start').addClass('disabled');
 
-        if(response.error) return;
+            showErrorMessage('Cannot access ' + tenantName, response.message + ' Is the Client ID defined in the environment file whitelisted in ' + tenantName + '?');
 
-        if(id === 'source') {
-           $('<option></option>').appendTo(elemSelect)
-                .attr('value', 'all-workspaces')
-                .html('All Workspaces, Scripts etc.');
-        }
-        
-        $('#' + id + '-workspaces').removeAttr('disabled').removeClass('disabled');
+        } else {
 
-        sortArray(environments[id].workspaces, 'title');
-        
-        for(let workspace of environments[id].workspaces) {
+            if(response.params.tenant !== tenantName) return;
+            
+            environments[id].workspaces = response.data.items || [];
+
+            if(response.error) return;
+
+            if(id === 'source') {
             $('<option></option>').appendTo(elemSelect)
-                .attr('value', workspace.systemName)
-                .html(workspace.title);
+                    .attr('value', 'all-workspaces')
+                    .html('All Workspaces, Scripts etc.');
+            }
+            
+            $('#' + id + '-workspaces').removeAttr('disabled').removeClass('disabled');
+
+            sortArray(environments[id].workspaces, 'title');
+            
+            for(let workspace of environments[id].workspaces) {
+                $('<option></option>').appendTo(elemSelect)
+                    .attr('value', workspace.systemName)
+                    .html(workspace.title);
+            }
+
+            if(id === 'target') $('#comparison-start').removeClass('disabled');
+
+            if(id === 'target') {
+                $('#target-workspaces').val($('#source-workspaces').val());
+            } 
+
         }
 
-        if(id === 'target') $('#comparison-start').removeClass('disabled');
-
-        if(id === 'target') {
-            $('#target-workspaces').val($('#source-workspaces').val());
-        } 
-        
         if( typeof callback !== 'undefined') { callback(); }
+        $('#overlay').hide();
 
     });
 
@@ -490,7 +486,8 @@ function addActionEntry(params) {
     $('<div></div>').appendTo(elemText)
         .addClass('action-instructions')
         .html(params.text);
-        $('<div></div>').appendTo(elemNew)
+    
+    $('<div></div>').appendTo(elemNew)
         .addClass('button')
         .addClass('icon')
         .addClass('icon-check-box')
@@ -499,7 +496,20 @@ function addActionEntry(params) {
             e.preventDefault();
             e.stopPropagation();
             $(this).toggleClass('icon-check-box').toggleClass('icon-check-box-checked').toggleClass('checked');
+            updateStatusIcon($(this));
         });
+
+}
+function updateStatusIcon(elemClicked) {
+
+    const elemAction   = elemClicked.closest('.action');
+    const elemActions  = elemAction.parent();
+    const elemCategory = elemActions.parent();
+    const completed    = (elemCategory.find('.icon-check-box').length === 0);
+
+    elemCategory.removeClass('match').removeClass('diff');
+
+    if(completed) elemCategory.addClass('match'); else elemCategory.addClass('diff');
 
 }
 
@@ -507,8 +517,7 @@ function addActionEntry(params) {
 // Launch & stop comparison
 function startComparison() {
 
-    stopped = false;
-
+    stopped   = false;
     timestamp = new Date().getTime();
 
     $('#console-content').html('');
@@ -1216,8 +1225,9 @@ function getItemDetailsMatch(sectionsSource, sectionsTarget, fieldsSource, field
 
     if(isBlank(logPrefix)) logPrefix = '';
 
-    let url  = '/admin#section=setuphome&tab=workspaces&item=itemdetails&params={%22workspaceID%22:%22' + environments.target.workspace.wsId + '%22,%22metaType%22:%22D%22}';
-    let step = 'details';
+    let url   = '/admin#section=setuphome&tab=workspaces&item=itemdetails&params={%22workspaceID%22:%22' + environments.target.workspace.wsId + '%22,%22metaType%22:%22D%22}';
+    let step  = 'details';
+    let index = 1;
 
     let matches = {
         all                     : true,
@@ -1240,6 +1250,7 @@ function getItemDetailsMatch(sectionsSource, sectionsTarget, fieldsSource, field
         fieldsEditability       : true,
         fieldsDefaults          : true,
         fieldsFormulas          : true,
+        fieldsFormulasReview    : true,
         fieldsValidations       : true,
         fieldsValidationSettings: true,
         fieldsSections          : true,
@@ -1260,6 +1271,7 @@ function getItemDetailsMatch(sectionsSource, sectionsTarget, fieldsSource, field
             }
         }
         for(let targetMatrix of sectionTarget.matrices) {
+            targetMatrix.index = index++;
             for(let matrixRow of targetMatrix.fields) {
                 for(let matrixField of matrixRow) {
                     if(!isBlank(matrixField)) {
@@ -1274,6 +1286,8 @@ function getItemDetailsMatch(sectionsSource, sectionsTarget, fieldsSource, field
         }
         for(let target of sectionTarget.matrices) target.hasMatch = false;
     }
+
+    index = 1;
 
     for(let sectionSource of sectionsSource) {
 
@@ -1292,6 +1306,7 @@ function getItemDetailsMatch(sectionsSource, sectionsTarget, fieldsSource, field
         }
 
         for(let sourceMatrix of sectionSource.matrices) {
+            sourceMatrix.index = index++;
             for(let matrixRow of sourceMatrix.fields) {
                 for(let matrixField of matrixRow) {
                     if(!isBlank(matrixField)) {
@@ -1375,10 +1390,10 @@ function getItemDetailsMatch(sectionsSource, sectionsTarget, fieldsSource, field
                                 sourceMatrix.hasMatch = true;
                                 targetMatrix.hasMatch = true;                                   
 
-                                if(sourceMatrix.fields.length === sourceMatrix.fields.length) {
+                                if(sourceMatrix.fields.length === targetMatrix.fields.length) {
 
                                     for(let iRow = 0; iRow < sourceMatrix.fields.length; iRow++) {
-                                        if(sourceMatrix.fields[iRow].length === sourceMatrix.fields[iRow].length) {
+                                        if(sourceMatrix.fields[iRow].length === targetMatrix.fields[iRow].length) {
                                             for(let iCol = 0; iCol < sourceMatrix.fields[iRow].length; iCol++) {
 
                                                 if(sourceMatrix.fields[iRow][iCol] === null) {
@@ -1405,13 +1420,23 @@ function getItemDetailsMatch(sectionsSource, sectionsTarget, fieldsSource, field
 
                                 }
                             }
+                        } 
+                        if(JSON.stringify(sourceMatrix.rowNames) !== JSON.stringify(targetMatrix.rowNames)) {
+                            if (sourceMatrix.rowNames.length !== targetMatrix.rowNames.length) {
+                                addLogEntry(logPrefix + 'Source matrix #' + sourceMatrix.index + ' rows count differs (' + sourceMatrix.rowNames.length + ' vs ' + targetMatrix.rowNames.length + ')', 'diff');
+                            } else addLogEntry(logPrefix + 'Source matrix #' + sourceMatrix.index + ' row names differ: ' + JSON.stringify(sourceMatrix.rowNames), 'diff');
+                        } 
+                        if(JSON.stringify(sourceMatrix.columnNames) !== JSON.stringify(targetMatrix.columnNames)) {
+                            if (sourceMatrix.columnNames.length !== targetMatrix.columnNames.length) {
+                                addLogEntry(logPrefix + 'Source matrix #' + sourceMatrix.index + ' columns count differs (' + sourceMatrix.columnNames.length + ' vs ' + targetMatrix.columnNames.length+ ')', 'diff');
+                            } else addLogEntry(logPrefix + 'Source matrix #' + sourceMatrix.index + ' column names differ: ' + JSON.stringify(sourceMatrix.columnNames), 'diff');
                         }
                     }
 
                     if(!sourceMatrix.hasMatch) {
                         matches.sectionsMatrixes = false;
                         addActionEntry({
-                            text : 'Add matrix with columns <b>' + sourceMatrix.columnNames + '</b> in section <b>' + sectionSource.name + '</b>',
+                            text : 'In base tenant update matrix #' + sourceMatrix.index + ' with columns <b>' + sourceMatrix.columnNames + '</b> in section <b>' + sectionSource.name + '</b>',
                             step : step,
                             url  : url
                         });
@@ -1457,7 +1482,7 @@ function getItemDetailsMatch(sectionsSource, sectionsTarget, fieldsSource, field
             if(!matrixTarget.hasMatch) {
                 matches.sectionsMatrixes = false;
                 addActionEntry({
-                    text : 'Remove matrix with columns <b>' + matrixTarget.columnNames + '</b> in section <b>' + sectionTarget.name + '</b>',
+                    text : 'In target tenant update matrix #' + matrixTarget.index + ' with columns <b>' + matrixTarget.columnNames + '</b> in section <b>' + sectionTarget.name + '</b>',
                     step : step,
                     url  : url
                 });
@@ -1637,6 +1662,7 @@ function getItemDetailsMatch(sectionsSource, sectionsTarget, fieldsSource, field
                                 url  : url
                             });
                         } else if(fieldSource.formulaField) {
+                            matches.fieldsFormulasReview = false;
                             addActionEntry({
                                 text : 'Review formula of field ' + fieldTarget.label + ' in section <b>' + fieldSource.section + '</b> as it cannot be compared automatically',
                                 step : step,
@@ -1723,6 +1749,7 @@ function getItemDetailsMatch(sectionsSource, sectionsTarget, fieldsSource, field
     if(!matches.fieldsEditability)        { matches.all = false; addLogEntry(logPrefix + 'Field editability settings do not match', 'diff');}
     if(!matches.fieldsDefaults)           { matches.all = false; addLogEntry(logPrefix + 'Field default values do not match', 'diff');}
     if(!matches.fieldsFormulas)           { matches.all = false; addLogEntry(logPrefix + 'Computed fields definition does not match', 'diff');}
+    if(!matches.fieldsFormulasReview)     { matches.all = false; addLogEntry(logPrefix + 'Computed field formulas should be compared', 'diff');}
     if(!matches.fieldsValidations)        { matches.all = false; addLogEntry(logPrefix + 'Field validations do not match', 'diff');}
     if(!matches.fieldsValidationSettings) { matches.all = false; addLogEntry(logPrefix + 'Field validation variables do not match', 'diff');}
     if(!matches.fieldsSections)           { matches.all = false; addLogEntry(logPrefix + 'Fields are in different sections', 'diff');}
@@ -4275,8 +4302,8 @@ function getAllPicklists(update) {
     $('#comparison-picklists-table').html('');
 
     let requests = [
-        $.get('/plm/picklists', { limit : 1000, tenant : environments.source.tenantName, timestamp : timestamp }),
-        $.get('/plm/picklists', { limit : 1000, tenant : environments.target.tenantName })
+        $.get('/plm/picklists', { limit : 1000, hideAllUsers : true, tenant : environments.source.tenantName, timestamp : timestamp }),
+        $.get('/plm/picklists', { limit : 1000, hideAllUsers : true, tenant : environments.target.tenantName })
     ]
 
     Promise.all(requests).then(function(responses) {
@@ -4676,12 +4703,16 @@ function compareAllWorkspaces(update) {
 
     if(stopped) return;
 
+    const missingSource = $('.row-workspace.missing-base').length;
+    const missingTarget = $('.row-workspace.missing-target').length;
+
     addLogSpacer();
     addLogSeparator();
     addLogEntry('Starting Workspace Comparison', 'head');
     addLogSpacer();
-    addLogEntry($('.row-workspace.missing-base').length + ' workspaces missing in ' + environments.source.tenantName, 'diff');
-    addLogEntry($('.row-workspace.missing-target').length + ' workspaces missing in ' + environments.target.tenantName, 'diff');
+    if(missingSource > 0) addLogEntry(missingSource + ' workspaces missing in ' + environments.source.tenantName, 'diff');
+    if(missingTarget > 0) addLogEntry(missingTarget + ' workspaces missing in ' + environments.target.tenantName, 'diff');
+    else if(missingSource === missingSource) addLogEntry('Workspaces list matches in both tenants');
     addLogSpacer();
 
     compareNextWorkspace(update);
@@ -4737,7 +4768,7 @@ function compareNextWorkspace(update) {
 
             } else {
 
-                addLogEntry('Comparing Workspace of <strong>' + workspace.name + '</strong>', '');
+                addLogEntry('Comparing Workspace <strong>' + workspace.name + '</strong>', '');
 
                 requests = [
                     $.get('/plm/tabs', { link : workspace.source.__self__, tenant : environments.source.tenantName, timestamp : timestamp }),
@@ -4870,17 +4901,17 @@ function compareNextScript(update) {
 
             if(isBlank(script.source.__self__)) {
 
-                addLogEntry(script.uniqueName + ' missing in ' + environments.source.tenantName, 'diff');
+                addLogEntry('Script ' + script.uniqueName + ' missing in ' + environments.source.tenantName, 'diff');
                 requests.push($.get('/plm/script', { link : script.target.__self__, tenant : environments.target.tenantName, timestamp : timestamp }));
 
             } else if(isBlank(script.target.__self__)) {
 
-                addLogEntry(script.uniqueName + ' missing in ' + environments.target.tenantName, 'diff');
+                addLogEntry('Script ' + script.uniqueName + ' missing in ' + environments.target.tenantName, 'diff');
                 requests.push($.get('/plm/script', { link : script.source.__self__, tenant : environments.source.tenantName, timestamp : timestamp}));
                 
             } else {
                 
-                addLogEntry('Comparing script ' + script.uniqueName, 'notice');
+                addLogEntry('Comparing Script <strong>' + script.uniqueName + '</strong>', 'notice');
                 requests.push($.get('/plm/script', { link : script.target.__self__, tenant : environments.target.tenantName, timestamp : timestamp }));
                 requests.push($.get('/plm/script', { link : script.source.__self__, tenant : environments.source.tenantName, timestamp : timestamp }));
 
@@ -4985,19 +5016,19 @@ function compareNextPicklist(update) {
 
             if(isBlank(picklist.source.uri)) {
 
-                addLogEntry(picklist.name + ' missing in ' + environments.source.tenantName, 'diff');
-                requests.push($.get('/plm/picklist-setup', { link : picklist.target.uri, tenant : environments.target.tenantName, timestamp : timestamp }));
+                addLogEntry('Picklist ' + picklist.name + ' missing in ' + environments.source.tenantName, 'diff');
+                requests.push($.get('/plm/picklist-setup', { id : picklist.target.id, tenant : environments.target.tenantName, timestamp : timestamp }));
 
             } else if(isBlank(picklist.target.uri)) {
 
-                addLogEntry(picklist.name + ' missing in ' + environments.target.tenantName, 'diff');
-                requests.push($.get('/plm/picklist-setup', { link : picklist.source.uri, tenant : environments.source.tenantName, timestamp : timestamp }));
+                addLogEntry('Picklist ' + picklist.name + ' missing in ' + environments.target.tenantName, 'diff');
+                requests.push($.get('/plm/picklist-setup', { id : picklist.source.id, tenant : environments.source.tenantName, timestamp : timestamp }));
                 
             } else {
                 
-                addLogEntry('Comparing picklist ' + picklist.name, 'notice');
-                requests.push($.get('/plm/picklist-setup', { link : picklist.target.uri, tenant : environments.target.tenantName, timestamp : timestamp }));
-                requests.push($.get('/plm/picklist-setup', { link : picklist.source.uri, tenant : environments.source.tenantName, timestamp : timestamp }));
+                addLogEntry('Comparing Picklist <strong>' + picklist.name + '</strong>', 'notice');
+                requests.push($.get('/plm/picklist-setup', { id : picklist.target.id, tenant : environments.target.tenantName, timestamp : timestamp }));
+                requests.push($.get('/plm/picklist-setup', { id : picklist.source.id, tenant : environments.source.tenantName, timestamp : timestamp }));
 
             }
 
@@ -5088,17 +5119,17 @@ function compareNextRole(update) {
 
             if(isBlank(role.source.uri)) {
 
-                addLogEntry(role.name + ' missing in ' + environments.source.tenantName, 'diff');
+                addLogEntry('Role ' + role.name + ' missing in ' + environments.source.tenantName, 'diff');
                 permissions.count = role.target.permissions.permission.length;
 
             } else if(isBlank(role.target.uri)) {
 
-                addLogEntry(role.name + ' missing in ' + environments.target.tenantName, 'diff');
+                addLogEntry('Role ' + role.name + ' missing in ' + environments.target.tenantName, 'diff');
                 permissions.count = role.source.permissions.permission.length;
                 
             } else {
                 
-                addLogEntry('Comparing picklist ' + role.name, 'notice');
+                addLogEntry('Comparing Role <strong>' + role.name + '</strong>', 'notice');
                 permissions.count = role.source.permissions.permission.length;
 
             }
@@ -5118,7 +5149,7 @@ function compareNextRole(update) {
             role.completed = true;
             applyContentFilters('comparison-roles-filters');
             compareNextRole(update);
-        
+
             proceed = false;
             return;
 
@@ -5130,6 +5161,7 @@ function compareNextRole(update) {
 
     if(proceed) {
         if(update) endComparison(); else endComparison();
+        addLogEnd();
     }
 
 }

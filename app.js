@@ -88,14 +88,23 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     // AI key: a real ANTHROPIC_API_KEY env var (e.g. Google hosting) wins over environment.anthropicApiKey
     if(!process.env.ANTHROPIC_API_KEY && environment.anthropicApiKey) process.env.ANTHROPIC_API_KEY = environment.anthropicApiKey;
     app.locals.erpServiceAccountEmail = process.env.ERP_SERVICE_ACCOUNT_EMAIL || environment.erpServiceAccountEmail || '';
+    app.locals.vaultViewer       = process.env.VAULT_VIEWER        || environment.vaultViewer       || false;   // Upstream 11/2026: Viewer aus Vault (Standard aus)
     app.locals.tenantLink        = 'https://' + app.locals.tenant + '.autodeskplm360.net';
     app.locals.protocol          = process.env.PROTOCOL || app.locals.redirectUri.split('://')[0];
     app.locals.port              = process.env.PORT;
     app.locals.host              = process.env.HOST || environment.host; // undefined = all interfaces (cloud default)
     app.locals.hubId             = '';
+
+    if(typeof app.locals.enableCache     === 'string') app.locals.enableCache     = (app.locals.enableCache.toLowerCase()     === 'true');
+    if(typeof app.locals.debugMode       === 'string') app.locals.debugMode       = (app.locals.debugMode.toLowerCase()       === 'true');
+    if(typeof app.locals.fusionConnected === 'string') app.locals.fusionConnected = (app.locals.fusionConnected.toLowerCase() === 'true');
+    if(typeof app.locals.vaultViewer     === 'string') app.locals.vaultViewer     = (app.locals.vaultViewer.toLowerCase()     === 'true');
     
-    app.locals.vaultGateway      = app.locals.vaultGateway.split('.vg.autodesk.com')[0];
-    app.locals.vaultGatewayLink  = (app.locals.vaultGateway === '') ? '' : 'https://' + app.locals.vaultGateway + '.vg.autodesk.com';
+    if(app.locals.vaultGateway !== '') {
+        if(app.locals.vaultGateway.indexOf('http') < 0) {
+            app.locals.vaultGateway = 'https://' + app.locals.vaultGateway + '.vg.autodesk.com';
+        }
+    }
 
     if(typeof app.locals.port === 'undefined') {
         let redirectSplit = app.locals.redirectUri .split(':');
@@ -306,8 +315,6 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     });
 
     module.exports = app;
-
-    fchmodSync
 
 }
 

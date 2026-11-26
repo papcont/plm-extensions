@@ -2,9 +2,9 @@ let userAccount         = { displayName : '', groupsAssigned : [] };
 let urlParameters       = {};
 let languageId          = '1';
 let username            = '';
-const isiPad            = ( navigator.userAgent.includes('iPad') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) );
-const isiPhone          = navigator.userAgent.match(/iPhone/i) != null;
-const isMobile          = (isiPad || isiPhone) ;
+let isTablet            = (navigator.userAgent.includes('iPad') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+let isPhone             = (navigator.userAgent.match(/Android/i) || navigator.userAgent.match(/iPhone/i)) !== null;
+let isMobile            = (isTablet || isPhone) ;
 let applicationFeatures = {}
 let dataContextMenu     = {}
 let viewerFeatures      = {};
@@ -28,14 +28,21 @@ $(document).ready(function() {
     else if(theme.toLowerCase() === 'fusion') { $('body').addClass('fusion-theme'); theme = 'fusion'; }
     else                                      { $('body').addClass( 'light-theme'); theme =  'light'; }
 
+    isPhone = (urlParameters.platform === 'phone') || isPhone;
+
     beforeApplicationStart();
     insertAvatar();  
     enableTabs();
     enablePanelToggles();
     setFormEvents();
 
-    $('#header-logo'    ).click(function() { reloadPage(true); });
-    $('#header-title'   ).click(function() { reloadPage(false); });
+    $('#header-logo' ).click(function() { reloadPage(true); });
+    $('#header-title').click(function() { reloadPage(false); });
+
+    if(isPhone ) $('body').addClass('platform-phone'  );
+    if(isTablet) $('body').addClass('platform-tablet' );
+    if(isMobile) $('body').addClass('platform-mobile' );
+    else         $('body').addClass('platform-desktop');
 
 });
 function beforeApplicationStart() {
@@ -193,7 +200,7 @@ function getFeatureSettingsDone() {
 
 
 // Get Vault ID
-function getVaultId() {
+function getVaultId(callback) {
 
     showStartupDialog();
 
@@ -201,6 +208,7 @@ function getVaultId() {
 
         if(response.success) {
             hideStartupDialog();
+            if(typeof callback !== 'undefined') callback();
         } else {
             showStartupError({
                 title        : 'No Vault Connection',
@@ -581,6 +589,45 @@ function clickContxtMenuCommand(elemClicked, openInPopup) {
 function removeContextMenuEntries() {
 
     $('#menu-context-actions').remove();
+
+}
+
+
+// Insert Subtitle Reference
+function insertHeaderSubtitleWithReference(headerSubtitle, title, link, prepend, separator) {
+
+    prepend   = prepend   || true;
+    separator = separator || '/';
+
+    let elemSubtitle  = $('#header-subtitle');
+    let elemSeparator = $('<span></span>').addClass('header-subtitle-separator').html(separator);
+
+    elemSubtitle.html(headerSubtitle);
+
+    if(title !== '') {
+
+        let elemReference = $('<span></span>')
+            .addClass('header-subtitle-reference')
+            .html(title);
+
+        if(prepend) {
+            elemReference.prependTo(elemSubtitle);
+            if(separator !== '') elemSeparator.insertAfter(elemReference);
+        } else {
+            elemReference.appendTo(elemSubtitle);
+            if(separator !== '') elemSeparator.insertBefore(elemReference);
+        }
+
+        if(link !== '') {
+            elemReference.attr('data-link', link)          
+                .click(function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openItemByLink($(this).attr('data-link'));
+                });    
+        }
+
+    }
 
 }
 
@@ -1189,6 +1236,7 @@ function sortArray(array, key, type, direction) {
                 else if (valueA > valueB) result = 1;                
                 break;
             
+            case 'integer':
             case 'number':
                 valueA = Number(valueA);
                 valueB = Number(valueB);
@@ -1589,7 +1637,7 @@ function hideStartupDialog() {
 // Browse responses for matching response and manage related cache
 function getResponseFromResponses(responses, url, link, useCache) {
 
-    if(isBlank(useCache)) useCache = false;
+    useCache = useCache || false;
 
     for(let response of responses) {
         if(('/plm' + response.url).indexOf(url) === 0) {
@@ -2061,6 +2109,8 @@ function genPanelTop(id) {
 
         elemTop.addClass(settings[id].panelClassName)
             .addClass('panel-top')
+            .removeClass('item')
+            .removeClass('with-tabs')
             .html('')
             .show();
 
@@ -2078,7 +2128,9 @@ function genPanelTop(id) {
     if(!isBlank(settings[id].link)) elemTop.attr('data-link', settings[id].link);
 
     settings[id].elemTop = elemTop;
-    elemTop.removeClass('with-files-download');
+    
+    elemTop.removeClass('with-files-download')
+           .removeClass('with-files-download-preview')
 
     return elemTop;
 
@@ -2327,6 +2379,7 @@ function genPanelOpenSelectedInPLMButton(id) {
     let elemToolbar = genPanelToolbar(id, 'controls');
 
     let elemButtonOpenSelectedInPLM = $('<div></div>').appendTo(elemToolbar)
+        .attr('id', id + '-open-selected')
         .addClass('button')
         .addClass('icon')
         .addClass('icon-open')
@@ -3206,7 +3259,9 @@ function setPanelCloneStatus(id, responses) {
 }
 function includePanelTableColumn (fieldId, fieldName, panelSettings, counter) {
 
-    if(Number(panelSettings.tableColumnsLimit) > counter) {
+    panelSettings.fieldsLimit = panelSettings.fieldsLimit || 100;
+
+    if(Number(panelSettings.fieldsLimit) > counter) {
         if((panelSettings.fieldsIn.length === 0) || ( panelSettings.fieldsIn.includes(fieldId)) || ( panelSettings.fieldsIn.includes(fieldName))) {
             if((panelSettings.fieldsEx.length === 0) || ((!panelSettings.fieldsEx.includes(fieldId)) && (!panelSettings.fieldsEx.includes(fieldName)))) {
                 return true;
@@ -3432,12 +3487,13 @@ function filterPanelContent(id) {
     let toggleEmpty       = $('#' + id + '-filter-empty-only');
     let toggleFilters     = $('.' + id + '-filter-toggle');
     let selectFilters     = $('.' + id + '-filter');
+    let domClassFilters   = settings[id].panelContentFilterClasses || [];
     let filterSelected    = false;
     let filterEmpty       = false;
     let filters           = [];
     let allHidden         = true;
     let clearAllFilters   = (searchInputValue === '');
-    let isTree            = elemTop.hasClass('tree') || elemContent.hasClass('tree');
+    let isTree            = elemTop.hasClass('tree') || elemContent.hasClass('tree');
 
     toggleFilters.each(function() {
         let elemToggle = $(this);
@@ -3577,6 +3633,17 @@ function filterPanelContent(id) {
                     }
                 }
 
+            }
+        }
+
+        if(showContentItem) {
+            if(domClassFilters.length > 0) {
+                for(let domClassFilter of domClassFilters) {
+                    if(!elemContentItem.hasClass(domClassFilter)) {
+                        showContentItem = false;
+                        break;
+                    }
+                }
             }
         }
 
@@ -4619,7 +4686,6 @@ function treeScrollToBottom(id) {
 }
 function treeScrollToItem(elemClicked, duration) {
 
-
     let index    = elemClicked.attr('data-index') || elemClicked.index();
     let panel    = elemClicked.closest('.panel-top');
     let id       = panel.attr('id');
@@ -4759,7 +4825,8 @@ function treeExpandParents(level, elem) {
 }
 function treeUnhideParents(elem) {
 
-    let level = Number(elem.attr('data-level')) - 1;
+    let level   = Number(elem.attr('data-level')) - 1;
+    let parents = [];
 
     elem.prevAll().each(function() {
 
@@ -4768,9 +4835,12 @@ function treeUnhideParents(elem) {
         if(level === prevLevel) {
             level--;
             $(this).show();
+            parents.push($(this));
         }
 
     });
+
+    return parents;
 
 }
 function treeToggleDownloadPanelAndColumn(id) {
@@ -4786,6 +4856,7 @@ function treeToggleDownloadPanelAndColumn(id) {
     if(!elemTop.hasClass('with-files-download')) {
         if(elemDownloadOptions.length > 0) elemDownloadOptions.addClass('hidden');
         elemTop.find('.tree-files-download-status').remove();
+        elemTop.removeClass('with-files-download-preview');
         return;
     }
 
@@ -4830,7 +4901,8 @@ function treeToggleDownloadPanelAndColumn(id) {
             .append($('<option value="selected-subs">Selected Items & Sub Components</option>'))
             .append($('<option value="deselected">Deselected Items</option>'))
             .append($('<option value="filtered">Filtered Items</option>'))
-            .attr('id', id + '-tree-files-download-selected');   
+            .attr('id', id + '-tree-files-download-selected')
+            .change(() => updateDownloadPanelPreview(id));
         
         $('<div></div>').appendTo(elemDownloadOptions)
             .addClass('tree-files-download-options-label')
@@ -4845,7 +4917,8 @@ function treeToggleDownloadPanelAndColumn(id) {
         let elemSelectRange = $('<select></select>')
             .addClass('button')
             .addClass('tree-files-download-range')
-            .attr('id', id + '-tree-files-download-range');
+            .attr('id', id + '-tree-files-download-range')
+            .change(() => updateDownloadPanelPreview(id));
 
         let now = new Date();
 
@@ -4891,6 +4964,7 @@ function treeToggleDownloadPanelAndColumn(id) {
                 .html(fileFormat.label)
                 .click(function() {
                     $(this).toggleClass('icon-check-box').toggleClass('icon-check-box-checked');
+                    updateDownloadPanelPreview(id);
                 });
 
             if(!isBlank(fileFormat.tooltip)) elemFormat.attr('title', fileFormat.tooltip);
@@ -4902,7 +4976,9 @@ function treeToggleDownloadPanelAndColumn(id) {
             .addClass('tree-files-download-format-filter')
             .attr('id', id + '-tree-files-download-format-filter')
             .attr('placeholder', 'Custom')
-            .attr('title', 'Provide any text string that must be included in the filename; asterisks (*) will be appended automatically');
+            .attr('title', 'Provide any text string that must be included in the filename; asterisks (*) will be appended automatically')
+            .on('keyup', () => updateDownloadPanelPreview(id))
+            .change(() => updateDownloadPanelPreview(id));
 
 
         // Download Folder Selector
@@ -4988,6 +5064,30 @@ function treeToggleDownloadPanelAndColumn(id) {
 
 
         $('<div></div>').appendTo(elemDownloadOptions)
+            .addClass('tree-files-download-preview');
+
+        let elemPreview = $('<div></div>').appendTo(elemDownloadOptions)
+            .addClass('tree-files-download-preview');
+
+        $('<div></div>').appendTo(elemPreview)
+            .attr('id', id + '-tree-files-download-preview-selected')
+            .addClass('tree-files-download-preview-selected')
+            .html('-');
+
+        $('<div></div>').appendTo(elemPreview)
+            .addClass('tree-files-download-preview-of')
+            .html('of');
+
+        $('<div></div>').appendTo(elemPreview)
+            .addClass('tree-files-download-preview-total')
+            .html('-');
+
+        $('<div></div>').appendTo(elemPreview)
+            .attr('id', id + '-tree-files-download-preview-message')        
+            .addClass('tree-files-download-preview-message')
+            .html('files will be downloaded');
+
+        $('<div></div>').appendTo(elemDownloadOptions);
 
         let elemOptionsActions = $('<div></div>').appendTo(elemDownloadOptions)
             .addClass('tree-files-download-options-actions');   
@@ -5042,11 +5142,16 @@ function treeToggleDownloadPanelAndColumn(id) {
 
         $('<div></div').appendTo(elemProgressCounters)
             .addClass('tree-files-download-counters-label')
-            .html('Files Downloaded');
+            .html('Files Downloaded'); 
 
         let elemCountersProgress = $('<div></div').appendTo(elemProgressCounters)
             .addClass('tree-files-download-counters-progress-bar')   
-            .attr('id', id + '-tree-files-download-counters-progress-bar');   
+            .attr('id', id + '-tree-files-download-counters-progress-bar')
+            .attr('title', 'Click to scroll to current download processes')
+            .click(function() {
+                scrollToDownloadInProgress(id);
+            });
+
 
         $('<div></div').appendTo(elemCountersProgress).addClass('tree-files-download-counters-progress-done').attr('id', id + '-tree-files-download-counters-progress-done');
         $('<div></div').appendTo(elemCountersProgress).addClass('tree-files-download-counters-progress-curr').attr('id', id + '-tree-files-download-counters-progress-curr');
@@ -5055,6 +5160,19 @@ function treeToggleDownloadPanelAndColumn(id) {
 
         let elemCountersActions = $('<div></div').appendTo(elemProgressCounters)
             .addClass('tree-files-download-counters-actions');   
+
+        $('<div></div').appendTo(elemCountersActions)
+            .attr('id', id + '-tree-files-download-auto-scroll')
+            .addClass('tree-files-download-auto-scroll')   
+            .addClass('button')
+            .addClass('with-toggle')
+            .addClass('toggle-off')
+            .html('Auto-Scroll Tree')
+            .attr('id', id + '-tree-files-download-auto-scroll')
+            .attr('title', 'Click to enable automatic scrolling in tree to current download processes')
+            .click(function(e) {
+                $(this).toggleClass('toggle-on').toggleClass('toggle-off');
+            });          
 
         $('<div></div>').appendTo(elemCountersActions)
             .addClass('button')
@@ -5068,7 +5186,10 @@ function treeToggleDownloadPanelAndColumn(id) {
                 stopTreeDownloads(id);
             });  
 
-        $('<div></div>').appendTo(elemCountersActions)
+        let elemClosingActions = $('<div></div').appendTo(elemCountersActions)
+            .addClass('tree-files-download-completion-actions');
+
+        $('<div></div>').appendTo(elemClosingActions)
             .addClass('button')
             .addClass('default')
             .addClass('with-icon')
@@ -5081,7 +5202,7 @@ function treeToggleDownloadPanelAndColumn(id) {
                 returnToTreeDownloadOptions(id);
             }); 
 
-        $('<div></div>').appendTo(elemCountersActions)
+        $('<div></div>').appendTo(elemClosingActions)
             .addClass('button')
             .addClass('with-icon')
             .addClass('icon-close')
@@ -5110,6 +5231,26 @@ function treeToggleDownloadPanelAndColumn(id) {
 
     }
 
+    if(settings[id].bomPartsList.length > 0) {
+        if(settings[id].bomPartsList[0].attachments !== null) {
+
+            let count     = 0;
+            let prevLinks = [];
+
+            for(let part of settings[id].bomPartsList) {
+                if(!prevLinks.includes(part.link)) {
+                    count += part.attachments.length;
+                    prevLinks.push(part.link);
+                }
+            }
+
+            elemDownloadOptions.find('.tree-files-download-preview-total').html(count);
+            elemDownloadOptions.addClass('with-preview');
+            $('#' + id).addClass('with-files-download-preview');
+            updateDownloadPanelPreview(id);
+        }
+    }
+
     elemDownloadOptions.removeClass('hidden');
 
 }
@@ -5122,6 +5263,42 @@ function insertDateRangeFilter(elemSelectRange, label, days) {
     elemSelectRange.append($('<option value="' + date.getTime() + '">' + label + '</option>'));
 
 }
+function updateDownloadPanelPreview(id) {
+
+    if(!$('#' + id).hasClass('with-files-download-preview')) return;
+
+    const selection = $('#' + id + '-tree-files-download-selected').val();
+    const elemRange = $('#' + id + '-tree-files-download-range');
+    const formats   = getTreeDownloadSelectedFormats(id);
+    let elemMessage = $('#' + id + '-tree-files-download-preview-message');
+    let elemTBody   = $('#' + id + '-tbody');
+    
+    let countTotal = 0;
+    let prevLinks  = [];
+
+    countTotal += includeRootFilesInDownload(id, selection, formats) || 0;
+
+    elemTBody.children().each(function() {
+
+        const elemRow   = $(this);
+
+        elemRow.removeClass('tree-files-download-include').removeClass('tree-files-download-skip');
+
+        let countFiles = includeFilesInDownload(id, elemRow, selection, formats, prevLinks);
+
+        countTotal += countFiles || 0;
+
+    });
+
+    $('#' + id + '-tree-files-download-preview-selected').html(countTotal);
+
+    if (elemRange.prop('selectedIndex') === 0) {
+        elemMessage.html('files will be downloaded');
+    } else {
+        elemMessage.html('files will be downloaded at max (depends on file date)');
+    }
+
+}
 async function startTreeDownload(id) {
 
     if (!window.showDirectoryPicker) {
@@ -5131,19 +5308,14 @@ async function startTreeDownload(id) {
 
     try {
         
-        let fileHandler =  null;
-        let elemTBody   = $('#' + id + '-tbody');
-        let selection   = $('#' + id + '-tree-files-download-selected').val();
+        const elemTBody = $('#' + id + '-tbody');
+        const selection = $('#' + id + '-tree-files-download-selected').val();
+        const formats   = getTreeDownloadSelectedFormats(id);
+        let fileHandler = null;
         let subFolders  = $('#' + id + '-tree-files-download-subfolders').val();
         let items       = [];
+        let prevLinks   = [];
 
-        elemTBody.find('.tree-download-complete').removeClass('tree-download-complete');
-        elemTBody.find('.tree-files-download-status').html('');
-        
-        $('#' + id + '-tree-files-download-stop').removeClass('disabled').addClass('red');
-        $('#' + id + '-tree-files-download-files-list').html('');
-        $('#' + id + '-tree-files-download-files-header').html('Downloading files of ' + $('#' + id + '-tree-files-download-selected').children(':selected').html());
-        
         downloadQueue = {
             id         : id,
             requests   : settings[id].downloadRequests || 3,
@@ -5168,17 +5340,7 @@ async function startTreeDownload(id) {
             }
         };
 
-        $('.tree-files-download-format').each(function() {
-            let elemFormat = $(this);
-            if(elemFormat.hasClass('icon-check-box-checked')) {
-                let filters = elemFormat.attr('data-filter').split(',');
-                for(let filter of filters) downloadQueue.formats.push(filter);
-            }
-        });
-
-        let customFilter = $('#' + id + '-tree-files-download-format-filter').val();
-
-        if(!isBlank(customFilter)) downloadQueue.formats.push(customFilter);
+        downloadQueue.formats = getTreeDownloadSelectedFormats(id);
 
         if(downloadQueue.folder === 'local-drive') {
             downloadQueue.formats  = downloadQueue.formats.toString();
@@ -5186,6 +5348,14 @@ async function startTreeDownload(id) {
             downloadQueue.method   = 'get'
             fileHandler            = await window.showDirectoryPicker() ;
         }
+
+        elemTBody.find('.tree-download-complete').removeClass('tree-download-complete');
+        elemTBody.find('.tree-files-download-status').html('');
+
+        $('#' + id + '-tree-files-download-stop').removeClass('disabled').addClass('red');
+        $('#' + id + '-tree-files-download-files-list').html('');
+        $('#' + id + '-tree-files-download-files-header').html('Downloading files of ' + $('#' + id + '-tree-files-download-selected').children(':selected').html());        
+
 
         if(selection === 'all') {
      
@@ -5210,65 +5380,44 @@ async function startTreeDownload(id) {
 
             let elemRow = $(this);
             let link    = elemRow.attr('data-link');
-            let valid   = (selection === 'all');
             let level   = Number(elemRow.attr('data-level'));
             let title   = elemRow.attr('data-title').split(' [REV:')[0];
+            let count   = includeFilesInDownload(id, elemRow, selection, formats, prevLinks);
+            let valid   = (count > 0);
 
             if(level === 1) topLevelFolder = title;
             if(level > previousLevel) bomTreeFolders.push(title); else { bomTreeFolders.length = (level - 1); bomTreeFolders.push(title); }
 
-            previousLevel = level;
+            previousLevel = level;         
 
-            if(!elemRow.hasClass('tree-download-complete')) {
-    
-                if(selection === 'selected-subs') {
-                    if(elemRow.hasClass('selected')) { 
-                        valid = true;
-                    } else {
-                        let path = getTreeItemPath(elemRow, ';');
-                        for(let parent of path.links) {
-                            for(let downloadPending of downloadQueue.pending) {
-                                if(downloadPending.link === parent) {
-                                    valid = true;
-                                    break;
+            if(!elemRow.hasClass('tree-files-download-skip')) {
+                if(!elemRow.hasClass('tree-download-complete')) {
+
+                    if(!items.includes(link)) {
+                        if(valid) {
+                                
+                            if(subFolders !== 'top') {
+                                if(subFolders !== 'path') {
+                                    items.push(link);
                                 }
                             }
-                        }
+
+                            let subFolder = '';
+
+                                 if(subFolders === 'item') subFolder = elemRow.attr('data-title').split(' [REV:')[0];
+                            else if(subFolders === 'top' ) subFolder = topLevelFolder;
+                            else if(subFolders === 'path') subFolder = bomTreeFolders.toString().replaceAll(',', '/');
+
+                            downloadQueue.pending.push({
+                                link      : link,
+                                title     : elemRow.attr('data-title'),
+                                version   : getItemRevisionFromDescriptor(elemRow.attr('data-title')),
+                                subFolder : subFolder.trim(),
+                                index     : elemRow.index()
+                            });
+
+                        } 
                     }
-                } else if(elemRow.hasClass('selected')) { 
-                    if(selection === 'selected') valid = true; 
-                } else if(selection === 'deselected') {
-                    valid = true; 
-                } 
-
-                if(elemRow.hasClass('result')) {
-                    if(selection === 'filtered') valid = true;
-                }
-
-                if(!items.includes(link)) {
-                    if(valid) {
-                            
-                        if(subFolders !== 'top') {
-                            if(subFolders !== 'path') {
-                                items.push(link);
-                            }
-                        }
-
-                        let subFolder = '';
-
-                                if(subFolders === 'item') subFolder = elemRow.attr('data-title').split(' [REV:')[0];
-                        else if(subFolders === 'top' ) subFolder = topLevelFolder;
-                        else if(subFolders === 'path') subFolder = bomTreeFolders.toString().replaceAll(',', '/');
-
-                        downloadQueue.pending.push({
-                            link      : link,
-                            title     : elemRow.attr('data-title'),
-                            version   : getItemRevisionFromDescriptor(elemRow.attr('data-title')),
-                            subFolder : subFolder.trim(),
-                            index     : elemRow.index()
-                        });
-
-                    } 
                 }
             }
 
@@ -5277,6 +5426,7 @@ async function startTreeDownload(id) {
                 downloadQueue.counters.skipped++;
                 let elemCell = elemRow.find('.tree-files-download-status');
                 if(elemCell.length > 0) {
+                    elemCell.html('');
                     $('<div></div>').appendTo(elemCell)
                         .addClass('tree-file-downloaded')
                         .addClass('with-icon')
@@ -5292,9 +5442,10 @@ async function startTreeDownload(id) {
 
         $('#' + id + '-tree-files-download-options' ).toggleClass('hidden');
         $('#' + id + '-tree-files-download-progress').toggleClass('hidden');
+        $('#' + id + '-tree-files-download-auto-scroll').removeClass('hidden');
         $('#' + id + '-tree-files-download-stop').removeClass('hidden');
         $('#' + id + '-tree-files-download-counters-progress-bar').removeClass('hidden');
-        $('#' + id + '-tree-files-download-progress').find('.tree-files-download-completion-action').addClass('hidden');
+        $('#' + id + '-tree-files-download-progress').find('.tree-files-download-completion-actions').addClass('hidden');
         $('#' + id + '-tree-files-download-counters-total').html(downloadQueue.counters.total);
         $('#' + id + '-tree-files-download-counters-skipped').html(downloadQueue.counters.skipped);
         $('#' + id + '-tree-files-download-counters-files').html('0');
@@ -5303,9 +5454,122 @@ async function startTreeDownload(id) {
 
         for(let i = 0; i < downloadQueue.requests; i++) processTreeDownloads(fileHandler, downloadQueue, settings[id]);
 
-        // processTreeDownloads(fileHandler, downloadQueue);
-
     } catch (err) {}
+
+}
+function getTreeDownloadSelectedFormats(id) {
+
+    let result   = [];
+    let selected = $('#' + id + '-tree-files-download-formats').children('.icon-check-box-checked');
+    let custom   = $('#' + id + '-tree-files-download-format-filter').val();
+    
+    selected.each(function() {
+        let filters    = $(this).attr('data-filter').split(',');
+        for(let filter of filters) result.push(filter);
+    });
+
+
+    if(!isBlank(custom)) result.push(custom);
+
+    return result;
+
+}  
+function includeRootFilesInDownload(id, selection, formats) {
+
+    formats = formats || [];
+
+    if(selection !== 'all') return 0;
+
+    let count = 0;
+
+    for(let fileName of settings[id].bomPartsList[0].attachments) {
+
+        let included = (formats.length === 0);
+
+        for(let format of formats) {
+            if((fileName.toLowerCase().indexOf(format.toLowerCase()) >= 0)) {
+                included = true;
+            }
+        }
+
+        if(included) count++;
+
+    }
+
+    return count;
+
+}
+function includeFilesInDownload(id, elemRow, selection, formats, prevLinks) {
+
+    formats = formats || [];
+
+    const linkRow = elemRow.attr('data-link');
+    let   valid   = (selection === 'all');
+    let   count   = 0;
+
+    if(selection === 'selected-subs') {
+        if(elemRow.hasClass('selected')) { 
+            valid = true;
+        } else {
+            let path = getTreeItemPath(elemRow, ';');
+            for(let parent of path.items) {
+                if(parent.hasClass('selected')) {
+                    valid = true;
+                    break;
+                }
+            }
+        }                
+    } else if(elemRow.hasClass('selected')) { 
+        if(selection === 'selected') valid = true; 
+    } else if(selection === 'deselected') {
+        valid = true; 
+    } 
+
+    if(elemRow.hasClass('result')) {
+        if(selection === 'filtered') valid = true;
+    }    
+
+    for(let part of settings[id].bomPartsList) {
+
+        if(linkRow === part.link) {
+
+            if(part.attachments === null) return 1;
+
+            for(let fileName of part.attachments) {
+
+                let included = (formats.length === 0);
+
+                for(let format of formats) {
+                    if((fileName.toLowerCase().indexOf(format.toLowerCase()) >= 0)) {
+                        included = true;
+                    }
+                }
+
+                if(included && valid) count++;
+
+            }
+
+            if(count > 0) elemRow.addClass('tree-files-download-include')
+                     else elemRow.addClass('tree-files-download-skip');
+            
+            let elemCell = elemRow.find('.tree-files-download-status');
+                elemCell.html('');
+
+            $('<div></div>').appendTo(elemCell)
+                .addClass('tree-files-download-status-preview')
+                .html(count + ' / ' + part.attachments.length);
+
+            break;
+
+        }
+
+    }
+
+    if(prevLinks.includes(linkRow)) return 0;
+    
+    prevLinks.push(linkRow);
+
+    return count;
 
 }
 async function processTreeDownloads(fileHandler, downloadQueue, settings) {
@@ -5316,11 +5580,18 @@ async function processTreeDownloads(fileHandler, downloadQueue, settings) {
 
     if(downloadQueue.pending.length === 0) {
 
-        $('#' + downloadQueue.id + '-tree-files-download-counters-progress-bar').addClass('hidden');
-        $('#' + downloadQueue.id + '-tree-files-download-stop').addClass('hidden');
-        $('#' + downloadQueue.id + '-tree-files-download-progress').find('.tree-files-download-completion-action').removeClass('hidden');
+        if($('.tree-files-download-processing').length === 0) {
 
-        downloadQueue.stopped = true;
+            if($('#' + downloadQueue.id + '-tree-files-download-auto-scroll').hasClass('toggle-on')) scrollToDownloadInProgress(downloadQueue.id);
+
+            $('#' + downloadQueue.id + '-tree-files-download-counters-progress-bar').addClass('hidden');
+            $('#' + downloadQueue.id + '-tree-files-download-auto-scroll').addClass('hidden');
+            $('#' + downloadQueue.id + '-tree-files-download-stop').addClass('hidden');
+            $('#' + downloadQueue.id + '-tree-files-download-progress').find('.tree-files-download-completion-actions').removeClass('hidden');
+
+            downloadQueue.stopped = true;
+
+        }
 
     } else {
 
@@ -5492,6 +5763,8 @@ async function processTreeDownloads(fileHandler, downloadQueue, settings) {
 
         }
 
+        if($('#' + downloadQueue.id + '-tree-files-download-auto-scroll').hasClass('toggle-on')) scrollToDownloadInProgress(downloadQueue.id);
+
         downloadQueue.counters.completed++;
         downloadQueue.counters.files += response.data.length;
 
@@ -5534,7 +5807,7 @@ async function processTreeDownloads(fileHandler, downloadQueue, settings) {
         }
 
         downloadQueue.success.push(response.params.link);
-        processTreeDownloads(fileHandler, downloadQueue, settings)
+        processTreeDownloads(fileHandler, downloadQueue, settings);
 
     }
 
@@ -5613,6 +5886,28 @@ async function createDirectory(fileHandler, path) {
         console.error("Failed to create directory:", err.message);
     }
 }
+function scrollToDownloadInProgress(id) {
+
+    let elemTBody    = $('#' + id + '-tbody');
+    let elemProgress = elemTBody.find('.tree-files-download-processing').first();
+
+    if(elemProgress.length === 0) {
+
+        treeScrollToBottom(id);
+
+    } else {
+
+        let elemTree = $('#' + id + '-content');
+        let elemItem = elemProgress.closest('.content-item');
+        let top      = elemTree.innerHeight() / 2;
+
+        top = elemItem.position().top - top;
+
+        elemTree.animate({ scrollTop: top }, 50);
+
+    }
+
+}
 function stopTreeDownloads(id) {
 
     downloadQueue.stopped        = true;
@@ -5633,13 +5928,15 @@ function returnToTreeDownloadOptions(id) {
 function closeTreeDownloadPanel(id) {
 
     $('#' + id).removeClass('with-files-download');
+    $('#' + id).removeClass('with-files-download-preview');
     $('#' + id + '-tree-files-download-options').addClass('hidden');
     $('#' + id + '-tree-files-download-progress').addClass('hidden');
 
 }
-function treeGetItemChildren(elemRef, firstLevelOnly) {
+function treeGetItemChildren(elemRef, firstLevelOnly, classFilter) {
 
-    if(isBlank(firstLevelOnly)) firstLevelOnly = false;
+    firstLevelOnly = firstLevelOnly || false;
+    classFilter    = classFilter    || '';
 
     let level     = Number(elemRef.attr('data-level'));
     let levelNext = level - 1;
@@ -5654,9 +5951,13 @@ function treeGetItemChildren(elemRef, firstLevelOnly) {
         if(levelNext > level) {
             if(firstLevelOnly) {
                 if((levelNext - level) === 1 ) {
-                    children.push(elemNext); 
+                    if(classFilter === '' || elemNext.hasClass(classFilter)) {
+                        children.push(elemNext); 
+                    }
                 }
-            } else children.push(elemNext);
+            } else if(classFilter === '' || elemNext.hasClass(classFilter)) { 
+                children.push(elemNext);
+            }
         }
 
     } while(levelNext > level);
@@ -6109,7 +6410,7 @@ function genSingleTile(params, panelSettings) {
 
     } else {
 
-        $('<img>').appendTo(elemTileImage).attr('src', '/storage/cache/' + params.imageFile);
+        $('<img>').appendTo(elemTileImage).attr('src', '/storage/images/' + params.imageFile);
 
     }
 
@@ -6314,6 +6615,8 @@ function genTableHeaders(id, elemTHead) {
 
     }
 
+    if(settings[id].expandContents) $('<th></th>').appendTo(elemTHRow);
+
     if(settings[id].number    ) $('<th></th>').appendTo(elemTHRow).addClass('content-column-number'    ).html('Nr');
     if(settings[id].descriptor) $('<th></th>').appendTo(elemTHRow).addClass('content-column-descriptor').html('Item');
     if(settings[id].quantity  ) $('<th></th>').appendTo(elemTHRow).addClass('content-column-quantity'  ).html('Qty');
@@ -6424,6 +6727,15 @@ function genTableRows(id, elemTBody, items, editableFields) {
                     clickContentItemCheckbox(e, $(this));
                 });
     
+        }
+
+        if(settings[id].expandContents) {
+            $('<td></td>').prependTo(elemRow)
+                .html('<div class="icon icon-right"></div>')
+                .addClass('content-item-expand')
+                .click(function(e) {
+                    clickContentItemExpand(e, $(this));
+                });                        
         }
 
         if(settings[id].number    ) $('<td></td>').appendTo(elemRow).addClass('content-column-number').html(count++);
@@ -6656,7 +6968,7 @@ function collapseAllTableGroups(id) {
 
     $('#' + id + '-content').find('.content-item').addClass('group-collapsed');
     $('#' + id + '-content').find('.table-group-title').addClass('collapsed');
-    
+
 }
 
 
@@ -6770,6 +7082,62 @@ function clickContentItem(e, elemClicked) {
 }
 function clickContentItemDone(e, elemClicked) {}
 
+
+// Expand Content Item
+function clickContentItemExpand(e, elemExpand) {
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const elemItem  = elemExpand.closest('.content-item');
+    const elemIcon  = elemExpand.find('.icon');
+    const elemNext  = elemItem.next();
+    const elemPanel = elemItem.closest('.panel-top');
+    const link      = elemItem.attr('data-link');
+    const id        = elemPanel.attr('id');
+
+    elemIcon.toggleClass('icon-right').toggleClass('icon-toggle-expand');
+
+    const isExpanded = elemIcon.hasClass('icon-toggle-expand');
+    const newExpand  = !elemNext.hasClass('expanded-contents-row');
+    const countCells = elemItem.children('td').length;
+    const idExpand   = 'expand-' + elemItem.index();
+
+    if(isExpanded) {
+
+        if(newExpand) {
+
+            const elemExpandRow = $('<tr></tr>').insertAfter(elemItem)
+                .addClass('expanded-contents-row');
+            
+            const elemExpandCell = $('<td></td>').appendTo(elemExpandRow)
+                .addClass('expanded-contents-cell')
+                .attr('colspan', countCells);
+
+            $('<div></div>').appendTo(elemExpandCell)
+                .addClass('expanded-contents-container')
+                .attr('id', idExpand);
+
+            const expandSettings = settings[id].expandSettings || {};
+
+            const params = {
+                ...expandSettings,
+                id: idExpand
+            };
+            
+            switch(settings[id].expandContents) {
+
+                case 'attachments'  : insertAttachments(link, params);  break;
+                case 'grid'         : insertGrid(link, params);         break;
+                case 'managed-items': insertManagedItems(link, params); break;
+
+            }
+
+        } else elemNext.removeClass('hidden');
+
+    } else if(!newExpand) elemNext.addClass('hidden');
+
+}
 
 
 // Panel Drag & Drop placeholders

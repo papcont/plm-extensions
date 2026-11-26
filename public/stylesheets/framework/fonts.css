@@ -230,6 +230,7 @@
 .icon-alert-2::before           { content : '\f654'; }
 .icon-alert-3::before           { content : '\e99a'; }
 .icon-alert-4::before           { content : '\e160'; }
+.icon-all-matches::before       { content : '\e093'; }
 .icon-arrow-right::before       { content : '\f81d'; }
 .icon-arrow-left::before        { content : '\f818'; }
 .icon-attachment::before        { content : '\e226'; }
@@ -300,7 +301,9 @@
 .icon-flag-finish::before       { content : '\f06e'; }
 .icon-file::before              { content : '\e66d'; }
 .icon-filter::before            { content : '\e152'; }
+.icon-filter-alt::before        { content : '\ef4f'; font-variation-settings: 'FILL' 1 }
 .icon-filter-empty::before      { content : '\f703'; }
+.icon-filter-right::before      { content : '\f3d1'; }
 .icon-filter-selected::before   { content : '\f0c5'; }
 .icon-finish::before            { content : '\eaf8'; }
 .icon-first::before             { content : '\e400'; font-variation-settings: 'FILL' 1 }
@@ -312,7 +315,8 @@
 .icon-goto-parent::before       { content : '\f72e'; }
 .icon-goto-folder::before       { content : '\e675'; }
 .icon-group::before             { content : '\e7ef'; }
-.icon-group-add::before         { content : '\e7f0'; }
+.icon-grouping-add::before      { content : '\e02e'; }
+.icon-grouping-clear::before    { content : '\f745'; }
 .icon-help::before              { content : '\f1c0'; }
 .icon-health-monitor::before    { content : '\eaa2'; }
 .icon-help-circle::before       { content : '\e887'; }
@@ -339,6 +343,7 @@
 .icon-list-alert::before        { content : '\f7f6'; }
 .icon-list-edit::before         { content : '\e745'; }
 .icon-list-add::before          { content : '\e03b'; }
+.icon-list-check::before        { content : '\f0c5'; }
 .icon-list-remove::before       { content : '\eb80'; }
 .icon-lock::before              { content : '\e897'; }
 .icon-markup::before            { content : '\e560'; }
@@ -403,6 +408,7 @@
 .icon-side-panel::before        { content : '\f7e5'; }
 .icon-skip::before              { content : '\e01f'; }
 .icon-sliders::before           { content : '\e429'; }
+.icon-sort::before              { content : '\e8d5'; }
 .icon-square::before            { content : '\e3c6'; }
 .icon-start::before             { content : '\e1c4'; }
 .icon-starts-with::before       { content : '\ec73'; }

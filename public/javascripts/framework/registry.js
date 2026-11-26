@@ -14,7 +14,7 @@ const registry = {
                     layout      : 'table',
                     tileIcon    : 'icon-problem'
                 },
-                data        : [ 'fieldsEx', 'fieldsIn', 'workspacesEx', 'workspacesIn', 'timeout', 'userId' ],
+                data        : [ 'fieldsEx', 'fieldsIn', 'fieldsLimit', 'workspacesEx', 'workspacesIn', 'timeout', 'userId' ],
                 filters     : [ 'filterByDueDate', 'filterByStatus', 'filterByWorkspace' ],
                 additional  : [ 'openOnDblClick' ],
                 excluded    : [ 'openInPLM' ]
@@ -30,7 +30,7 @@ const registry = {
                     layout      : 'list',
                     tileIcon    : 'icon-history'
                 },
-                data        : [ 'fieldsEx', 'fieldsIn', 'workspacesEx', 'workspacesIn' ],
+                data        : [ 'fieldsEx', 'fieldsIn', 'fieldsLimit', 'workspacesEx', 'workspacesIn' ],
                 filters     : [  'filterByWorkspace' ],                
                 additional  : [
                     'dragable', 'onDragStart', 'onDragEnd',
@@ -51,7 +51,7 @@ const registry = {
                     tileIcon    : 'icon-bookmark',
                     tileImage   : true,
                 },
-                data        : [ 'fieldsEx', 'fieldsIn', 'workspacesEx', 'workspacesIn' ],
+                data        : [ 'fieldsEx', 'fieldsIn', 'fieldsLimit', 'workspacesEx', 'workspacesIn' ],
                 filters     : ['filterByWorkspace'],
                 additional  : [ 
                     'dragable', 'onDragStart', 'onDragEnd',
@@ -78,7 +78,7 @@ const registry = {
                     tileTitle    : 'DESCRIPTOR',
                     tileSubtitle : 'WF_CURRENT_STATE',
                 },
-                data       : [ 'fieldsEx', 'fieldsIn' ],
+                data       : [ 'fieldsEx', 'fieldsIn', 'fieldsLimit' ],
                 filters    : [ ],
                 additional : [
                     'additionalData',
@@ -115,7 +115,7 @@ const registry = {
                     searchInFields   : ['DESCRIPTOR'],
                     sortBy           : ['DESCRIPTOR']
                 },
-                data        : [ 'fieldsIn', 'fieldsEx' ],   
+                data        : [ 'fieldsEx', 'fieldsIn', 'fieldsLimit' ],   
                 filters     : [ 'filterByStatus' ],
                 additional  : [
                     'dragable', 'onDragStart', 'onDragEnd',
@@ -182,7 +182,7 @@ const registry = {
                     tileTitle     : 'DESCRIPTOR',
                     tileSubtitle  : '',
                 },
-                data        : [ 'fieldsIn', 'fieldsEx' ],                
+                data        : [ 'fieldsEx', 'fieldsIn', 'fieldsLimit' ],                
                 filters     : [ 'filterByStatus' ],
                 additional  : [ 
                     'additionalData',
@@ -326,7 +326,7 @@ const registry = {
                     picklistShortcuts : true,
                     createButtonLabel : 'Create'
                 },
-                data       : [ 'fieldsEx', 'fieldsIn', 'workspacesIn', 'workspacesEx' ],                  
+                data       : [ 'fieldsEx', 'fieldsIn', 'fieldsLimit', 'workspacesIn', 'workspacesEx' ],                  
                 additional : [
                     'cancelButton', 'cancelButtonIcon', 'cancelButtonLabel', 'cancelButtonTitle',
                     'createButtonIcon', 'createButtonLabel', 'createButtonTitle',
@@ -400,7 +400,7 @@ const registry = {
                     headerLabel : 'Images',
                     layout      : 'grid',
                 },
-                data       : [ 'fieldsIn', 'fieldsEx' ],
+                data       : [ 'fieldsEx', 'fieldsIn', 'fieldsLimit' ],
                 additional : [ 'bookmark', 'sectionsIn', 'sectionsEx' ]
             },{ // insertAttachments
                 id          : 'insertAttachments',
@@ -452,7 +452,7 @@ const registry = {
                     headerLabel : 'Grid',
                     layout      : 'table',
                 },
-                data       : [ 'fieldsEx', 'fieldsIn' ],
+                data       : [ 'fieldsEx', 'fieldsIn', 'fieldsLimit' ],
                 filters    : [ 'filterEmpty', 'filterBySelection' ],
                 additional : [
                     'attributes', 'autoSave', 
@@ -463,12 +463,34 @@ const registry = {
                     'editable',
                     'groupBy',
                     'hideButtonLabels', 'hideButtonCreate', 'hideButtonClone', 'hideButtonDisconnect',
+                    'multiSelect', 'mergeGridKeyColumns', 'mergeFileKeyColumns', 'mergeFileColumns', 'mergeDelete',
                     'rotate',
                     'picklistLimit', 'picklistShortcuts',
                     'saveButtonLabel', 'sortBy', 'sortOrder', 'sortDirection', 'sortType',
                     'toggles'
                 ],
                 excluded   : [ 'layout' ]
+            },{ // insertGridRowDetails
+                id          : 'insertGridRowDetails',
+                description : "Shows an item's grid row as an editable form.",
+                usage       : "Use to manage all details of a grow row in a style matching the item details tab",
+                className   : 'grid-row',
+                inputs      : [{
+                    id          : 'link',
+                    title       : 'link',
+                    description : 'API link of the item grid row for which the details should be displayed',
+                    default     : '/api/v3/workspaces/144/items/16557/views/13/rows/36',
+                    type        : 'string',
+                    required    : true
+                }],
+                defaults : {
+                    id          : 'grid-row',
+                    headerLabel : 'Grid Row'
+                },
+                data       : [ 'fieldsEx', 'fieldsIn', 'fieldsLimit' ],
+                filters    : [ ],
+                additional : [ 'narrowPanel' ],
+                excluded   : [ 'openSelectedInPLM' ]
             },{ // insertBOM
                 id          : 'insertBOM',
                 description : "Shows the multi-level Bill of Materials tree of an item, with quantities and BOM-view selection. Optionally supports file download, drag-and-drop and selecting rows in a connected viewer.",
@@ -491,7 +513,7 @@ const registry = {
                     // 'additionalRequests' // Handled in code
                     'bomViewName', 'bomViewId',
                     'depth',
-                    'fieldsEx', 'fieldsIn',
+                    'fieldsEx', 'fieldsIn', 'fieldsLimit',
                     'includeBOMPartList',
                     'revisionBias',
                     'selectItems',
@@ -505,6 +527,8 @@ const registry = {
                     'editable', 'endItemFieldId', 'endItemFieldValue', 
                     'goThere',
                     'hideDescriptor', 'hideDescriptorRev', 'hideChildren', 'hideItems', 'hideTreeNumber', 'hideTreeHeader', 'hideTreeColumns', 
+                    'multiSelect',
+                    'revisionFieldId',
                     'saveButtonLabel', 'selectUnique',
                     'toggles', 'treePath', 'treePathTitle', 'treeShowQuantity', 'treeShowRestricted', 'treeSortByPartNumber',
                     'viewerSelection'
@@ -526,12 +550,12 @@ const registry = {
                 defaults : {
                     id          : 'bom-parts-list',
                     headerLabel : 'BOM Parts List',
-                    layout      : 'list'
+                    layout      : 'table'
                 },                
                 data : [
                     'bomViewName', 'bomViewId', 
                     'depth',                  
-                    'fieldsEx', 'fieldsIn',
+                    'fieldsEx', 'fieldsIn', 'fieldsLimit',
                     'revisionBias',
                     'selectItems'
                 ],
@@ -562,7 +586,7 @@ const registry = {
                 data : [
                     'bomViewName', 'bomViewId', 
                     'depth',
-                    'fieldsEx', 'fieldsIn',
+                    'fieldsEx', 'fieldsIn', 'fieldsLimit',
                     'revisionBias',
                     'selectItems',
                     'workspacesIn', 'workspacesEx'                    
@@ -592,7 +616,7 @@ const registry = {
                 },
                 data : [ 
                     'depth', 
-                    'fieldsEx', 'fieldsIn',
+                    'fieldsEx', 'fieldsIn', 'fieldsLimit',
                     'workspacesIn', 'workspacesEx'  
                 ],
                 filters : [ 'filterByLifecycle', 'filterByWorkspace' ],
@@ -618,7 +642,7 @@ const registry = {
                     tileIcon    : 'icon-product'
                 },
                 data : [ 
-                    'fieldsEx', 'fieldsIn',
+                    'fieldsEx', 'fieldsIn', 'fieldsLimit',
                     'workspacesIn', 'workspacesEx'  
                 ],
                 filters    : [ 'filterByLifecycle', 'filterByWorkspace' ],                
@@ -644,11 +668,11 @@ const registry = {
                 },
                 data : [
                     'depth',
-                    'fieldsEx', 'fieldsIn',
+                    'fieldsEx', 'fieldsIn', 'fieldsLimit',
                     'workspacesIn', 'workspacesEx'                      
                 ],
                 filters    : [ 'filterByLifecycle', 'filterByWorkspace' ],                
-                additional : [ 'wsIdChangesProcess' ]
+                additional : [ 'wsIdChangesProcess' ]       
             },{ // insertManagedItems
                 id          : 'insertManagedItems',
                 description : "Shows the Managed Items of an item: the records it manages through a managed-item relationship.",
@@ -668,7 +692,7 @@ const registry = {
                     layout      : 'table',
                     tileIcon    : 'icon-product',
                 },
-                data       : [ 'fieldsEx', 'fieldsIn', 'workspacesIn', 'workspacesEx' ],
+                data       : [ 'fieldsEx', 'fieldsIn', 'fieldsLimit', 'workspacesIn', 'workspacesEx' ],
                 filters    : [ 'filterByLifecycle', 'filterByWorkspace' ],                
                 additional : [ 
                     'editable',
@@ -696,7 +720,7 @@ const registry = {
                     createButtonIcon  : '',
                     createButtonTitle : 'Create new process'
                 },
-                data       : [ 'fieldsEx', 'fieldsIn', 'workspacesIn', 'workspacesEx' ],                
+                data       : [ 'fieldsEx', 'fieldsIn', 'fieldsLimit', 'workspacesIn', 'workspacesEx' ],                
                 filters    : [ 'filterByStatus', 'filterByWorkspace' ],                
                 additional : [ 
                     'editable',
@@ -728,7 +752,7 @@ const registry = {
                     tileIcon    : 'icon-calendar',
                     multiSelect : true
                 },
-                data       : [ 'fieldsEx', 'fieldsIn', 'workspacesIn', 'workspacesEx' ],                  
+                data       : [ 'fieldsEx', 'fieldsIn', 'fieldsLimit', 'workspacesIn', 'workspacesEx' ],                  
                 filters    : [ 'filterByStatus', 'filterByWorkspace' ],                 
                 additional : [ 
                     'createButtonIcon', 'createButtonLabel', 'createButtonTitle',
@@ -758,7 +782,7 @@ const registry = {
                     tileIcon          : 'icon-link',
                     filterByWorkspace : true
                 },
-                data       : ['fieldsEx', 'fieldsIn', 'workspacesIn', 'workspacesEx' ],
+                data       : ['fieldsEx', 'fieldsIn', 'fieldsLimit', 'workspacesIn', 'workspacesEx' ],
                 filters    : [ 'filterByWorkspace' ],                
                 additional : [ ]
             },{ // insertSourcing
@@ -779,7 +803,7 @@ const registry = {
                     headerLabel : 'Sourcing',
                     layout      : 'table'
                 },
-                data       : ['fieldsEx', 'fieldsIn', 'workspacesIn', 'workspacesEx' ],
+                data       : ['fieldsEx', 'fieldsIn', 'fieldsLimit', 'workspacesIn', 'workspacesEx' ],
                 filters    : [ 'filterBySupplier', 'filterByManufacturer' ],                    
                 additional : [ 'groupBy' ]
             },{ // insertWorkflowHistory
@@ -828,7 +852,7 @@ const registry = {
                     tileIcon    : 'icon-product',
                     number      : false
                 },
-                data       : ['fieldsEx', 'fieldsIn' ],
+                data       : ['fieldsEx', 'fieldsIn', 'fieldsLimit' ],
                 additional : [ ]
             },{ // insertChangeLog
                 id          : 'insertChangeLog',
@@ -851,7 +875,7 @@ const registry = {
                     filterByUser   : true,
                     filterByAction : true
                 },
-                data       : [ 'fieldsEx', 'fieldsIn' ],
+                data       : [ 'fieldsEx', 'fieldsIn', 'fieldsLimit' ],
                 filters    : [ 'filterByUser', 'filterByAction' ],
                 additional : [ 'actionsIn', 'actionsEx', 'usersIn', 'usersEx' ],
                 excluded   : [ 'layout', 'openSelectedInPLM' ] 
@@ -874,6 +898,7 @@ const registry = {
                     // cloneable       : false,
                 },               
                 additional : [ 
+                    'bookmark',
                     'hideCloseButton', 'hideSubtitle',
                     'includeViewer',
                     // 'onClickClose',
@@ -979,7 +1004,7 @@ const registry = {
                     limit       : 20,
                     fieldsIn    : ['DESCRIPTOR']
                 },
-                data       : [ 'fieldsIn', 'fieldsEx' ],
+                data       : [ 'fieldsEx', 'fieldsIn', 'fieldsLimit' ],
                 filters    : [ 'filterByStatus', 'filterByWorkspace' ],
                 additional : [ 'limit', 'pagination', 'sortSelection' ],
                 excluded   : [ 'layout' ]
@@ -1008,7 +1033,7 @@ const registry = {
                     textNoData     : 'No properties found for the selected class',
                     fieldsIn       : ['DESCRIPTOR']
                 },
-                data       : [ 'fieldsIn' ],      
+                data       : [ 'fieldsIn', 'fieldsLimit' ],      
                 additional : [ 'advancedFilter', 'idContents', 'showInDialog' ],
                 excluded   : [ 'layout' ]
             },{ // insertItemClassification
@@ -1067,7 +1092,7 @@ const registry = {
                     headerLabel : 'Users',
                     layout      : 'table'
                 },
-                data       : [ 'fieldsEx', 'fieldsIn' ],            
+                data       : [ 'fieldsEx', 'fieldsIn', 'fieldsLimit' ],            
                 additional : [ ]
             }
         ]        
@@ -1311,12 +1336,6 @@ const registry = {
                 default      : false,
                 type         : 'boolean'
             },            
-            tableColumnsLimit : {
-                title       : 'Table Columns Limit',
-                description : "Maximum number of columns to display when layout is 'table' (includes the number column)",
-                default     : 100,
-                type        : 'integer'
-            },
             tableRanges : {
                 title       : 'Table Ranges',
                 description : 'Show min/max range indicators on numeric columns',
@@ -1398,12 +1417,6 @@ const registry = {
         //     cloneable : {
         //         title       : 'Cloneable',
         //         description : "Enables action button to clone existing item",
-        //         default     : false,
-        //         type        : 'boolean'
-        //     },
-        //     multiSelect : {
-        //         title       : 'Multi Select',
-        //         description : 'Allows users to select multiple items in the panel and adds select-all/none toolbar buttons',
         //         default     : false,
         //         type        : 'boolean'
         //     },
@@ -1505,7 +1518,13 @@ const registry = {
             description : 'Set list of fields/columns to be shown (provide labels)',
             default     : '',
             type        : 'array'
-        },        
+        },    
+        fieldsLimit : {
+            title       : 'Fields Limit',
+            description : "Maximum number of fields / columns to display (includes the number column in case of trees)",
+            default     : 100,
+            type        : 'integer'
+        },            
         topClassId : {
             title       : 'Top Class ID',
             description : 'Restrict the classification tree to descendants of this class ID',
@@ -2017,7 +2036,13 @@ const registry = {
                 description : "Array with filter definitions to select items being hidden from the tree [{ fieldId : 'IGNORE_IN_MBOM', value : 'true' }]",
                 default     : '',
                 type        : 'array'
-            },            
+            },         
+            revisionFieldId : {
+                title       : 'Revision Field ID',
+                description : 'Item Details field to use as revision property (ie PDM_REVISION)',
+                default     : '',
+                type        : 'string'
+            },               
             selectUnique : {
                 title       : 'Select Unique',
                 description : 'When selecting BOM rows, deduplicate by item link',
@@ -2377,6 +2402,25 @@ const registry = {
                 default     : false,
                 type        : 'boolean'
             },
+            multiSelect : {
+                title       : 'Multi Select',
+                description : 'Allows users to select multiple items in the panel and adds select-all/none toolbar buttons',
+                default     : false,
+                type        : 'boolean'
+            },            
+            expandContents : {
+                title       : 'Expand Contents',
+                description : "When defined, users can expand additional contents of content items",
+                default     : '',
+                type        : 'select',
+                list        : [ 'attachments', 'grid', 'managed-items' ]
+            },            
+            expandSettings : {
+                title       : 'Expand Settings',
+                description : "Drive the contents being displayed when expanding a content item",
+                default     : '',
+                type        : 'json',
+            },            
             disconnectButtonIcon : {
                 title       : 'Disconnect Button Icon',
                 description : 'Icon class for the Disconnect/Remove button',
@@ -2628,8 +2672,7 @@ function getPanelSettings(name, params, inputs) {
 
     if(settings[id].contentSizes.length > 0) settings[id].contentSize = settings[id].contentSizes[0];
 
-    for(let input of panelType.inputs) {
-
+    if(settings[id].expandContents == null) settings[id].expandContents = false;
         let key = input.id;
         settings[id][key] = inputs[key] || input.default
 

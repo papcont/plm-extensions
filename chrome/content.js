@@ -45,7 +45,7 @@ window.addEventListener('click', (e) =>  {
         let elemMenuIcon       = e.target;
         let elemMenuContent    = document.getElementsByClassName('hamburger-menu-content')[0];
         let extensionsEnabled  = elemMenuIcon.getAttribute('plm-extensions');
-        let elemParent         = document.getElementsByClassName('hig__flyout-v1__panel-container')[0];
+        let elemParent         = document.getElementById('fusion-header-hamburger');
         let iconAdministration = document.getElementById('AdministrationMenuIcon');
 
         if(iconAdministration === null) return;
@@ -219,12 +219,12 @@ function insertItemHeaderButtons() {
                     elemButton.id        = 'plm-extensions-button-' + button.id;
 
                     elemButton.style.setProperty('border-radius', '3px');
-                    elemButton.style.setProperty('line-height', '16px');
+                    elemButton.style.setProperty('line-height', '24px');
                     elemButton.style.setProperty('margin-top', '0px');
 
                     if(typeof button.icon === 'undefined') {
                         elemButton.textContent = button.label;
-                        elemButton.style.setProperty('padding', '8px 16px');
+                        elemButton.style.setProperty('padding', '4px 16px');
                     } else {
                         elemButton.classList.add('zmdi');
                         elemButton.classList.add(button.icon);

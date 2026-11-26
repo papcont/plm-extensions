@@ -35,12 +35,15 @@ exports.common = {
         items                        : 57,
         itemVariants                 : 241,
         konfiguratix                 : 637,
+        qualityInspections           : 101,   // Upstream 11/2026 (Demo-Mandant, je Mandant prüfen)
         nonConformances              : 98,
         problemReports               : 82,
+        requirementSpecifications    : 142,
         requirements                 : 143,
         viesFreigabe                 : 934,
         visiTest                     : 736,
         visiTestMeeting              : 737,
+        requirementValidations       : 144,   // Upstream 11/2026 (Demo-Mandant, je Mandant prüfen)
 
         // Products & Projects Workspaces
         products               : 95,

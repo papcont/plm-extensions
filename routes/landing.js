@@ -180,6 +180,21 @@ router.get('/worklist'     , function(req, res, next) { launch('dev/worklist'   
       
 
 /* ------------------------------------------------------------------------------
+    CUSTOM APPLICATIONS (EXPLICIT)
+    Register your custom applications below, with the same format as the 
+    standard applications above. Make use of the folders custom for storing 
+    your pug, js and css files.
+   ------------------------------------------------------------------------------ */    
+//  router.get('/myapp', async function(req, res, next) { launch('custom/myapp', 'myapp', 'My Custom App', req, res, next); });
+
+
+
+// Upstream 11/2026 (20a1cbfa): Hot-Deployment /:app aus views/custom bewusst nicht übernommen, bis der Katalog
+// (settings/catalog.js) solche Apps kennt; sonst erscheinen sie ohne Shell-Kachel (PLAN-integration Schritt 3).
+
+
+
+/* ------------------------------------------------------------------------------
     LAUNCH APPLICATION
    ------------------------------------------------------------------------------ */
 async function launch(appURL, appSettings, appTitle, req, res) {
@@ -202,7 +217,7 @@ async function launch(appURL, appSettings, appTitle, req, res) {
             + '?response_type=code'
             + '&client_id=' + req.app.locals.clientId
             + '&redirect_uri=' + encodeURIComponent(req.app.locals.redirectUri)
-            + '&scope=profapi:img-profile:read data:read data:search data:write'
+            + '&scope=data:read data:search data:write'
             + '&code_challenge=' + req.session.code_challenge
             + '&code_challenge_method=S256'
             + '&state=' + encodeURIComponent(req.url);
@@ -432,12 +447,12 @@ function getToken(req, code, res, callback) {
             'accept'        : 'application/json',
             'content-type'  : 'application/x-www-form-urlencoded'
         }
-    }).then(function (response) {
+    }).then(async function (response) {
 
-        if (response.status == 200) {               
-            
+        if (response.status == 200) {
+
             console.log();
-            console.log('  Login to Autodesk Platform Services (APS) successful');
+            console.log('  3-legged login to Autodesk Platform Services (APS) successful');
             console.log();
 
             // alte Sitzung beenden und erneuern, dann erst Tokens speichern (HARM-012); Fehler -> Login-Fehlerseite
@@ -512,7 +527,7 @@ const tokenRenewals = {};
 
 async function validatePLMSession(req, res, next) {
 
-    let headers = req.session && req.session.headers;
+    let headers = req.session?.headers;
 
     if(!headers || !headers.token) return res.status(401).send('PLM login required.');
 

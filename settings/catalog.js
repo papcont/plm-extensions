@@ -848,6 +848,7 @@ module.exports = {
                 "change-quality"
             ],
             "/descriptor": "core",
+            "/is-component": "core",
             "/change-summary": "core",
             "/set-owner": [
                 "admin"
