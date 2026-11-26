@@ -658,3 +658,11 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 /* Editor: Werkzeuge in einer eigenen Zeile oben im Baustein, damit sie Titel und "?" nicht verdecken */
 #hm-empty.hm-editing [data-block] { padding-top : 38px !important; }
 #hm-empty.hm-editing .hm-block-tools { left : 8px; justify-content : flex-end; right : 8px; top : 7px; }
+
+/* Mini-Assistenz (Prototyp): Bereich wie Schlüssel/Gedächtnis, Antworten gekennzeichnet */
+#hm-mini-panel { background : var(--c-paper); border-top : 1px solid var(--c-line); display : flex; flex : none; flex-direction : column; gap : 8px; padding : 10px; }
+#hm-mini-panel.hidden { display : none; }
+#hm-mini-panel h3 { color : var(--c-ink); font-size : 13px; font-weight : 600; margin : 0; }
+#hm-mini-panel .hm-note { font-size : 12px; margin : 0; }
+#hm-mini-panel progress { accent-color : var(--c-accent); width : 100%; }
+.hm-msg-mini { border-left : 3px solid #8a7cf0; padding-left : 8px; }

@@ -1,6 +1,15 @@
 # Plan: Mini-Assistenz im Browser (WebGPU)
 
-Stand 26.11.2026. Status: Plan zur Entscheidung, nichts gebaut. Angaben mit „(prüfen)“ sind aus dem Wissensstand und vor dem Bau zu verifizieren.
+Stand 26.11.2026. Status: Stufe 1 (Prototyp) gebaut, `public/javascripts/apps/home-mini.js`. Angaben mit „(prüfen)“ sind aus dem Wissensstand und vor dem Bau zu verifizieren.
+
+## 0. Ergebnis Stufe 1 (26.11.2026, ein Rechner, Browser-Fenster der App)
+
+- Geprüft: WebLLM 0.2.89 (Apache-2.0); Modell `Qwen2.5-1.5B-Instruct-q4f16_1-MLC` (Apache-2.0 laut Model Card), 39 Dateien ≈ 840 MB, Grafikspeicher ≈ 1,6 GB, Kontext 4.096 Tokens. Für den Prototyp aus dem Browser von jsdelivr und Hugging Face geladen (Freigabe des Nutzers), noch nicht von unserem Server.
+- Laden: erster Download ≈ 90 s; danach aus dem Browser-Cache ≈ 3 s.
+- Tempo: 21 Tokens/s ohne eingebettete Erweiterung, 5 Tokens/s mit eingebetteter Erweiterung (gleichzeitige Grafiklast); Antwortzeit 5–24 s.
+- A1 Bedienhilfe: mit dem ganzen Bildschirmauszug unbrauchbar (Antwort „Fertig.“ bzw. erfundene Schritte). Mit Vorauswahl passender Bedienelemente, einem Beispiel und Kürzung brauchbar („1. Klicke **Neues Paket** …“). Erfundene Namen (z. B. „Speichern“) werden nicht fett und damit nicht anklickbar.
+- A2 Kommentar: schnell (≈ 2 s), aber kaum mehr als die Stichworte, teils grammatisch falsch („keine Konstruktionsfehler“).
+- Einschätzung: 1,5B reicht für einfache Wegweisung, nicht für verlässliche Formulierung. Nächster Schritt (Stufe 2): Phi-3.5 mini bzw. ein 3B-Modell gegen den Messsatz, auf einem Büro-Laptop ohne Grafikkarte.
 
 ## 1. Ziel
 

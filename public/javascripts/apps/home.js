@@ -973,10 +973,18 @@ function homeConfirmTransition(elemSelect, params) {
     // Kommentar zum Schritt (optional); Harmonia kann ihn vorschlagen, ausgeführt wird nur mit "Ausführen" (PLAN-vorbefuellen.md V4)
     const comment = $('<input type="text" class="hm-confirm-comment" maxlength="1000">').appendTo(elemBar)
         .attr({ placeholder : shellT('Kommentar (optional)', 'Comment (optional)'), 'aria-label' : shellT('Kommentar zum Schritt', 'Comment for the step') });
-    if($('body').hasClass('has-agent')) $('<button type="button" class="hm-link hm-suggest"></button>').appendTo(elemBar).text(shellT('✦ Vorschlag', '✦ Suggest'))
+    const miniReady = typeof homeMiniReady === 'function' && homeMiniReady();
+    if($('body').hasClass('has-agent') || miniReady) $('<button type="button" class="hm-link hm-suggest"></button>').appendTo(elemBar).text(shellT('✦ Vorschlag', '✦ Suggest'))
         .attr('title', shellT('Harmonia formuliert einen Kommentar aus Item, Schritt und offenen Punkten; du kannst ihn ändern.', 'Harmonia drafts a comment from item, step and open points; you can edit it.'))
         .click(function() {
             const button = $(this).prop('disabled', true).text(shellT('… schreibt', '… writing'));
+            if(typeof homeMiniReady === 'function' && homeMiniReady()) {   // lokal, ohne Server (Mini-Assistenz)
+                homeMiniComment({ item : $('#hm-title').text(), status : $('#hm-status').text(), name : name, draft : comment.val(), issues : issues.map(function(p) { return p.meldung; }) })
+                    .then(function(text) { if(text) comment.val(text).trigger('input').addClass('hm-prefilled').attr('title', shellT('Von der Mini-Assistenz (lokal) vorgeschlagen – bitte prüfen', 'Suggested by the mini assistant (local) – please check')).trigger('focus'); })
+                    .catch(function() { comment.attr('placeholder', shellT('Vorschlag nicht möglich', 'No suggestion possible')); })
+                    .finally(function() { button.prop('disabled', false).text(shellT('✦ Vorschlag', '✦ Suggest')); });
+                return;
+            }
             $.ajax({ url : '/agent/suggest-comment', method : 'POST', contentType : 'application/json', data : JSON.stringify({
                 link : elemSelect.attr('data-link'), transition : elemSelect.val(), name : name, lang : shellLang(), draft : comment.val(),
                 issues : issues.map(function(p) { return p.meldung; }) }) })
@@ -1212,6 +1220,8 @@ async function homeAsk(question) {
 
     question = (question || '').trim();
     if(!question || homeAgentBusy) return;
+    // Mini-Assistenz (lokal, Prototyp): übernimmt Bedienfragen zur geöffneten Erweiterung, wenn das Modell geladen ist
+    if(typeof homeMiniTake === 'function' && homeMiniTake(question)) return;
 
     homeAgentBusy = true;
     $('#hm-send, #hm-input').prop('disabled', true);
