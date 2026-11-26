@@ -231,3 +231,11 @@ html.shell-embedded [role=tab] { font-size : 13px !important; font-weight : 600;
 html.shell-embedded :is(.summary-label, .cm-label, .pipeline-name) { color : var(--c-slate) !important; font-size : 12px !important; font-weight : 400 !important; letter-spacing : 0 !important; opacity : 1 !important; text-transform : none !important; }
 html.shell-embedded :is(.summary-value, .cm-value, .pipeline-count) { font-size : 30px !important; font-variant-numeric : tabular-nums; font-weight : 300 !important; letter-spacing : 0 !important; line-height : 1.1 !important; }
 html.shell-embedded .cm-status-value { font-size : 22px !important; font-weight : 400 !important; }
+/* Status wie auf der Startseite (#hm-status): Punkt 8 px + Text, Rot nur als Signal, keine gefüllten Flächen (Optik-Prüfung 26.11.2026).
+   ERP füllte ganze Tabellenzellen (.status-badge), Lieferantenpakete zeigten eckige Farbfelder (.legend-swatch). */
+html.shell-embedded .status-badge { background : none !important; border-radius : 0; color : var(--c-ink) !important; font-size : 12px; padding : 0 8px; text-transform : none; white-space : nowrap; }
+html.shell-embedded .status-badge::before { background : var(--c-slate); border-radius : 50%; content : ''; display : inline-block; height : 8px; margin-right : 6px; vertical-align : 1px; width : 8px; }
+html.shell-embedded .status-badge.status-success::before { background : #2E9E52; }
+html.shell-embedded .status-badge.status-warning::before { background : #D08A00; }
+html.shell-embedded .status-badge:is(.status-error, .status-failed)::before { background : var(--c-signal); }
+html.shell-embedded .row-status .legend-swatch { border-radius : 50%; height : 8px; width : 8px; }
