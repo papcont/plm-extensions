@@ -718,6 +718,8 @@ function homeRenderContext() {
     homeCtx.files.forEach(function(file, i) {
         const elem = chip(file.name, file.name + ' (' + Math.max(1, Math.round(file.size / 1024)) + ' kB)').addClass('hm-cchip-file');
         if(/^image\//.test(file.type)) $('<img alt="">').attr('src', '/agent/files/' + file.fileId + '/preview').prependTo(elem);
+        // Dateien gehen bei jeder Frage mit, solange sie hier stehen (Kosten): Hinweis am Chip
+        elem.attr('title', elem.attr('title') + shellT(' – wird bei jeder Frage mitgeschickt, solange es hier steht (Bild etwa 1.500–5.000 Tokens). Mit × entfernen, wenn nicht mehr nötig.', ' – sent with every question while it is listed here (image about 1,500–5,000 tokens). Remove with × when no longer needed.'));
         remove(elem, file.name, function() {
             homeCtx.files.splice(i, 1); homeRenderContext();
             $.ajax({ url : '/agent/files/' + file.fileId, method : 'DELETE' });
