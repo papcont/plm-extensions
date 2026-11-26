@@ -73,3 +73,7 @@ Dazu kamen Wünsche:
   - MBOM über „Weiterarbeiten in …“ eingebettet;
   - Zurück zum Item, dann „Startseite“ zur leeren Seite;
   - Button-Text 4,5/4,5 px.
+- **Erweiterungen gestrafft (Nutzer 26.11.2026):**
+  - **Admin-Gruppen:** nur für Mitglieder von „Administration [SYSTEM]“ (wie `validateSystemAdminAccess`).
+  - **Item-Apps ausgeblendet:** Apps, die direkt mit Items arbeiten (Portal, Class Browser, Explorer, MBOM, BOM Comparison, Change Impact Analysis, Variants Manager), stehen unter „Weiterarbeiten in …“ und fehlen hier.
+  - **Akkordeon:** Die Gruppen sind zuklappbar wie die Listen links, nur eine ist offen (gemerkt im Browser), je Gruppe mit Anzahl.

@@ -243,6 +243,7 @@ function homeShowStart(via) {
 
 // ---------- Erweiterungen eingebettet (Design-Review 26.11.2026) ----------
 // Kacheln aus dem Startmenü (nur freigeschaltete Apps, ohne die Startseite selbst), gruppiert wie im Menü
+let homeIsAdmin = null;   // null = noch nicht geprüft
 function homeRenderApps() {
     const box = $('#hm-brief-apps').empty();
     const groups = [];
@@ -258,8 +259,34 @@ function homeRenderApps() {
         for(const key of Object.keys(node)) if(typeof node[key] === 'object') walk(node[key], node.label || node.title || group);
     };
     walk(typeof menu !== 'undefined' ? menu : [], '');
-    for(const g of groups) {
-        if(g.title) $('<h3 class="hm-apps-group"></h3>').text(g.title).appendTo(box);
+
+    // Apps, die direkt mit einem Item arbeiten, stehen unter "Weiterarbeiten in …" und fehlen hier (Nutzer 26.11.2026)
+    const itemWs   = Number((common.workspaceIds || {}).items);
+    const itemApps = (shell.apps || []).filter(function(a) { return a.wsIds.includes(itemWs); }).map(function(a) { return a.route; });
+    for(const g of groups) g.apps = g.apps.filter(function(app) { return !itemApps.includes(app.url.split('?')[0]); });
+    // Administrations-Gruppen nur für Administratoren (Gruppe "Administration [SYSTEM]" wie validateSystemAdminAccess)
+    const isAdminGroup = function(g) { return /admin/i.test(g.title); };
+    const visible = groups.filter(function(g) { return g.apps.length && (!isAdminGroup(g) || homeIsAdmin === true); });
+    if(homeIsAdmin === null && groups.some(isAdminGroup)) {
+        homeIsAdmin = false;
+        $.get('/plm/groups-assigned').done(function(r) {
+            homeIsAdmin = !!(r && Array.isArray(r.data) && r.data.some(function(g) { return g.shortName === 'Administration [SYSTEM]'; }));
+            if(homeIsAdmin) homeRenderApps();
+        });
+    }
+
+    // Akkordeon: nur eine Gruppe offen wie bei den Listen links, gemerkt im Browser
+    let open = null; try { open = localStorage.getItem('home-apps-open'); } catch(e) {}
+    // nie gewählt -> erste Gruppe offen; '' = bewusst alle zu; gemerkte Gruppe nicht (mehr) sichtbar -> erste
+    if(open === null || (open !== '' && !visible.some(function(g) { return g.title === open; }))) open = visible.length ? visible[0].title : null;
+    for(const g of visible) {
+        const isOpen = g.title === open;
+        const head = $('<button type="button" class="hm-apps-group"></button>').attr('aria-expanded', String(isOpen)).appendTo(box)
+            .append($('<span class="hm-apps-chev" aria-hidden="true"></span>').text(isOpen ? '▾' : '▸'))
+            .append($('<span></span>').text(g.title || shellT('Erweiterungen', 'Extensions')))
+            .append($('<span class="hm-apps-count"></span>').text(g.apps.length))
+            .on('click', function() { try { localStorage.setItem('home-apps-open', isOpen ? '' : g.title); } catch(e) {} homeRenderApps(); });
+        if(!isOpen) continue;
         const row = $('<div class="hm-carousel hm-apps"></div>').appendTo(box);
         for(const app of g.apps) {
             const tile = $('<button type="button" class="hm-tile hm-app-tile"></button>').attr('title', app.subtitle ? app.title + ' – ' + $('<div>').html(app.subtitle).text() : app.title).appendTo(row)
@@ -269,7 +296,7 @@ function homeRenderApps() {
             if(app.subtitle) $('<span class="hm-tile-ws"></span>').text($('<div>').html(app.subtitle).text()).appendTo(tile);
         }
     }
-    if(!groups.length) $('<p class="hm-note"></p>').text(shellT('Keine Erweiterungen freigeschaltet.', 'No extensions enabled.')).appendTo(box);
+    if(!visible.length) $('<p class="hm-note"></p>').text(shellT('Keine Erweiterungen freigeschaltet.', 'No extensions enabled.')).appendTo(box);
 }
 
 let homeEmbedFrom = null;   // 'item' oder 'start': wohin "Zurück" führt

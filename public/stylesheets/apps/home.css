@@ -429,3 +429,10 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 .hm-embed-bar { align-items : center; background : var(--c-paper); border-bottom : 1px solid var(--c-line); box-sizing : border-box; display : flex; font-size : 13px; gap : 12px; height : 42px; padding : 0 14px; }
 #hm-embed-title { color : var(--c-ink); font-weight : 600; }
 #hm-embed-frame { background : var(--c-canvas); border : 0; flex : 1; min-height : 0; width : 100%; }
+/* Erweiterungen als Akkordeon: Gruppenköpfe wie die Listen links, nur eine Gruppe offen */
+#hm-brief-apps .hm-apps-group { align-items : center; background : none; border : 0; border-top : 1px solid var(--c-line); color : var(--c-ink); cursor : pointer; display : flex; font : inherit; font-size : 12px; font-weight : 600; gap : 8px; height : 34px; letter-spacing : 0.02em; margin : 0; padding : 0 4px; text-align : left; text-transform : none; width : 100%; }
+#hm-brief-apps .hm-apps-group:first-child { border-top : 0; }
+#hm-brief-apps .hm-apps-group:hover { color : var(--c-accent); }
+.hm-apps-chev { color : var(--c-faint); width : 10px; }
+.hm-apps-count { background : var(--c-canvas); border-radius : 999px; color : var(--c-faint); font-size : 11px; font-weight : 600; margin-left : auto; padding : 1px 8px; }
+#hm-brief-apps .hm-apps { margin-bottom : 6px; }
