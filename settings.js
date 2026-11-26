@@ -3087,6 +3087,16 @@ exports.menu = [
             subtitle : 'Align mechanical BOM with motors, sensors and controls',
             url      : '/mebom'
         },{
+            icon     : 'icon-compare',
+            title    : 'M/E Alignment',
+            subtitle : 'Align mechanical and electrical BOM per instance',
+            url      : '/mealign'
+        },{
+            icon     : 'icon-bom',
+            title    : 'M/E & Process BOM Editor',
+            subtitle : 'Match M/E BOM and build the process BOM',
+            url      : '/mepbom'
+        },{
             icon     : 'icon-download',
             title    : 'BOM Export Studio',
             subtitle : 'PDF, Excel, CSV and attachment gate',
