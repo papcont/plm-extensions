@@ -14,6 +14,7 @@ Probe zu `docs/platform/PLAN-freigabe.md` §6 S0. Alle Aufrufe auf contelosuxdem
 | LCO 1 „Pre-Release“ | 1033/34445 | Closed |
 | LCO 2 „Erstfreigabe Baugruppe + Kinder“ | 1033/34447 | Closed |
 | LCO 3 „Änderung mit Freigeber“ | 1033/34452 | **Review**, offen zum Nachstellen von Befund 9 |
+| LCO 4 „Änderung (Revise, Production Revision)“ | 1033/34454 | Closed; Baugruppe danach B (Arbeitsversion 34456), PRT-03 danach 3 (Arbeitsversion 34455) |
 
 ## Ergebnisse
 
@@ -71,11 +72,22 @@ Probe zu `docs/platform/PLAN-freigabe.md` §6 S0. Alle Aufrufe auf contelosuxdem
     - **Zuordnung:** Option 108 = Qb3Na wurde nur über die eingegangene Aufgabe belegt. Wie die Oberfläche eine Person zuverlässig auf die Option abbildet, ist offen.
 14. **ERP-Webhook:** **nicht geprüft**. Der Cloudflare-Tunnel aus `settings/custom.js` läuft nicht, `storage/erp/webhook-registration.json` ist gelöscht. Der Empfänger rechnet bereits damit, dass der LCO direkt nach „Closed“ weiterspringt (`routes/erp.js`, „proceeding anyway“).
 
+## Nachtrag: Änderung per LCO freigeschaltet (26.11.2026, Entscheidung des Nutzers „LCO freischalten“)
+
+- **Wo:** Verwaltung → Systemkonfiguration → Status-Editor (`/lifecycleEditorView.form`), Bereich „Arbeitsbereich hervorheben und zuordnen“ → „Lean Change Orders“. Dort „Revise“ und „Production Revision“ von „Verfügbar“ nach „Ausgewählt“ verschoben.
+- **Speichern:** Der Editor speichert jede Zuordnung sofort (GWT-RPC `POST /servlets/lifeCycleEditorService`), einen Speichern-Button gibt es nicht. Die REST-API zeigt die Änderung sofort: Übergang 4 → Workspaces 84, 934, 1033; Übergang 15 → 78, 934, 907, 145, 1033, 70.
+- **Bewusst nicht freigeschaltet:** „Design Revision“ (2), „To Production“ (6), „Obsolete“ (5), „Archive“.
+- **Rückweg:** im selben Editor beide Übergänge wieder nach „Verfügbar“ schieben. Der Stand vor der Änderung steht in Befund 8.
+- **Gegenprobe LCO 4** (1033/34454, „Perform Direct Approval“):
+  - S0-ASM-01 (Arbeitsversion 34449) über „Revise“ mit Vorgabe „B“ → Released B.
+  - S0-PRT-03 (Arbeitsversion 34448) über „Production Revision“ ohne Vorgabe → Production 3 (wieder numerisch).
+  - LCO danach „Closed“.
+- **Neue Arbeitsversionen:** 34456 (Baugruppe), 34455 (PRT-03).
+
 ## Auswirkungen auf den Plan
 
-- **B4 Weg „Änderung“:** Mit LCO 1033 nicht möglich, solange „Revise“ (15) und „Production Revision“ (4) nicht für 1033 freigeschaltet sind. Zur Wahl:
-  - a) 1033 im Lebenszyklus für 15 und 4 freischalten (Konfiguration, Teil A);
-  - b) Änderungen über Quick Release (78) bzw. Change Order (84) wie heute.
+- **B4 Weg „Änderung“:** mit LCO 1033 möglich (siehe Nachtrag). Released → 15 „Revise“, Production → 4 „Production Revision“. Freigeber Pflicht (F1); der Freigeber-Weg selbst ist aber noch defekt (Befund 9).
+- **A (Konfiguration):** Die Freischaltung ist auf contelosuxdemo erledigt. Für jeden weiteren Mandanten ist sie ein eigener Einrichtungsschritt; die Vorprüfung blockiert ein Item mit Grund, wenn der Übergang für 1033 fehlt (Fehlerbild aus Befund 2).
 - **B4 Übergänge je Quellzustand:**
   - Unreleased → 14 „Release“ (oder 1 „To Pre-Release“, je Item wählbar);
   - Pre-Release → 3 „Release to Production“ (Ziel Production);
