@@ -627,3 +627,10 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 
 /* V5: "Wert vorschlagen" an Befunden der Datenqualität */
 .hm-findings li .hm-suggest { font-size : 12px; margin-left : 6px; }
+
+/* Vorschau an Karussell-Kacheln: Auswahl passender Erweiterungen, anklickbar */
+#hm-preview.hm-preview-facts { pointer-events : auto; }
+.hm-preview-apps { border-top : 1px solid var(--c-line); display : flex; flex-direction : column; gap : 2px; margin-top : 8px; padding-top : 6px; }
+.hm-preview-apps-h { color : var(--c-faint); font-size : 11px; font-weight : 600; letter-spacing : 0.04em; text-transform : uppercase; }
+.hm-preview-apps .hm-link { font-size : 12px; padding : 2px 0; text-align : left; }
+.hm-apps-hint { font-size : 12px; margin : -4px 0 8px; }

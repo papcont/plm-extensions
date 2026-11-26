@@ -831,11 +831,13 @@ function homeItemImage(link) {
 // Beim Überfahren einer Zeile in den Listen links: kleines Bild neben der Liste, ohne Klick (Design-Review 26.11.2026)
 function homeHoverPreview() {
     const box = $('<div id="hm-preview" class="hidden" role="tooltip"><img alt=""><span></span></div>').appendTo('body');
-    let timer = null, current = null;
-    const hide = function() { clearTimeout(timer); current = null; box.addClass('hidden'); };
+    let timer = null, current = null, hideTimer = null;
+    const hide = function() { clearTimeout(timer); clearTimeout(hideTimer); current = null; box.addClass('hidden'); };
+    const hideSoon = function() { clearTimeout(timer); clearTimeout(hideTimer); hideTimer = setTimeout(hide, 250); };
+    box.on('mouseenter', function() { clearTimeout(hideTimer); }).on('mouseleave', hide);
     $(document).on('mouseenter', '#hm-list .tile[data-link], .hm-carousel .hm-tile[data-link]', function() {
         const tile = $(this), link = tile.attr('data-link');
-        clearTimeout(timer);
+        clearTimeout(timer); clearTimeout(hideTimer);
         timer = setTimeout(function() {
             current = link;
             // Karussell: Bild ist schon in der Kachel, deshalb kurze Angaben statt Bild (Design-Review 26.11.2026)
@@ -847,7 +849,16 @@ function homeHoverPreview() {
                 box.find('dl').remove();
                 const dl = $('<dl></dl>').appendTo(box);
                 for(const f of facts) { $('<dt></dt>').text(f[0]).appendTo(dl); $('<dd></dd>').text(f[1]).appendTo(dl); }
-                box.css({ left : Math.min(r.right + 8, window.innerWidth - 248), top : Math.max(8, Math.min(r.top, window.innerHeight - 200)) }).removeClass('hidden');
+                // Kleine Auswahl passender Erweiterungen für dieses Item (wie "Weiterarbeiten in …"; Baugruppen-Apps nur mit Stückliste)
+                box.find('.hm-preview-apps').remove();
+                const apps = homeItemApps(link, facts.bom);
+                if(apps.length) {
+                    const list = $('<div class="hm-preview-apps"></div>').appendTo(box);
+                    $('<div class="hm-preview-apps-h"></div>').text(shellT('Weiterarbeiten in', 'Continue in')).appendTo(list);
+                    for(const app of apps) $('<button type="button" class="hm-link"></button>').text(shellName(app.title)).appendTo(list)
+                        .on('click', function(e) { e.stopPropagation(); hide(); homeEmbed(app.href, app.title); });
+                }
+                box.css({ left : Math.min(r.right + 8, window.innerWidth - 248), top : Math.max(8, Math.min(r.top, window.innerHeight - 280)) }).removeClass('hidden');
             });
             box.removeClass('hm-preview-facts').find('dl').remove();
             homeItemImage(link).then(function(url) {
@@ -858,8 +869,17 @@ function homeHoverPreview() {
                 box.css({ left : Math.min(r.right + 8, window.innerWidth - 228), top : Math.max(8, Math.min(r.top - 40, window.innerHeight - 228)) }).removeClass('hidden');
             });
         }, 350);
-    }).on('mouseleave', '#hm-list .tile[data-link], .hm-carousel .hm-tile[data-link]', hide);
+    }).on('mouseleave', '#hm-list .tile[data-link], .hm-carousel .hm-tile[data-link]', hideSoon);
     $(document).on('scroll click', hide);
+}
+
+// Erweiterungen, die dieses Item direkt öffnen (Katalog wie "Weiterarbeiten in …"); bei Einzelteilen ohne Baugruppen-Apps, höchstens 4
+function homeItemApps(link, bom) {
+    const split = String(link).split('/'), wsId = Number(split[4]);
+    return (typeof shell !== 'undefined' && shell.apps || [])
+        .filter(function(app) { return app.wsIds.includes(wsId) && !(app.assembly && bom === 0); })
+        .slice(0, 4)
+        .map(function(app) { return { title : app.title, href : app.route + '?wsId=' + split[4] + '&dmsId=' + split[6] }; });
 }
 
 // Kurze Angaben zu einem Item aus einem einzigen Abruf (Status, Lebenszyklus, Version, Stückliste, Verwendung)
@@ -877,6 +897,7 @@ function homeTileFacts(link) {
             const used = d.whereUsed && d.whereUsed.count && d.whereUsed.count.value;
             if(used) facts.push([shellT('Verwendet in', 'Used in'), used + shellT(' Baugruppen', ' assemblies')]);
             if(d.itemLocked) facts.push([shellT('Sperre', 'Lock'), shellT('gesperrt', 'locked')]);
+            facts.bom = d.nestedBom ? Number(d.nestedBom.count) || 0 : null;
             resolve(facts);
         }).fail(function() { resolve([]); });
     });
