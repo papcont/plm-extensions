@@ -239,3 +239,11 @@ html.shell-embedded .status-badge.status-success::before { background : #2E9E52;
 html.shell-embedded .status-badge.status-warning::before { background : #D08A00; }
 html.shell-embedded .status-badge:is(.status-error, .status-failed)::before { background : var(--c-signal); }
 html.shell-embedded .row-status .legend-swatch { border-radius : 50%; height : 8px; width : 8px; }
+/* Mandantenvergleich eingebettet: Konsole 442 + Ränder 96 ließen dem Formular 565 statt 782 px (Felder abgeschnitten) */
+@media (max-width : 1900px) {
+    html.shell-app-comparison { --width-console : 300px; --panel-border-width-h : 24px; --width-comparison-text : 300px; }
+}
+/* Data Manager eingebettet: vier Spalten mit festen Breiten (1556 px) ließen der Aktionsspalte 0 px */
+@media (max-width : 1900px) {
+    html.shell-app-data { --border-h : 16px; --width-filters : 340px; --width-options : 280px; --width-console : 280px; }
+}

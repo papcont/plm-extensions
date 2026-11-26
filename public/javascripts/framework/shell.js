@@ -91,7 +91,7 @@ function shellApplyLang() {
 // Erweiterungen auf Deutsch: feste Wortliste SHELL_DE (framework/shell-de.js), nur ganze Bedientexte (Knöpfe, Überschriften,
 // Felder, Spalten, Hinweise). Tabellenzellen, Feldwerte und der Harmonia-Verlauf bleiben unberührt, damit PLM-Daten so bleiben,
 // wie sie sind. Das englische Original bleibt gemerkt, der Umschalter stellt es ohne Neuladen wieder her.
-const shellSkip = 'script, style, textarea, input, td, .field-value, [contenteditable], #hm-log, [data-no-translate]';
+const shellSkip = 'script, style, textarea, input, td:not(.status-badge), .field-value, [contenteditable], #hm-log, [data-no-translate]';
 const shellOrig = new WeakMap();   // Textknoten → { en, de }
 function shellTranslateText(node, de) {
     const seen = shellOrig.get(node);

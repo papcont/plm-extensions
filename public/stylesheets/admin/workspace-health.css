@@ -9,6 +9,10 @@
 #details,
 #archetypes {
     min-height: calc(100vh - 120px);
+    /* Framework-Panels sind absolut positioniert; ohne das lagen alle drei übereinander links (Prüfung 26.11.2026) */
+    position: relative;
+    inset: auto;
+    width: auto;
 }
 
 .tile-counter {
@@ -63,3 +67,20 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* Arbeitsbereich-Zeilen zweizeilig: oben Titel + Zähler, unten Kategorie + Workspace-ID (vorher eine Zeile, Teile überlappten) */
+#workspaces .tile {
+    align-items: center;
+    column-gap: 8px;
+    display: grid;
+    grid-template-areas: "icon title counter" "icon sub id";
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    height: auto !important;
+    min-height: 40px;
+    padding: 4px 8px;
+}
+#workspaces .tile .tile-icon { grid-area: icon; }
+#workspaces .tile .tile-title { grid-area: title; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#workspaces .tile .tile-counter { grid-area: counter; margin-left: 0; }
+#workspaces .tile .tile-subtitle { grid-area: sub; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#workspaces .tile .tile-workspace-id { grid-area: id; text-align: right; }
