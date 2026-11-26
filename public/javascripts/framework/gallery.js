@@ -147,7 +147,7 @@ function setUIEvents() {
         });
     })
 
-    $('#header-toolbar').children('.button').first().click();
+    $('#header-toolbar').children('.button:not([id^="shell-"])').first().click();   // Shell-Knöpfe stehen vorn in der Leiste
 
 }
 

@@ -252,3 +252,8 @@ html.shell-app-users .control { left : 0 !important; right : 0 !important; }
 @media (max-width : 1900px) {
     html.shell-app-users { --width-console : 320px; --panel-border-width-h : 20px; }
 }
+/* Service-Stücklisteneditor eingebettet: feste 520 + 680 px plus Platz für ausgeblendete Details ließen dem Viewer 145 px */
+@media (max-width : 1900px) {
+    html.shell-app-sbom { --border-h : 12px; --width-bom : 34vw; --width-bom-min : 34vw; --width-panel : 32vw; --width-details : 18vw; }
+    html.shell-app-sbom body.no-details { --width-details : 0px; }
+}
