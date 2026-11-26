@@ -30,9 +30,9 @@ const DEFAULTS = {
     openStates     : ['Unreleased', 'Pre-Release'],
     changeStates   : ['Released', 'Production'],
     transitions    : { 'Unreleased' : 14, 'Pre-Release' : 3, 'Released' : 15, 'Production' : 4 },
+    targets        : { 'Unreleased' : 'Released', 'Pre-Release' : 'Production', 'Released' : 'Released', 'Production' : 'Production' },
     direct         : 1778,          // Perform Direct Approval (Creation -> Approved)
     inputs         : ['TITLE', 'DESCRIPTION'],
-    approverMapping: false          // B5a: Änderungen erst nach geklärter Freigeber-Zuordnung
 };
 
 const running = new Map();   // preflightId -> Promise (Start, Nachholen, Erneut prüfen teilen sich den Lauf)
@@ -43,7 +43,7 @@ const running = new Map();   // preflightId -> Promise (Start, Nachholen, Erneut
 function config(app) {
     const rel = app.locals.applications && app.locals.applications.home && app.locals.applications.home.release;
     if(!rel) return null;
-    const c   = Object.assign({}, DEFAULTS, rel, { transitions : Object.assign({}, DEFAULTS.transitions, rel.transitions || {}) });
+    const c   = Object.assign({}, DEFAULTS, rel, { transitions : Object.assign({}, DEFAULTS.transitions, rel.transitions || {}), targets : Object.assign({}, DEFAULTS.targets, rel.targets || {}) });
     const ids = (app.locals.common && app.locals.common.workspaceIds) || {};
     c.lcoWsId   = Number(ids[c.workspace]) || null;
     c.itemsWsId = Number(ids.items) || null;
@@ -113,6 +113,7 @@ function plannedTransition(c, byId, state) {
     if(!t || text(t.fromState && t.fromState.title) !== state) return { error : 'Übergang ' + id + ' aus ' + state + ' fehlt im Lebenszyklus' };
     const allowed = (t.workspaces || []).some(w => Number(String((w && (w.link || w.__self__)) || w).split('/').pop()) === c.lcoWsId);
     if(!allowed) return { error : 'Übergang „' + text(t.name) + '“ ist für Lean Change Orders nicht freigeschaltet' };
+    if(text(t.toState && t.toState.title) !== c.targets[state]) return { error : 'Übergang „' + text(t.name) + '“ führt nicht nach ' + c.targets[state] };   // REL-MED-005 (Inspektion 2)
     return { link : t.__self__, title : text(t.name), target : text(t.toState && t.toState.title) };
 }
 
@@ -136,7 +137,8 @@ async function readItem(ctx, link, ownLco) {
         from    : latest ? String(latest.version || '') || null : null,
         history : list.map(v => String(v.version || '')).filter(Boolean),
         historyComplete : Array.isArray(versions && versions.versions),
-        open, openUnknown : procs === null, children : (item.nestedBom && Number(item.nestedBom.count)) || 0
+        open, openUnknown : procs === null,
+        children : item.nestedBom && Number.isInteger(Number(item.nestedBom.count)) ? Number(item.nestedBom.count) : -1   // -1 = unbekannt, gilt als unvollständig (Inspektion 2)
     };
 }
 
@@ -165,7 +167,7 @@ async function compute(ctx, c, start, includeChildren) {
 
     // Stückliste je Startitem mit Positionen vollständig (alle Ebenen, Arbeitsstand), Kanten per Link
     const edges = [], seenEdge = new Set(), complete = new Map(), kidsOf = new Map();
-    const boms = await pool(startWork, PARALLEL, async (link) => (await read(link)).children > 0
+    const boms = await pool(startWork, PARALLEL, async (link) => (await read(link)).children !== 0
         ? fm(ctx, link + '/bom?depth=20&revisionBias=working&rootId=' + parseLink(link).dmsId, { accept : 'application/vnd.autodesk.plm.bom.bulk+json' }) : null);
     for(const data of boms) {
         const byUrn = {};
@@ -199,7 +201,7 @@ async function compute(ctx, c, start, includeChildren) {
 
         // Vollständigkeit der Stückliste: Kanten müssen der von FM gezählten Kinderzahl entsprechen
         const kids = new Set(childrenOf(link)).size;
-        if(kids !== r.children) block('Stückliste nicht vollständig lesbar (' + kids + ' von ' + r.children + ' Positionen)');
+        if(kids !== r.children) block('Stückliste nicht vollständig lesbar (' + kids + ' von ' + (r.children < 0 ? '?' : r.children) + ' Positionen)');
         complete.set(link, kids === r.children);
 
         const planned = plannedTransition(c, byId, r.state);
@@ -245,7 +247,8 @@ async function compute(ctx, c, start, includeChildren) {
     }
 
     const scopeEdges = edges.filter(e => inScope.has(e[0])).sort((a, b) => (a[0] + a[1] < b[0] + b[1] ? -1 : 1));
-    const core = { start : [...start].sort(), includeChildren, items : items.map(i => ({ link : i.link, etag : i.etag, fp : i.fingerprint, t : i.transition, p : i.proposal, f : i.findings })), edges : scopeEdges };
+    const core = { start : [...start].sort(), includeChildren, items : items.map(i => ({ link : i.link, etag : i.etag, fp : i.fingerprint, t : i.transition, p : i.proposal, f : i.findings })), edges : scopeEdges,
+                   outside : Object.keys(outside).sort().map(l => [l, outside[l].state]) };   // Zustand der Kinder außerhalb zählt für R5 (Inspektion 2)
     return { items, edges : scopeEdges, outside, hash : sha(core), complete : [...complete.values()].every(Boolean) };
 }
 
@@ -271,8 +274,9 @@ function decide(c, pf, excluded) {
     return { final, blocked : Object.fromEntries(blocked), way };
 }
 
+// Änderungen bleiben gesperrt, bis Freigeber-Zuordnung (B5a) und „Submit to Approvers“ gebaut sind; kein Konfigurationsschalter (Inspektion 2)
 function wayBlocked(c, way) {
-    return way === 'change' && !c.approverMapping ? 'Änderungen über den Assistenten erst nach Einrichtung der Freigeber-Zuordnung; bitte in Fusion Manage freigeben' : null;
+    return way === 'change' ? 'Änderungen über den Assistenten erst nach Einrichtung der Freigeber-Zuordnung; bitte in Fusion Manage freigeben' : null;
 }
 
 

@@ -294,3 +294,12 @@ Plan-SHA256: 53EDE0AD7E9AE375C9BC9C0A1CA7E4BA23AFE714688B1936C784C991C60AA208
     - REL-MED-009 (ETag nach dem Eintragen): Das eigene Eintragen ändert das Item-ETag; nach dem Eintragen vergleicht die Endprüfung Zustand, Revision, Arbeitsversion, Historie und offene Prozesse. Das Restfenster bleibt wie in Plan §10 beschrieben.
   - **Außerdem:** Kopfzeile der Freigabe-Ansicht bricht bei schmalem Fenster nicht mehr um („Stückliste mitnehmen“, voller Text als Tooltip).
   - Tests 333 grün (Freigabe 32), Agent-Prüfungen 24/24.
+- Codex-Inspektion 2 S1 (frisch, Basis `01dbcefc`, Stand `07484e1d`, gpt-5.6-luna/high, read-only, 372 s, Ergebnis `%TEMP%/claude/s1-inspect-artifacts/claudex-nd29bw50/result.json`): **REVISE**, 6 Befunde. Prüfbudget (2 Runden) erschöpft.
+  - **Angenommen und behoben** (Stand danach **nicht mehr unabhängig geprüft**):
+    - REL-HIGH-001: Fehlt `nestedBom.count`, gilt die Stückliste als unvollständig (keine Freigabe).
+    - REL-HIGH-002: Zustand der Kinder außerhalb der Auswahl geht in den Hash der Vorprüfung ein; Änderung → 409.
+    - REL-HIGH-004: Weg „Änderung“ ist im Code gesperrt, ohne Konfigurationsschalter (`approverMapping` entfernt), bis B5a und „Submit to Approvers“ gebaut sind.
+    - REL-MED-005: Übergang muss zum erwarteten Zielzustand führen (`targets` je Quellzustand).
+    - REL-LOW-006: Items mit blockierendem Befund sind in der Tabelle anfangs abgewählt.
+  - **Abgelehnt:** REL-HIGH-003 (Bulk-PATCH ohne `If-Match`). Der PATCH schreibt nur Zeilen der eben angelegten eigenen LCO; der Plan legt Bulk-PATCH fest und `If-Match` für den Einzel-PUT beim Nachholen. Die Endprüfung liest Übergang und Revision jeder Zeile vor dem Weiterschalten nach.
+  - Tests 336 grün (Freigabe 35). Live-Gegenprobe nach diesen Korrekturen nicht möglich: contelosuxdemo antwortete am 26.11.2026 auf jedes `GET /api/v3/workspaces/57/items/<id>` mit 500 „Unknown error“.

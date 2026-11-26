@@ -537,6 +537,35 @@ test('Inspektion REL-HIGH-005: laufende Übernahme eines anderen Prozesses -> Ab
     fs.unlinkSync(file + '.takeover'); fs.unlinkSync(file);
 });
 
+test('Inspektion 2: fehlende Stücklisten-Angabe gilt als unvollständig', async () => {
+    const fm = assembly();
+    const orig = fm.ctx().stub;
+    const ctx = fm.ctx({ stub : async (p, o = {}) => { const r = await orig(p, o); if(p === L(2) && o.full) delete r.data.nestedBom; return r; } });
+    const pf = await release.preflight(ctx, { links : [L(2)] });
+    assert.strictEqual(pf.complete, false);
+    assert.match(pf.blocked[L(2)], /nicht vollständig lesbar/);
+});
+
+test('Inspektion 2: Kind außerhalb der Auswahl wird nach der Vorprüfung unfreigegeben -> 409', async () => {
+    const fm = fakeFM();
+    fm.add(1, { kids : [L(11)] }); fm.add(11, { state : 'Released', from : 'A', history : ['A'], revState : { A : 'Released' } });
+    const pf = await release.preflight(fm.ctx(), { links : [L(1)], includeChildren : false });
+    assert.deepStrictEqual(pf.blocked, {});
+    fm.items[L(11)].state = 'Unreleased';
+    await assert.rejects(release.begin(fm.ctx(), { operationId : uuid(), preflightId : pf.preflightId }), e => e.status === 409);
+    assert.strictEqual(fm.writes().length, 0);
+});
+
+test('Inspektion 2: Änderung bleibt gesperrt, auch mit Konfigurationsschalter; falscher Zielzustand sperrt', async () => {
+    const fm = fakeFM({ release : { approverMapping : true, targets : { 'Unreleased' : 'Production' } } });
+    fm.add(1); fm.add(2, { state : 'Released', from : 'A', history : ['A'], revState : { A : 'Released' } });
+    const pf = await release.preflight(fm.ctx(), { links : [L(1), L(2)] });
+    assert.match(pf.wayBlocked, /Freigeber-Zuordnung/);
+    assert.match(pf.blocked[L(1)], /führt nicht nach Production/);
+    await assert.rejects(release.begin(fm.ctx(), { operationId : uuid(), preflightId : pf.preflightId }), /Freigeber-Zuordnung/);
+    assert.strictEqual(fm.writes().length, 0);
+});
+
 test('B9: contelosuxdemo bietet keine Change Requests/Orders mehr an, Freigeben ist vorhanden (nur mit lokaler Mandantendatei)', { skip : !fs.existsSync(path.join(__dirname, '../../settings/contelosuxdemo.js')) }, () => {
     const s = require('../../settings/contelosuxdemo.js');
     const ids = s.common.workspaceIds;

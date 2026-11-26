@@ -106,7 +106,8 @@ function homeReleaseRender() {
     const body = $('<tbody></tbody>').appendTo(table);
     for(const i of pf.items) {
         const row = $('<tr></tr>').attr('data-link', i.link).appendTo(body);
-        $('<input type="checkbox" class="hm-rel-take" checked>').attr('aria-label', shellT('Mitnehmen: ', 'Include: ') + i.title).appendTo($('<td></td>').appendTo(row));
+        // Items mit blockierendem Befund (z. B. offener Change-Prozess) sind standardmäßig ausgelassen (B2, Inspektion 2)
+        $('<input type="checkbox" class="hm-rel-take">').prop('checked', !i.findings.some(function(f) { return f.level === 'block'; })).attr('aria-label', shellT('Mitnehmen: ', 'Include: ') + i.title).appendTo($('<td></td>').appendTo(row));
         const name = $('<td></td>').appendTo(row);
         $('<button type="button" class="hm-link hm-rel-name"></button>').text(i.title).attr('title', i.title).appendTo(name).on('click', function() { homeOpenItem(i.link); });
         if(!i.start) $('<span class="hm-note"></span>').text(' ' + shellT('aus Stückliste', 'from BOM')).appendTo(name);
