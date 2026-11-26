@@ -128,7 +128,9 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     // PLM-Assistent (/agent, Modul assistant): Einstellungen aus environment.agent, ohne Key bleibt er aus
     app.locals.agent = Object.assign({ enabled : false, model : 'claude-opus-5-5', effort : 'medium', effortDeep : 'high', maxTurns : 8,
                                        maxQuestionsPerHour : 30, maxConcurrent : 4, maxQuestionsPerDay : 500 }, environment.agent || {});
-    if(!keySource || !platform.isModuleEnabled('assistant')) app.locals.agent.enabled = false;
+    // Ohne Server-Schlüssel bleibt Harmonia an, wenn Nutzer eigene Schlüssel hinterlegen (routes/agent.js /key)
+    app.locals.agent.serverKey = !!keySource;
+    if(!platform.isModuleEnabled('assistant')) app.locals.agent.enabled = false;
     // Harmonia-Arbeitsbereich (harmonia/): Prompt, Skills, Wissen; ein fehlerhafter Skill bricht den Start ab
     if(platform.isModuleEnabled('assistant')) {
         const harmonia = require('./services/ai/agent/skills').init({

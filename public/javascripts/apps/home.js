@@ -1123,6 +1123,7 @@ async function homeAsk(question) {
         });
 
         if(!response.ok || !response.body) {
+            if(response.status === 428) homeKeyOpen();
             let error = 'Fehler ' + response.status;
             try { error = (await response.json()).error || error; } catch(e) {}
             throw new Error(error);
@@ -1505,3 +1506,62 @@ function homeScrollLog() {
     const log = document.getElementById('hm-log');
     log.scrollTop = log.scrollHeight;
 }
+
+
+// ---------- Eigener API-Schlüssel (26.11.2026) ----------
+// Der Schlüssel geht einmal per POST an den Server, das Eingabefeld wird sofort geleert; zurück kommen nur Anbieter,
+// Modell und die letzten vier Zeichen. Gespeichert wird im Browser nichts.
+function homeKeyRender(data) {
+    data = data || {};
+    const providers = data.providers || homeKeyRender.providers || [];
+    homeKeyRender.providers = providers;
+    const sel = $('#hm-key-provider');
+    if(!sel.children().length) for(const p of providers)
+        $('<option></option>').attr('value', p.id).prop('disabled', !p.ready).text(p.label + (p.ready ? '' : shellT(' – folgt', ' – coming'))).appendTo(sel);
+    if(data.provider) sel.val(data.provider);
+    const models = $('#hm-key-model').empty();
+    for(const m of data.models || []) $('<option></option>').attr('value', m.id).text(m.name).appendTo(models);
+    if(data.model) models.val(data.model);
+    $('.hm-key-model-row').toggle(!!data.active);
+    $('#hm-key-remove').toggle(!!data.active);
+    $('#hm-key-input').attr('placeholder', data.active ? shellT('Neuen Schlüssel eingeben, um ihn zu ersetzen', 'Enter a new key to replace it') : 'sk-ant-…');
+    $('#hm-key').text(data.active ? shellT('Eigener Schlüssel ', 'Own key ') + data.hint : shellT('API-Schlüssel', 'API key')).toggleClass('hm-key-on', !!data.active);
+    if(data.active) $('#hm-key-status').text(shellT('Aktiv: Schlüssel endet auf ', 'Active: key ends with ') + data.hint.replace('…', '') + ', ' + shellT('Modell ', 'model ') + data.model + '.');
+    else $('#hm-key-status').text(data.serverKey ? shellT('Ohne eigenen Schlüssel nutzt Harmonia den Schlüssel des Servers.', 'Without an own key Harmonia uses the server key.') : shellT('Harmonia braucht hier einen eigenen Schlüssel.', 'Harmonia needs an own key here.'));
+}
+function homeKeyOpen() {
+    $('#hm-key-panel').removeClass('hidden'); $('#hm-key').attr('aria-expanded', 'true');
+    $('#hm-key-input').trigger('focus');
+}
+function homeKeyClose() {
+    $('#hm-key-input').val('');
+    $('#hm-key-panel').addClass('hidden'); $('#hm-key').attr('aria-expanded', 'false').trigger('focus');
+}
+function homeKeyCall(method, url, body) {
+    return fetch(url, { method, headers : { 'Content-Type' : 'application/json' }, body : body ? JSON.stringify(body) : undefined })
+        .then(function(r) { return r.json().then(function(d) { if(!r.ok) throw new Error(d.error || ('Fehler ' + r.status)); return d; }); });
+}
+$(function() {
+    if(!$('#hm-key').length) return;
+    homeKeyCall('GET', '/agent/key').then(homeKeyRender).catch(function() {});
+    $('#hm-key').on('click', function() { $('#hm-key-panel').hasClass('hidden') ? homeKeyOpen() : homeKeyClose(); });
+    $('#hm-key-close').on('click', homeKeyClose);
+    $('#hm-key-panel').on('keydown', function(e) { if(e.key === 'Escape') homeKeyClose(); });
+    $('#hm-key-input').on('keydown', function(e) { if(e.key === 'Enter') { e.preventDefault(); $('#hm-key-save').click(); } });
+    $('#hm-key-save').on('click', function() {
+        const key = $('#hm-key-input').val().trim();
+        $('#hm-key-input').val('');                                   // nie länger als nötig im Formular
+        if(!key) { $('#hm-key-status').text(shellT('Bitte einen Schlüssel eingeben.', 'Please enter a key.')); return; }
+        $('#hm-key-status').text(shellT('Schlüssel wird geprüft …', 'Checking key …'));
+        $('#hm-key-save').prop('disabled', true);
+        homeKeyCall('POST', '/agent/key', { provider : $('#hm-key-provider').val(), key : key })
+            .then(homeKeyRender).catch(function(e) { $('#hm-key-status').text(e.message); })
+            .finally(function() { $('#hm-key-save').prop('disabled', false); });
+    });
+    $('#hm-key-model').on('change', function() {
+        homeKeyCall('POST', '/agent/key/model', { model : $(this).val() }).then(homeKeyRender).catch(function(e) { $('#hm-key-status').text(e.message); });
+    });
+    $('#hm-key-remove').on('click', function() {
+        homeKeyCall('DELETE', '/agent/key').then(function() { return homeKeyCall('GET', '/agent/key'); }).then(homeKeyRender).catch(function(e) { $('#hm-key-status').text(e.message); });
+    });
+});

@@ -13,6 +13,7 @@ const { fixedContext, userIdOf } = require('./shell');
 const agentState = require('../services/ai/agent/state');
 const tools      = require('../services/ai/agent/tools');
 const llm        = require('../services/ai/agent/llm');
+const userKeys   = require('../services/ai/agent/user-keys');
 const skills     = require('../services/ai/agent/skills');
 const files      = require('../services/ai/agent/files');
 const actions    = require('../services/ai/agent/actions');
@@ -186,7 +187,51 @@ async function bindUser(req, st, ctx) {
 // ---------- Routen ----------
 
 router.get('/status', function(req, res) {
-    res.json({ enabled : !!config(req).enabled, limits : { files : files.LIMITS.sessionFiles, fileBytes : files.LIMITS.fileBytes, items : 10 } });
+    res.json({ enabled : !!config(req).enabled, serverKey : serverKey(req), limits : { files : files.LIMITS.sessionFiles, fileBytes : files.LIMITS.fileBytes, items : 10 } });
+});
+
+// ---------- Eigener API-Schlüssel (nur Arbeitsspeicher, je Sitzung; services/ai/agent/user-keys.js) ----------
+
+function serverKey(req) { const cfg = config(req); return !!cfg.serverKey && !cfg.requireUserKey; }
+
+// Schlüssel nur über HTTPS oder lokal annehmen, sonst ginge er im Klartext übers Netz
+function secureTransport(req) { return req.secure || ['localhost', '127.0.0.1', '::1'].includes(req.hostname); }
+
+router.get('/key', function(req, res) {
+    res.json(Object.assign({ providers : userKeys.PROVIDERS, serverKey : serverKey(req), defaultModel : config(req).model }, userKeys.info(userKeys.get(req.sessionID))));
+});
+
+router.post('/key', async function(req, res) {
+    const provider = String(req.body?.provider || '');
+    const key      = String(req.body?.key || '').trim();
+    if(!userKeys.PROVIDERS.some(function(p) { return p.id === provider && p.ready; })) return res.status(400).json({ error : 'Dieser Anbieter ist noch nicht angebunden.' });
+    if(!secureTransport(req)) return res.status(400).json({ error : 'Schlüssel nur über eine HTTPS-Verbindung eingeben.' });
+    if(!/^sk-ant-[A-Za-z0-9_-]{20,300}$/.test(key)) return res.status(400).json({ error : 'Das sieht nicht wie ein Anthropic-Schlüssel aus (beginnt mit sk-ant-).' });
+    let models;
+    try { models = await llm.listModels(key); }
+    catch(error) {
+        const status = error instanceof llm.Anthropic.APIError ? error.status : 0;
+        return res.status(400).json({ error : status === 401 || status === 403 ? 'Anthropic lehnt den Schlüssel ab.' : 'Schlüssel konnte nicht geprüft werden (' + (status || 'keine Verbindung') + ').' });
+    }
+    if(!models.length) return res.status(400).json({ error : 'Mit diesem Schlüssel ist kein Claude-Modell verfügbar.' });
+    const wanted = config(req).model;
+    userKeys.set(req.sessionID, { provider, key, models, model : models.some(function(m) { return m.id === wanted; }) ? wanted : models[0].id });
+    log({ key : 'set', provider });
+    res.json(userKeys.info(userKeys.get(req.sessionID)));
+});
+
+router.post('/key/model', function(req, res) {
+    const entry = userKeys.get(req.sessionID);
+    if(!entry) return res.status(404).json({ error : 'Kein eigener Schlüssel hinterlegt.' });
+    const model = String(req.body?.model || '');
+    if(!entry.models.some(function(m) { return m.id === model; })) return res.status(400).json({ error : 'Unbekanntes Modell.' });
+    entry.model = model;
+    res.json(userKeys.info(entry));
+});
+
+router.delete('/key', function(req, res) {
+    userKeys.clear(req.sessionID);
+    res.json({ active : false });
 });
 
 // Atomar (HARM-010, HARM-015, HARM-023): Generation erhöhen, laufende Vorgänge abbrechen und abwarten, erst dann löschen
@@ -208,6 +253,8 @@ router.post('/chat', async function(req, res) {
 
     const cfg = config(req);
     if(!cfg.enabled) return res.status(503).json({ error : 'Assistent nicht eingerichtet' });
+    const ownKey = userKeys.get(req.sessionID);
+    if(!ownKey && !serverKey(req)) return res.status(428).json({ error : 'Bitte zuerst einen eigenen API-Schlüssel hinterlegen.' });
 
     const message = req.body?.message;
     const deep    = req.body?.deep === true;
@@ -299,7 +346,7 @@ router.post('/chat', async function(req, res) {
 
             send('step', { label : turns === 1 ? (blocks.length ? 'Dateien werden gelesen' : 'Frage wird ausgewertet') : 'Ergebnisse werden ausgewertet' });
 
-            const msg = await llm.chat({ model : cfg.model, effort : deep ? (cfg.effortDeep || 'high') : (cfg.effort || 'medium'),
+            const msg = await llm.chat({ model : ownKey ? ownKey.model : cfg.model, apiKey : ownKey ? ownKey.key : undefined, effort : deep ? (cfg.effortDeep || 'high') : (cfg.effort || 'medium'),
                                          system : systemBlock(req), tools : allowedTools(req), messages : withFiles(messages), signal });
 
             usage.input     += msg.usage?.input_tokens || 0;

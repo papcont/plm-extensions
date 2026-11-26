@@ -477,3 +477,15 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 .hm-rel-op.problem .hm-rel-op-state { color : var(--c-signal); }
 .hm-rel-op .hm-note { margin : 0; }
 .hm-rel-op-msg { color : var(--c-slate); flex-basis : 100%; }
+
+/* Eigener API-Schlüssel: Bereich über dem Eingabefeld von Harmonia (26.11.2026) */
+#hm-key-panel { background : var(--c-paper); border-top : 1px solid var(--c-line); display : flex; flex : none; flex-direction : column; gap : 8px; padding : 10px; }
+#hm-key-panel.hidden { display : none; }
+#hm-key-h { color : var(--c-ink); font-size : 13px; font-weight : 600; margin : 0; }
+.hm-key-grid { align-items : center; display : grid; font-size : 12px; gap : 6px 10px; grid-template-columns : 70px minmax(0, 1fr); }
+.hm-key-grid label { color : var(--c-slate); }
+.hm-key-grid input, .hm-key-grid select { background : var(--c-canvas); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); box-sizing : border-box; color : var(--c-ink); font : inherit; height : 26px; padding : 0 6px; width : 100%; }
+.hm-key-actions { align-items : center; display : flex; gap : 10px; }
+#hm-key-status, .hm-key-info { font-size : 12px; margin : 0; }
+.hm-key-info { color : var(--c-faint); }
+#hm-key.hm-key-on { color : var(--c-accent); }

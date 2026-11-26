@@ -153,6 +153,23 @@ block body
                         button.hm-ask(type='button' data-en='What is missing on this item?') Was fehlt an diesem Item?
                         button.hm-ask(type='button' data-en='What is affected if I change this part?') Was ist betroffen, wenn ich dieses Teil ändere?
                         button.hm-ask(type='button' data-en='Summarize the item briefly.') Fasse das Item kurz zusammen.
+                //- Eigener API-Schlüssel (26.11.2026): liegt nur im Arbeitsspeicher des Servers, je Sitzung, wird nie wieder angezeigt
+                #hm-key-panel.hidden(role='dialog' aria-labelledby='hm-key-h')
+                    h3#hm-key-h(data-en='Own API key') Eigener API-Schlüssel
+                    .hm-key-grid
+                        label(for='hm-key-provider' data-en='Provider') Anbieter
+                        select#hm-key-provider
+                        label(for='hm-key-input' data-en='Key') Schlüssel
+                        input#hm-key-input(type='password' autocomplete='off' spellcheck='false' placeholder='sk-ant-…')
+                        label.hm-key-model-row(for='hm-key-model' data-en='Model') Modell
+                        select#hm-key-model.hm-key-model-row
+                    p#hm-key-status.hm-note(aria-live='polite')
+                    .hm-key-actions
+                        button#hm-key-save.hm-go(type='button' data-en='Save and check') Speichern und prüfen
+                        button#hm-key-remove.hm-link(type='button' data-en='Remove key') Schlüssel entfernen
+                        span.hm-grow
+                        button#hm-key-close.hm-link(type='button' data-en='Close') Schließen
+                    p.hm-note.hm-key-info(data-en='The key stays only in the server memory, bound to this session. It is never shown again and is deleted when you remove it, after 60 minutes without use, or when the server restarts.') Der Schlüssel liegt nur im Arbeitsspeicher des Servers, an diese Sitzung gebunden. Er wird nie wieder angezeigt und gelöscht, wenn Sie ihn entfernen, nach 60 Minuten ohne Nutzung oder beim Neustart des Servers.
                 form#hm-form
                     //- Kontext der Frage: geöffnetes Item (abwählbar), hinzugefügte Teile, Dateien (Plan Harmonia §4.5, §5.1)
                     #hm-context.hidden(aria-label='Kontext für Harmonia')
@@ -161,6 +178,7 @@ block body
                     .hm-form-row
                         button#hm-attach.hm-link(type='button' title='Foto oder Dokument hinzufügen: JPG, PNG, PDF, Word, Excel (auch Ziehen oder Einfügen)' data-en='Upload file') Datei hochladen
                         input#hm-file.hm-sr(type='file' accept='image/*,application/pdf,.docx,.xlsx' tabindex='-1' aria-hidden='true')
+                        button#hm-key.hm-link(type='button' aria-controls='hm-key-panel' aria-expanded='false' data-en='API key') API-Schlüssel
                         span.hm-grow
                         label.hm-deep
                             input#hm-deep(type='checkbox')
