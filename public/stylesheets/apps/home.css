@@ -634,3 +634,12 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 .hm-preview-apps-h { color : var(--c-faint); font-size : 11px; font-weight : 600; letter-spacing : 0.04em; text-transform : uppercase; }
 .hm-preview-apps .hm-link { font-size : 12px; padding : 2px 0; text-align : left; }
 .hm-apps-hint { font-size : 12px; margin : -4px 0 8px; }
+
+/* Kurze Erklärung per "?" neben Überschriften (Hover und Tastatur, Text aus aria-label, umschaltbar DE/EN) */
+.hm-box-head { align-items : center; display : flex; gap : 6px; margin-bottom : 8px; }
+.hm-box-head h2 { margin : 0 !important; }
+.hm-info { align-items : center; background : none; border : 1px solid var(--c-line); border-radius : 50%; color : var(--c-faint); cursor : help; display : inline-flex; flex : none; font : inherit; font-size : 11px; font-weight : 700; height : 18px; justify-content : center; line-height : 1; padding : 0; position : relative; width : 18px; }
+.hm-info:hover, .hm-info:focus-visible { border-color : var(--c-accent); color : var(--c-accent); outline : none; }
+.hm-info:hover::after, .hm-info:focus-visible::after { background : var(--c-paper); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); box-shadow : 0 6px 18px rgba(0,0,0,0.25); color : var(--c-ink); content : attr(aria-label); font-size : 12px; font-weight : 400; left : -8px; line-height : 1.4; max-width : 340px; padding : 8px 10px; position : absolute; text-align : left; top : calc(100% + 6px); white-space : normal; width : max-content; z-index : 30; }
+.hm-info.hm-info-up:hover::after, .hm-info.hm-info-up:focus-visible::after { bottom : calc(100% + 6px); top : auto; }
+.hm-apps-hint { display : none; }

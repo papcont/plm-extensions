@@ -67,18 +67,25 @@ block body
                     #hm-brief-facts.hm-brief-facts(aria-live='polite' data-block='facts')
                     .hm-brief-grid
                         section.hm-brief-box(aria-labelledby='hm-brief-urgent-h' data-block='urgent')
-                            h2#hm-brief-urgent-h(data-en='Most urgent for you') Dringend für dich
+                            .hm-box-head
+                                h2#hm-brief-urgent-h(data-en='Most urgent for you') Dringend für dich
+                                button.hm-info(type='button' aria-label='Deine offenen Aufgaben aus Fusion Manage: zuerst eskalierte, dann kritische und gefährdete Meilensteine nach Fälligkeit, dann die neuesten.' data-en-aria-label='Your open tasks from Fusion Manage: escalated first, then critical and at-risk milestones by due date, then the newest.') ?
                             ol#hm-brief-urgent.hm-brief-list
                         section.hm-brief-box(aria-labelledby='hm-brief-changed-h' data-block='changed')
-                            h2#hm-brief-changed-h(data-en='Changed since your last visit') Geändert seit deinem letzten Besuch
+                            .hm-box-head
+                                h2#hm-brief-changed-h(data-en='Changed since your last visit') Geändert seit deinem letzten Besuch
+                                button.hm-info(type='button' aria-label='Änderungen anderer an deinen Lesezeichen und zuletzt angesehenen Items seit deinem letzten Besuch der Startseite.' data-en-aria-label='Changes by others to your bookmarks and recently viewed items since your last visit to the start page.') ?
                             ol#hm-brief-changed.hm-brief-list
                     section.hm-brief-box.hm-brief-wide(aria-labelledby='hm-brief-recent-h' data-block='recent')
-                        h2#hm-brief-recent-h(data-en='Recently viewed') Zuletzt angesehen
+                        .hm-box-head
+                            h2#hm-brief-recent-h(data-en='Recently viewed') Zuletzt angesehen
+                            button.hm-info(type='button' aria-label='Kachel überfahren: Status, Stückliste, Verwendung und passende Erweiterungen. Klick öffnet das Item.' data-en-aria-label='Hover a tile: status, BOM, usage and matching extensions. Click opens the item.') ?
                         .hm-carousel#hm-brief-recent
                     //- Erweiterungen, die ohne Item sinnvoll sind (aus dem Startmenü), öffnen eingebettet in der Mitte
                     section.hm-brief-box.hm-brief-wide(aria-labelledby='hm-brief-apps-h' data-block='apps')
-                        h2#hm-brief-apps-h(data-en='Extensions – usable without an item') Erweiterungen – ohne Item nutzbar
-                        p.hm-note.hm-apps-hint(data-en='Extensions for an item: open the item and use “Continue in …”, or hover a tile under “Recently viewed”.') Erweiterungen zu einem Item: Item öffnen und „Weiterarbeiten in …“ wählen oder eine Kachel unter „Zuletzt angesehen“ überfahren.
+                        .hm-box-head
+                            h2#hm-brief-apps-h(data-en='Extensions – usable without an item') Erweiterungen – ohne Item nutzbar
+                            button.hm-info.hm-info-up(type='button' aria-label='Erweiterungen zu einem Item: Item öffnen und „Weiterarbeiten in …“ wählen oder eine Kachel unter „Zuletzt angesehen“ überfahren.' data-en-aria-label='Extensions for an item: open the item and use “Continue in …”, or hover a tile under “Recently viewed”.') ?
                         #hm-brief-apps
                     p.hm-note.hm-brief-tip(data-en='Find any item with the search above (Ctrl+K).') Jedes Item findest du oben über die Suche (Strg+K).
                     //- Bausteine, die im Layout gerade nicht vorkommen (bleiben im DOM, damit das Briefing sie füllen kann)
