@@ -7,7 +7,56 @@ let shellContext = '';
 // Eingebettet in die Startseite (?embed=1, gleiche Herkunft): eigene Kopfleiste ausblenden (CSS html.shell-embedded),
 // Items öffnet die Startseite außen (Design-Review 26.11.2026)
 const shellEmbedded = new URLSearchParams(document.location.search).get('embed') === '1' && window.parent !== window;
-if(shellEmbedded) document.documentElement.classList.add('shell-embedded');
+if(shellEmbedded) document.documentElement.classList.add('shell-embedded', 'shell-app-' + (location.pathname.replace(/^\/|\/$/g, '').replace(/[^a-z0-9]+/gi, '-') || 'root'));   // Haken für Korrekturen je App (shell.css)
+// Startseiten-Schalter (Liste, Details, Viewer, Stückliste, Verknüpft) bedienen die eingebettete Erweiterung (Prüfung 26.11.2026).
+// Je App und Schalter: [Knopf der App, Body-Klasse; '+' = Klasse heißt sichtbar, '-' = Klasse heißt ausgeblendet].
+// Diese Knöpfe verschwinden aus der App-Leiste; was nicht zugeordnet ist (Speichern, Ansicht wählen, Sonderbereiche), bleibt dort.
+const SHELL_EMBED_PARTS = {
+    'service'        : { bom : [['#toggle-bom', '-no-bom']], details : [['#toggle-details', '-no-details']] },
+    'portal'         : { list : [['#toggle-search', '-no-search']], bom : [['#toggle-bom', '-no-bom']], details : [['#toggle-details', '-no-details']], map : [['#toggle-attachments', '-no-attachments']] },
+    'classes'        : { list : [['#toggle-classes', '-no-classes']], details : [['#toggle-summary', '-no-summary']] },
+    'impactanalysis' : { list : [['#toggle-list', '-no-nav']], details : [['#toggle-side', '-no-side']], map : [['#toggle-tabs', '-no-tabs']] },
+    'explorer'       : { details : [['#button-toggle-details', '+with-details']], map : [['#button-toggle-attachments', '+with-attachments'], ['#button-toggle-processes', '+with-processes']] },
+    'sbom'           : { viewer : [['#toggle-viewer', '-no-viewer']], details : [['#toggle-details', '-no-details']] },
+    'mbom'           : { details : [['#toggle-details', '+details-on']], viewer : [['#toggle-viewer', '-no-viewer']] },
+    'instances'      : { bom : [['#toggle-bom', '-no-bom']], details : [['#toggle-details', '-no-details']] },
+    'compare'        : { details : [['#toggle-details', '-no-details-panels']] },
+    'variants'       : { details : [['#button-toggle-details', '+with-summary']] },
+    'variants-bom'   : { details : [['#button-toggle-details', '-no-details']] },
+    'abom'           : { details : [['#toggle-summary', '-no-summary']] },
+    'bom-export-attachment-studio' : { details : [['#toggle-details', '+with-details']], map : [['#toggle-attachments', '+with-attachments']] }
+};
+const shellEmbedApp = location.pathname.replace(/^\/|\/$/g, '');
+// Welche Schalter diese App kennt (nur solche, deren Knopf es gibt und nicht ausgeblendet ist)
+function shellEmbedParts() {
+    const out = {};
+    for(const [part, list] of Object.entries(SHELL_EMBED_PARTS[shellEmbedApp] || {})) {
+        if(list.some(function(x) { const b = document.querySelector(x[0]); return b && !b.classList.contains('hidden'); })) out[part] = true;
+    }
+    return out;
+}
+function shellEmbedOn(x) { return document.body.classList.contains(x[1].slice(1)) === (x[1][0] === '+'); }
+function shellEmbedState(part) { return (SHELL_EMBED_PARTS[shellEmbedApp] || {})[part] ? SHELL_EMBED_PARTS[shellEmbedApp][part].some(shellEmbedOn) : undefined; }
+function shellEmbedSet(part, on) {
+    for(const x of (SHELL_EMBED_PARTS[shellEmbedApp] || {})[part] || []) { const b = document.querySelector(x[0]); if(b && !b.classList.contains('hidden') && shellEmbedOn(x) !== on) b.click(); }
+}
+// Eigene Bedienelemente der Erweiterung (Bereiche ein/aus, Ansicht wählen) bleiben eingebettet als schmale Leiste (CSS shell-embed-tools)
+if(shellEmbedded) $(function() {
+    for(const list of Object.values(SHELL_EMBED_PARTS[shellEmbedApp] || {})) for(const x of list) $(x[0]).addClass('shell-mapped');
+    // Bereiche, die die App selbst umschaltet, auch in den Schaltern der Startseite zeigen
+    new MutationObserver(function() { try { if(window.parent.homeApplyParts) window.parent.homeApplyParts(); } catch(e) {} }).observe(document.body, { attributes : true, attributeFilter : ['class'] });
+    try { if(window.parent.homeApplyParts) window.parent.homeApplyParts(); } catch(e) {}
+    const bar = document.getElementById('header-toolbar');
+    if(!bar) return;
+    const check = function() {
+        const own = [...bar.children].some(function(e) { return !/^shell-/.test(e.id) && e.id !== 'header-avatar' && !e.classList.contains('hidden') && getComputedStyle(e).display !== 'none'; });
+        const head = document.getElementById('header');   // manche Apps blenden die Kopfleiste selbst aus (z. B. beim Start)
+        document.documentElement.classList.toggle('shell-embed-tools', own && !!head && !head.classList.contains('hidden'));
+    };
+    check();
+    new MutationObserver(check).observe(bar, { childList : true, subtree : true, attributes : true, attributeFilter : ['class', 'style'] });
+    if(document.getElementById('header')) new MutationObserver(check).observe(document.getElementById('header'), { attributes : true, attributeFilter : ['class'] });
+});
 
 // Sprache der eigenen Oberfläche (Shell, Startseite, Harmonia), je Browser gemerkt; Framework-Panels bleiben unverändert
 function shellLang() { try { return localStorage.getItem('ui-lang') === 'en' ? 'en' : 'de'; } catch(e) { return 'de'; } }

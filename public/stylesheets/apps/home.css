@@ -208,7 +208,7 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 #hm-bookmark[aria-pressed='true'] { color : var(--c-ink); }
 #hm-bookmark:disabled { color : var(--c-faint); cursor : default; text-decoration : none; }
 /* Schalter ohne Inhalt im aktuellen Workspace (z. B. keine Stückliste) */
-.hm-body #header-toolbar .hm-toggle.hm-na { cursor : default; opacity : 0.4; }
+.hm-body #header-toolbar .hm-toggle.hm-na, .hm-body #header-toolbar .hm-toggle.hm-embed-na { cursor : default; opacity : 0.4; }
 
 /* Suchfeld im Panel-Kopf: 24 px wie die Knöpfe daneben, Modus-Knöpfe innen ohne eigenen Rahmen */
 .hm-body .panel-header .panel-search.button { align-items : center; box-sizing : border-box; gap : 2px; height : 24px; max-width : 170px; min-width : 120px; padding : 0 3px; width : 170px; }
@@ -667,3 +667,5 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 #hm-mini-panel progress { accent-color : var(--c-accent); width : 100%; }
 .hm-msg-mini { border-left : 3px solid #8a7cf0; padding-left : 8px; }
 #hm-mini-model { background : var(--c-canvas); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); color : var(--c-ink); font : inherit; font-size : 12px; height : 26px; padding : 0 6px; }
+/* Schnellhilfe ohne KI */
+.hm-msg-quick { border-left : 3px solid var(--c-line); padding-left : 8px; }

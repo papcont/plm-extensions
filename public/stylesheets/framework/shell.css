@@ -114,9 +114,14 @@
 #header-title.shell-home-link:hover { text-decoration : underline; text-underline-offset : 3px; }
 #header-title.shell-home-link:focus-visible { outline : 2px solid var(--c-accent, #61A2F4); outline-offset : 2px; }
 /* Eingebettet in die Startseite: eigene Kopfleiste weg, Seite um deren Höhe nach oben (Inhalte sind absolut unter der Kopfleiste positioniert) */
-html.shell-embedded #header { display : none !important; }
-html.shell-embedded body { height : calc(100% + 68px); position : relative; top : -68px; }
-html.shell-embedded body.fusion-theme { height : calc(100% + 50px); top : -50px; }
+html.shell-embedded:not(.shell-embed-tools) #header { display : none !important; }
+html.shell-embedded:not(.shell-embed-tools) body { height : calc(100% + 68px); position : relative; top : -68px; }
+html.shell-embedded:not(.shell-embed-tools) body.fusion-theme { height : calc(100% + 50px); top : -50px; }
+/* Hat die Erweiterung eigene Knöpfe (Bereiche ein/aus, Ansicht wählen), bleibt davon eine schmale Leiste (44 px statt 68 px);
+   Logo, Titel, Mandant, Suche, Weiterarbeiten, Hell/Dunkel, Sprache und Profil stehen schon in der Startseite (Prüfung 26.11.2026) */
+html.shell-embedded #header > :not(#header-toolbar), html.shell-embedded #header-toolbar > [id^='shell-'], html.shell-embedded #header-avatar { display : none !important; }
+html.shell-embedded.shell-embed-tools body:not(.fusion-theme) { height : calc(100% + 24px); position : relative; top : -24px; }
+html.shell-embedded.shell-embed-tools body:not(.fusion-theme) #header-toolbar { margin-top : 26px; }
 /* Weiterarbeiten in … / Erstellen …: helles Blau, sobald es etwas gibt; ohne Angebot bleiben sie blass (Regel oben) (Design-Review 26.11.2026) */
 #header #shell-open:not(.disabled), #header #shell-start:not(.disabled) { background : #1f6fc9 !important; border-color : #4a8fdc !important; color : #ffffff !important; }
 #header #shell-open:not(.disabled):hover, #header #shell-start:not(.disabled):hover { background : #2b7fdc !important; }
@@ -147,3 +152,14 @@ body.light-theme #hm-log .hm-uiref-act { color : #004f9e; }
     max-width : 320px; padding : 8px 10px; pointer-events : none; position : absolute; text-align : left; text-transform : none; top : calc(100% + 6px);
     white-space : normal; width : max-content; z-index : 60; }
 #header [data-tip]:hover::after, #header [data-tip]:focus-visible::after { left : auto; right : 0; }
+/* Services Portal eingebettet (Rahmen ~1175 px bei 1536er Bildschirm): feste Breiten (Stückliste 580, Ersatzteile 560, Details 350)
+   ließen dem Viewer 0 px. Schmalere Spalten, Bereiche schaltet die Leiste oben weiter ein und aus (Prüfung 26.11.2026) */
+@media (max-width : 1500px) {
+    html.shell-app-service { --width-bom : 320px; --width-panel : 360px; --width-details : 300px; --width-service : 380px; --height-snl : 300px; }
+}
+/* Knöpfe, die eingebettet die Startseiten-Schalter übernehmen (SHELL_EMBED_PARTS in shell.js), nicht doppelt zeigen */
+html.shell-embedded .shell-mapped { display : none !important; }
+/* PLM-Portal eingebettet: Stückliste 620 + Details 500 ließen dem Viewer 0 px (Prüfung 26.11.2026) */
+@media (max-width : 1500px) {
+    html.shell-app-portal { --width-search : 300px; --width-bom : 340px; --width-panels : 320px; }
+}

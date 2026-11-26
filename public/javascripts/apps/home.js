@@ -69,8 +69,15 @@ $(document).ready(function() {
     $('.hm-toggle').on('click keydown', function(e) {
         if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
-        if($(this).hasClass('hm-na')) return;
         const part = $(this).attr('data-part');
+        if(homeEmbedding() && part !== 'agent') {   // eingebettet: Schalter bedienen die Erweiterung (shell.js SHELL_EMBED_PARTS)
+            const app = homeEmbedApp(), parts = app ? app.shellEmbedParts() : {};
+            if(parts[part]) app.shellEmbedSet(part, !app.shellEmbedState(part));
+            else if(part === 'list') homeEmbedLists = !homeEmbedLists;   // App ohne eigene Liste: unsere Listen links
+            else return;
+            homeApplyParts(); return;
+        }
+        if($(this).hasClass('hm-na')) return;
         homeParts[part] = !homeParts[part];
         try { localStorage.setItem(HOME_STORE, JSON.stringify(homeParts)); } catch(e) {}
         homeApplyParts();
@@ -318,6 +325,13 @@ let homeChipsTimer = null;
 $(window).on('resize', function() { clearTimeout(homeChipsTimer); homeChipsTimer = setTimeout(homeBalanceChips, 150); });
 
 let homeEmbedFrom = null;   // 'item' oder 'start': wohin "Zurück" führt
+let homeEmbedLists = false; // Listen links beim Einbetten zeigen? Standard aus, damit die Erweiterung Platz hat (bei 1536 px sonst nur ~900 px)
+function homeEmbedding() { return !$('#hm-embed').hasClass('hidden'); }
+// Eingebettete Erweiterung, deren Bereiche die Schalter oben bedienen (shell.js), sonst null
+function homeEmbedApp() {
+    if(!homeEmbedding()) return null;
+    try { const w = document.getElementById('hm-embed-frame').contentWindow; return typeof w.shellEmbedParts === 'function' ? w : null; } catch(e) { return null; }
+}
 function homeEmbed(url, title) {
     const full = url + (url.indexOf('?') < 0 ? '?' : '&') + 'theme=' + theme + '&embed=1';
     homeEmbedFrom = $('#hm-item').hasClass('hidden') ? 'start' : 'item';
@@ -327,6 +341,8 @@ function homeEmbed(url, title) {
     $('#hm-embed-tab').attr('href', url + (url.indexOf('?') < 0 ? '?' : '&') + 'theme=' + theme);
     $('#hm-embed-frame').attr('src', full);
     $('#shell-open-menu').hide();
+    homeEmbedLists = false;
+    homeApplyParts();
     homeAsksUpdate();
 }
 
@@ -411,6 +427,7 @@ function homeCloseEmbed() {
     $('#hm-embed').addClass('hidden');
     $('#hm-embed-frame').attr('src', 'about:blank');
     if(homeEmbedFrom === 'item' && homeLink) $('#hm-item').removeClass('hidden'); else $('#hm-empty').removeClass('hidden');
+    homeApplyParts();
     homeAsksUpdate();
 }
 
@@ -434,11 +451,18 @@ function homeHideHistory() {
 function homeApplyParts() {
 
     $('.hm-toggle').each(function() {
-        const on = homeParts[$(this).attr('data-part')] && !$(this).hasClass('hm-na');
-        $(this).toggleClass('toggle-on', on).toggleClass('toggle-off', !on).attr('aria-pressed', String(on));
+        const part = $(this).attr('data-part');
+        let on, na = false;
+        if(homeEmbedding() && part !== 'agent') {   // Zustand der eingebetteten Erweiterung; Bereiche, die sie nicht hat, ausgegraut
+            const app = homeEmbedApp(), parts = app ? app.shellEmbedParts() : {};
+            if(parts[part]) on = !!app.shellEmbedState(part);
+            else if(part === 'list') on = homeEmbedLists;
+            else { on = false; na = true; }
+        } else on = homeParts[part] && !$(this).hasClass('hm-na');
+        $(this).toggleClass('hm-embed-na', na).attr('aria-disabled', na || $(this).hasClass('hm-na') ? 'true' : null).toggleClass('toggle-on', on).toggleClass('toggle-off', !on).attr('aria-pressed', String(on));
     });
 
-    $('#hm-main').toggleClass('no-list', !homeParts.list).toggleClass('with-agent', homeParts.agent && $('body').hasClass('has-agent'));
+    $('#hm-main').toggleClass('no-list', homeEmbedding() ? !homeEmbedLists : !homeParts.list).toggleClass('with-agent', homeParts.agent && $('body').hasClass('has-agent'));
     $('#hm-map').toggleClass('off', !homeParts.map);
     $('#hm-list').toggleClass('has-expanded', !!homeParts.listExpanded);
     $('.hm-list-panel').each(function() {
@@ -1244,7 +1268,8 @@ async function homeAsk(question) {
         });
 
         if(!response.ok || !response.body) {
-            if(response.status === 428) homeKeyOpen();
+            // Kein Schlüssel für Harmonia: feste Schnellhilfe ohne KI statt Fehlermeldung (PLAN-mini-assistenz.md 0b)
+            if(response.status === 428) { steps.remove(); await homeQuickHelp(question); homeAgentBusy = false; $('#hm-send, #hm-input').prop('disabled', false); $('#hm-input').focus(); homeScrollLog(); return; }
             let error = 'Fehler ' + response.status;
             try { error = (await response.json()).error || error; } catch(e) {}
             throw new Error(error);
@@ -2216,4 +2241,59 @@ function homeAddLayoutCard(p) {
     });
     $('<button type="button" class="hm-link"></button>').text(shellT('Verwerfen', 'Discard')).appendTo(row).on('click', function() { card.remove(); });
     homeScrollLog();
+}
+
+
+// ---------- Schnellhilfe ohne KI (PLAN-mini-assistenz.md 0b) ----------
+// Wenn Harmonia keinen Schlüssel hat: passende Bedienelemente bzw. Erweiterungen per Stichwortsuche (mit kleiner Synonymliste)
+// und die Kurzanleitung der Erweiterung. Verlässlich, sofort, ohne Modell; erfindet nichts, zeigt nur, was da ist.
+const HOME_QUICK_SYNONYMS = {
+    lege : ['neu', 'anleg', 'new', 'creat'], anleg : ['neu', 'anleg', 'erstell', 'new', 'creat', 'hinzu', 'add'], erstel : ['neu', 'anleg', 'erstell', 'new', 'creat'], neues : ['neu', 'new'],
+    such : ['such', 'filter', 'search', 'find'], finde : ['such', 'filter', 'search', 'find'], filter : ['filter', 'such'],
+    überf : ['aufmerksam', 'fällig', 'overdue', 'due'], verspä : ['aufmerksam', 'fällig', 'overdue'], fällig : ['fällig', 'due', 'aufmerksam'],
+    export : ['export', 'download', 'herunter'], herunt : ['export', 'download', 'herunter'], lösch : ['lösch', 'delete', 'entfern'],
+    speich : ['speich', 'save'], status : ['status'], liefer : ['liefer', 'supplier'], diagr : ['diagramm', 'chart'], bester : ['bester', 'best']
+};
+const HOME_QUICK_STOP = ['wie', 'kann', 'ich', 'finde', 'sehe', 'wird', 'eine', 'einen', 'einem', 'diese', 'dieser', 'hier', 'bitte', 'what', 'where', 'show'];
+
+function homeQuickStems(question) {
+    const stems = new Set();
+    for(const w of String(question).toLowerCase().match(/[a-zäöüß]{3,}/g) || []) {
+        if(HOME_QUICK_STOP.includes(w)) continue;
+        const s = w.slice(0, 6);
+        stems.add(w.slice(0, 5));
+        for(const key of Object.keys(HOME_QUICK_SYNONYMS)) if(s.indexOf(key) === 0 || w.indexOf(key) === 0) HOME_QUICK_SYNONYMS[key].forEach(function(x) { stems.add(x); });
+    }
+    return [...stems];
+}
+
+async function homeQuickHelp(question) {
+    const stems = homeQuickStems(question);
+    const score = function(text) { const t = String(text).toLowerCase(); return stems.reduce(function(n, s) { return n + (t.indexOf(s) >= 0 ? 1 : 0); }, 0); };
+    const lines = [];
+    let guide = '';
+    if(!$('#hm-embed').hasClass('hidden')) {
+        // Geöffnete Erweiterung: Knöpfe, Felder, Überschriften aus dem Bildschirmauszug
+        const snap = homeEmbedSnapshot();
+        const kinds = { 'Knopf' : shellT('Knopf', 'button'), 'Feld' : shellT('Feld', 'field'), 'Überschrift' : shellT('Bereich', 'section') };
+        const hits = String(snap.text || '').split('\n').map(function(l) { const m = /^(Knopf|Feld|Überschrift)(?: \(aus\))?: (.+)$/.exec(l); return m ? { kind : m[1], name : m[2].trim(), s : score(m[2]) } : null; })
+            .filter(function(h) { return h && h.s > 0 && !/^\d+$/.test(h.name); }).sort(function(a, b) { return (b.s - a.s) || ((a.kind === 'Knopf' ? 0 : 1) - (b.kind === 'Knopf' ? 0 : 1)); });
+        const seen = new Set();
+        for(const h of hits) { if(seen.has(h.name.toLowerCase()) || lines.length >= 6) continue; seen.add(h.name.toLowerCase()); lines.push('- **' + h.name + '** (' + kinds[h.kind] + ')'); }
+        try { const r = await $.get('/agent/app-guide', { route : snap.route }); guide = (r && r.text) || ''; } catch(e) { guide = ''; }
+    } else if($('#hm-item').hasClass('hidden')) {
+        // Startseite: passende Erweiterungen (Name und Kurzbeschreibung, deutsch wie auf dem Bildschirm)
+        const apps = [];
+        const walk = function(node) { if(Array.isArray(node)) return node.forEach(walk); if(!node || typeof node !== 'object') return; if((node.url || node.link) && node.title) apps.push(node); for(const k of Object.keys(node)) if(typeof node[k] === 'object') walk(node[k]); };
+        walk(typeof menu !== 'undefined' ? menu : []);
+        apps.map(function(a) { const sub = $('<div>').html(a.subtitle || '').text(); return { name : shellName(a.title), s : score(a.title + ' ' + shellName(a.title) + ' ' + sub + ' ' + homeDe(sub)) }; })
+            .filter(function(a) { return a.s > 0; }).sort(function(a, b) { return b.s - a.s; }).slice(0, 5)
+            .forEach(function(a) { lines.push('- **' + a.name + '**'); });
+    }
+    const answer = $('<div class="hm-msg hm-msg-assistant hm-msg-quick"></div>').appendTo('#hm-log');
+    const body = lines.length ? shellT('Passend zu deiner Frage:', 'Matching your question:') + '\n' + lines.join('\n')
+        : (!$('#hm-item').hasClass('hidden') && $('#hm-embed').hasClass('hidden') ? shellT('Zu Items kann ich ohne KI nichts auswerten.', 'Without AI I cannot analyse items.') : shellT('Dazu finde ich hier nichts Passendes.', 'I find nothing matching here.'));
+    homeAppendText(answer, body + (guide ? '\n\n' + shellT('Kurzanleitung:', 'Quick guide:') + '\n' + guide : ''));
+    const foot = $('<p class="hm-cite"></p>').text(shellT('Schnellhilfe ohne KI. Ausführliche Antworten gibt Harmonia mit API-Schlüssel. ', 'Quick help without AI. Harmonia gives detailed answers with an API key. ')).appendTo(answer);
+    $('<button type="button" class="hm-link"></button>').text(shellT('Schlüssel hinterlegen', 'Add key')).appendTo(foot).on('click', homeKeyOpen);
 }

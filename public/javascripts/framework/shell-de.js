@@ -3,6 +3,18 @@
 // Gewonnen aus dem Quellcode (framework, contents, apps, admin, views, settings.js) am 26.11.2026; neue Texte hier ergänzen.
 const SHELL_DE = {
 
+    // ---------- Kopfleisten-Knöpfe der Erweiterungen (eingebettet als schmale Leiste sichtbar, Prüfung 26.11.2026) ----------
+    'Toggle BOM display on/off' : 'Stückliste ein/aus', 'Toggle BOM display to the left on and off' : 'Stückliste links ein/aus',
+    'Toggle BOM display to the right on and off' : 'Stückliste rechts ein/aus', 'Toggle BOM panel on/off' : 'Stückliste ein/aus',
+    'Toggle Details panel on/off' : 'Details ein/aus', 'Toggle Files panel on/off' : 'Dateien ein/aus', 'Toggle Item Details panel on and off' : 'Item-Details ein/aus',
+    'Toggle attachments panel on/off' : 'Anhänge ein/aus', 'Toggle between horizontal and vertical layout' : 'Zwischen waagerechter und senkrechter Anordnung wechseln',
+    'Toggle class tree on the left side on / off' : 'Klassenbaum links ein/aus', 'Toggle details panel on the right side on / off' : 'Details rechts ein/aus',
+    'Toggle filters panel on the left side on / off' : 'Filter links ein/aus', 'Toggle item details panel on/off' : 'Item-Details ein/aus',
+    'Toggle list of hidden components' : 'Liste ausgeblendeter Bauteile ein/aus', 'Toggle panel enabling file downloads' : 'Bereich für Datei-Downloads ein/aus',
+    'Toggle right hand side panel on and off' : 'Bereich rechts ein/aus', 'Toggle search panel on/off' : 'Suche ein/aus',
+    'Toggle selected item details on/off' : 'Details des gewählten Items ein/aus', 'Toggle service ticket display to the left on/off' : 'Service-Ticket links ein/aus',
+    'Toggle side panel on/off to prevent new tabs from being opened when clicking an item ID' : 'Seitenbereich ein/aus (Klick auf eine Item-Nummer öffnet dann keinen neuen Tab)',
+
     // ---------- Allgemein: Knöpfe, Zustände, Meldungen ----------
     'Cancel' : 'Abbrechen', 'Close' : 'Schließen', 'Confirm' : 'Bestätigen', 'Save' : 'Speichern', 'Save Changes' : 'Änderungen speichern',
     'Save changes' : 'Änderungen speichern', 'Saving Changes' : 'Änderungen werden gespeichert', 'Save All Changes' : 'Alle Änderungen speichern',

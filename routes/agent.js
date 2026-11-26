@@ -167,6 +167,13 @@ function appGuide(route) {
     try { return fs.readFileSync(path.join(skills.ROOT, 'apps', name + '.md'), 'utf8').slice(0, 4000).trim(); } catch(e) { return ''; }
 }
 
+// Kurzanleitung einer Erweiterung für die Schnellhilfe ohne KI (gleiche Dateien wie für Harmonia)
+router.get('/app-guide', function(req, res) {
+    const route = String(req.query.route || '');
+    if(!/^\/[a-z0-9][a-z0-9\/-]{0,79}$/.test(route)) return res.status(400).json({ error : 'Ungültige Anfrage' });
+    res.json({ text : appGuide(route) });
+});
+
 function embedIntro(embed) {
     if(!embed) return '';
     const guide = appGuide(embed.route);
