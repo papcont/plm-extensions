@@ -154,12 +154,17 @@ body.light-theme #hm-log .hm-uiref-act { color : #004f9e; }
 #header [data-tip]:hover::after, #header [data-tip]:focus-visible::after { left : auto; right : 0; }
 /* Services Portal eingebettet (Rahmen ~1175 px bei 1536er Bildschirm): feste Breiten (Stückliste 580, Ersatzteile 560, Details 350)
    ließen dem Viewer 0 px. Schmalere Spalten, Bereiche schaltet die Leiste oben weiter ein und aus (Prüfung 26.11.2026) */
-@media (max-width : 1500px) {
+@media (max-width : 1900px) {
     html.shell-app-service { --width-bom : 320px; --width-panel : 360px; --width-details : 300px; --width-service : 380px; --height-snl : 300px; }
 }
 /* Knöpfe, die eingebettet die Startseiten-Schalter übernehmen (SHELL_EMBED_PARTS in shell.js), nicht doppelt zeigen */
 html.shell-embedded .shell-mapped { display : none !important; }
 /* PLM-Portal eingebettet: Stückliste 620 + Details 500 ließen dem Viewer 0 px (Prüfung 26.11.2026) */
-@media (max-width : 1500px) {
+@media (max-width : 1900px) {
     html.shell-app-portal { --width-search : 300px; --width-bom : 340px; --width-panels : 320px; }
+}
+/* Fertigungsstücklisten-Editor eingebettet: E-BOM 820 + MBOM 664 ragten über den Rahmen, Viewer 37 px (Prüfung 26.11.2026).
+   Die App-eigenen Media-Queries greifen nicht, weil sie die Bildschirmbreite (max-device-width) abfragen, nicht den Rahmen */
+@media (max-width : 1900px) {
+    html.shell-app-mbom { --width-mbom : 380px; --width-ebom : 420px; --width-details : 300px; }
 }

@@ -2254,7 +2254,7 @@ const HOME_QUICK_SYNONYMS = {
     export : ['export', 'download', 'herunter'], herunt : ['export', 'download', 'herunter'], lösch : ['lösch', 'delete', 'entfern'],
     speich : ['speich', 'save'], status : ['status'], liefer : ['liefer', 'supplier'], diagr : ['diagramm', 'chart'], bester : ['bester', 'best']
 };
-const HOME_QUICK_STOP = ['wie', 'kann', 'ich', 'finde', 'sehe', 'wird', 'eine', 'einen', 'einem', 'diese', 'dieser', 'hier', 'bitte', 'what', 'where', 'show'];
+const HOME_QUICK_STOP = ['ein', 'der', 'die', 'das', 'den', 'dem', 'des', 'und', 'für', 'mit', 'auf', 'aus', 'was', 'wie', 'kann', 'ich', 'finde', 'sehe', 'wird', 'eine', 'einen', 'einem', 'diese', 'dieser', 'hier', 'bitte', 'what', 'where', 'show'];
 
 function homeQuickStems(question) {
     const stems = new Set();
@@ -2276,8 +2276,9 @@ async function homeQuickHelp(question) {
         // Geöffnete Erweiterung: Knöpfe, Felder, Überschriften aus dem Bildschirmauszug
         const snap = homeEmbedSnapshot();
         const kinds = { 'Knopf' : shellT('Knopf', 'button'), 'Feld' : shellT('Feld', 'field'), 'Überschrift' : shellT('Bereich', 'section') };
+        const reload = /neu laden|reload|refresh|aktualisier/i, asksReload = /lad|aktual|refresh/i.test(question);   // Neu-laden-Knöpfe nur auf Nachfrage
         const hits = String(snap.text || '').split('\n').map(function(l) { const m = /^(Knopf|Feld|Überschrift)(?: \(aus\))?: (.+)$/.exec(l); return m ? { kind : m[1], name : m[2].trim(), s : score(m[2]) } : null; })
-            .filter(function(h) { return h && h.s > 0 && !/^\d+$/.test(h.name); }).sort(function(a, b) { return (b.s - a.s) || ((a.kind === 'Knopf' ? 0 : 1) - (b.kind === 'Knopf' ? 0 : 1)); });
+            .filter(function(h) { return h && h.s > 0 && !/^\d+$/.test(h.name) && (asksReload || !reload.test(h.name)); }).sort(function(a, b) { return (b.s - a.s) || ((a.kind === 'Knopf' ? 0 : 1) - (b.kind === 'Knopf' ? 0 : 1)); });
         const seen = new Set();
         for(const h of hits) { if(seen.has(h.name.toLowerCase()) || lines.length >= 6) continue; seen.add(h.name.toLowerCase()); lines.push('- **' + h.name + '** (' + kinds[h.kind] + ')'); }
         try { const r = await $.get('/agent/app-guide', { route : snap.route }); guide = (r && r.text) || ''; } catch(e) { guide = ''; }
