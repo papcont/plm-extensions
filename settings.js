@@ -1070,7 +1070,7 @@ exports.applications = {
     home : {
         // Item-Startseite (docs/platform/PLAN-platform.md §7/§9). Rollen aus common.workspaceIds statt fester IDs.
         viewerRoles    : ['items', 'products', 'assets'],   // Workspaces mit Geometrie: Details | Viewer | Stückliste; alle anderen: Bilder | Details | Betroffene Items
-        viewerFeatures : { orbit : true, explodedView : true, fitToView : true },   // alles andere aus
+        viewerFeatures : { orbit : true, explodedView : true, fitToView : true, selectFile : true },   // alles andere aus; selectFile = Ordner mit weiteren darstellbaren Dateien des Items
         detailsSectionsEx : ['Related Processes', 'Images'],   // stehen in der Beziehungskarte bzw. im Bilder-Panel
         // "Meine Vorgänge" links: eigene, nicht abgeschlossene Prozesse dieser Rollen; Endzustände per Name (je Mandant ergänzen)
         myProcesses : {

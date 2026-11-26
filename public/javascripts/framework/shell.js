@@ -6,7 +6,10 @@ let shellContext = '';
 
 // Eingebettet in die Startseite (?embed=1, gleiche Herkunft): eigene Kopfleiste ausblenden (CSS html.shell-embedded),
 // Items öffnet die Startseite außen (Design-Review 26.11.2026)
-const shellEmbedded = new URLSearchParams(document.location.search).get('embed') === '1' && window.parent !== window;
+// embed=side: als Spalte neben der Stückliste der Startseite, nur eigener Viewer und eigene Bereiche (CSS html.shell-embed-side)
+const shellEmbedSide = new URLSearchParams(document.location.search).get('embed') === 'side' && window.parent !== window;
+const shellEmbedded = (new URLSearchParams(document.location.search).get('embed') === '1' && window.parent !== window) || shellEmbedSide;
+if(shellEmbedSide) document.documentElement.classList.add('shell-embed-side');
 if(shellEmbedded) document.documentElement.classList.add('shell-embedded', 'shell-app-' + (location.pathname.replace(/^\/|\/$/g, '').replace(/[^a-z0-9]+/gi, '-') || 'root'));   // Haken für Korrekturen je App (shell.css)
 // Startseiten-Schalter (Liste, Details, Viewer, Stückliste, Verknüpft) bedienen die eingebettete Erweiterung (Prüfung 26.11.2026).
 // Je App und Schalter: [Knopf der App, Body-Klasse; '+' = Klasse heißt sichtbar, '-' = Klasse heißt ausgeblendet].
@@ -47,7 +50,7 @@ if(shellEmbedded) $(function() {
     new MutationObserver(function() { try { if(window.parent.homeApplyParts) window.parent.homeApplyParts(); } catch(e) {} }).observe(document.body, { attributes : true, attributeFilter : ['class'] });
     try { if(window.parent.homeApplyParts) window.parent.homeApplyParts(); } catch(e) {}
     const bar = document.getElementById('header-toolbar');
-    if(!bar) return;
+    if(!bar || shellEmbedSide) return;   // Spaltenansicht: keine Leiste, die Startseite bedient
     const check = function() {
         const own = [...bar.children].some(function(e) { return !/^shell-/.test(e.id) && e.id !== 'header-avatar' && !e.classList.contains('hidden') && getComputedStyle(e).display !== 'none'; });
         const head = document.getElementById('header');   // manche Apps blenden die Kopfleiste selbst aus (z. B. beim Start)

@@ -177,3 +177,15 @@ html.shell-embedded .shell-mapped { display : none !important; }
 @media (max-width : 1900px) {
     html.shell-app-impactanalysis { --width-managed-items : 380px; --width-side : 300px; }
 }
+/* Erweiterung als Spalte neben der Stückliste der Startseite (embed=side, Pilot Service-Portal 26.11.2026):
+   Stückliste, Service-Ticket, Seriennummern und Details zeigt die Startseite bzw. bleiben im neuen Tab; hier nur Viewer + Ersatzteile/Problemberichte */
+html.shell-embed-side.shell-app-service #service, html.shell-embed-side.shell-app-service #bom,
+html.shell-embed-side.shell-app-service #snl, html.shell-embed-side.shell-app-service #details { display : none !important; }
+html.shell-embed-side.shell-app-service { --width-panel : 46%; }
+html.shell-embed-side.shell-app-service .viewer { top : 0 !important; bottom : 0 !important; left : 0 !important; right : calc(var(--width-panel) + (2 * var(--border-h))) !important; }
+html.shell-embed-side.shell-app-service #panel { right : 0 !important; }
+html.shell-embed-side.shell-side-no-viewer.shell-app-service .viewer { display : none !important; }
+html.shell-embed-side.shell-side-no-viewer.shell-app-service #panel { left : 0 !important; width : auto !important; }
+/* Spalte der Startseite */
+#hm-ext-cell { display : flex; flex-direction : column; }
+#hm-ext-frame { background : var(--c-canvas); border : 0; flex : 1; min-height : 0; width : 100%; }

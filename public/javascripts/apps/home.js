@@ -77,6 +77,11 @@ $(document).ready(function() {
             else return;
             homeApplyParts(); return;
         }
+        if(part === 'viewer' && homeExt) {
+            homeExtViewer = !homeExtViewer;
+            const w = homeExtWindow(); if(w) { w.document.documentElement.classList.toggle('shell-side-no-viewer', !homeExtViewer); if(typeof w.viewerResize === 'function') w.viewerResize(250); }
+            homeApplyParts(); return;
+        }
         if($(this).hasClass('hm-na')) return;
         homeParts[part] = !homeParts[part];
         try { localStorage.setItem(HOME_STORE, JSON.stringify(homeParts)); } catch(e) {}
@@ -240,6 +245,7 @@ function shellOpenItem(link) { homeCloseEmbed(); homeOpenItem(link); }
 
 // Zur leeren Startseite (Titel "Startseite" in der Kopfleiste, Zurück im Browser)
 function homeShowStart(via) {
+    homeExtClose();
     homeCloseEmbed();
     homeLink = ''; homeBack = []; homeRenderBack();
     $('#hm-item').addClass('hidden'); $('#hm-empty').removeClass('hidden');
@@ -332,7 +338,49 @@ function homeEmbedApp() {
     if(!homeEmbedding()) return null;
     try { const w = document.getElementById('hm-embed-frame').contentWindow; return typeof w.shellEmbedParts === 'function' ? w : null; } catch(e) { return null; }
 }
+// ---------- Erweiterung als Spalte (Pilot Service-Portal, 26.11.2026) ----------
+// Allgemeines (Stückliste, Details) zeigt die Startseite; die Erweiterung nur ihren Viewer (mit ihren Viewer-Funktionen)
+// und ihre eigenen Bereiche. Unser Viewer pausiert solange, damit das Modell nicht doppelt lädt. Ganz: "In neuem Tab öffnen".
+const HOME_EXT_SIDE = { '/service' : true };   // Routen mit Spaltenansicht; CSS je App in shell.css (html.shell-embed-side)
+let homeExt = null;                            // { route } der offenen Erweiterungsspalte
+let homeExtViewer = true;                      // Viewer der Erweiterung zeigen (Schalter "Viewer")
+function homeExtWindow() { try { const w = document.getElementById('hm-ext-frame').contentWindow; return w && w.$ ? w : null; } catch(e) { return null; } }
+function homeExtOpen(url, title) {
+    const sep = url.indexOf('?') < 0 ? '?' : '&';
+    homeExt = { route : url.split('?')[0] };
+    $('#hm-ext-title').text(title);
+    $('#hm-ext-tab').attr('href', url + sep + 'theme=' + theme);
+    $('#hm-ext-frame').attr('src', url + sep + 'theme=' + theme + '&embed=side');
+    $('#hm-ext-cell').removeClass('hm-unused');
+    $('#shell-open-menu').hide();
+    homeApplyParts();
+}
+function homeExtClose() {
+    if(!homeExt) return;
+    homeExt = null;
+    $('#hm-ext-frame').attr('src', 'about:blank');
+    $('#hm-ext-cell').addClass('hm-unused');
+    homeApplyParts();
+}
+// Auswahl in unserer Stückliste an die Erweiterung geben: dieselbe Zeile in ihrer (ausgeblendeten) Stückliste anklicken,
+// dann läuft ihre eigene Logik (Ersatzteile filtern, Modell im Viewer markieren)
+function homeExtSelect(link) {
+    const w = homeExt ? homeExtWindow() : null;
+    if(!w) return;
+    try {
+        const selected = w.$('.bom-item.selected').first();
+        if(link && selected.attr('data-link') === link) return;
+        const row = link ? w.$('.bom-item').filter(function() { return this.getAttribute('data-link') === link; }).first() : w.$();
+        if(row.length) row.click(); else if(selected.length) selected.click();   // nicht gefunden oder abgewählt: Auswahl dort aufheben
+    } catch(e) {}
+}
+$(function() {
+    $('#hm-ext-close').on('click', homeExtClose);
+    $('#hm-ext-frame').on('load', function() { const w = homeExtWindow(); if(w) w.document.documentElement.classList.toggle('shell-side-no-viewer', !homeExtViewer); });
+});
+
 function homeEmbed(url, title) {
+    if(HOME_EXT_SIDE[url.split('?')[0]] && homeLink && !$('#hm-item').hasClass('hidden')) return homeExtOpen(url, title);
     const full = url + (url.indexOf('?') < 0 ? '?' : '&') + 'theme=' + theme + '&embed=1';
     homeEmbedFrom = $('#hm-item').hasClass('hidden') ? 'start' : 'item';
     $('#hm-empty, #hm-item').addClass('hidden');
@@ -458,7 +506,8 @@ function homeApplyParts() {
             if(parts[part]) on = !!app.shellEmbedState(part);
             else if(part === 'list') on = homeEmbedLists;
             else { on = false; na = true; }
-        } else on = homeParts[part] && !$(this).hasClass('hm-na');
+        } else if(part === 'viewer' && homeExt) on = homeExtViewer;   // Viewer der Erweiterungsspalte
+        else on = homeParts[part] && !$(this).hasClass('hm-na');
         $(this).toggleClass('hm-embed-na', na).attr('aria-disabled', na || $(this).hasClass('hm-na') ? 'true' : null).toggleClass('toggle-on', on).toggleClass('toggle-off', !on).attr('aria-pressed', String(on));
     });
 
@@ -477,9 +526,11 @@ function homeApplyParts() {
     const columns = [];
     $('#hm-cols').children('[data-part]').each(function() {   // der Viewer legt eigene Geschwister an, die zählen nicht
         const part = $(this).attr('data-part');
-        const on   = (homeParts[part] || (part === 'details' && homeDetailsFallback)) && !$(this).hasClass('hm-unused');   // nicht 'hidden': das setzt der Viewer beim Laden selbst
+        let on     = (homeParts[part] || (part === 'details' && homeDetailsFallback)) && !$(this).hasClass('hm-unused');   // nicht 'hidden': das setzt der Viewer beim Laden selbst
+        if(part === 'ext') on = !!homeExt;
+        else if(part === 'viewer' && homeExt) on = false;   // Erweiterungsspalte bringt ihren eigenen Viewer mit
         $(this).toggleClass('off', !on);
-        if(on) columns.push($(this).attr('id') === 'hm-viewer-cell' ? 'minmax(0, 1.4fr)' : 'minmax(0, 1fr)');
+        if(on) columns.push(part === 'ext' ? 'minmax(0, 2.2fr)' : $(this).attr('id') === 'hm-viewer-cell' ? 'minmax(0, 1.4fr)' : 'minmax(0, 1fr)');
     });
     $('#hm-cols').css('grid-template-columns', columns.join(' ')).toggleClass('off', columns.length === 0);
 
@@ -491,6 +542,7 @@ function homeApplyParts() {
 // ---------- Item ----------
 
 function homeOpenItem(link, via) {
+    homeExtClose();
 
     if(isBlank(link) || link === homeLink) return;
 
@@ -718,6 +770,7 @@ function onViewerSelectionChangedDone(viewerInstance, partNumbers) {
 function homeSetSelection(selection) {
     homeSelection = (selection && selection.link) ? { link : selection.link, title : String(selection.title || '').replace(/\s*\[REV:[^\]]*\]$/, '') } : null;
     $('#hm-selection').toggleClass('hidden', !homeSelection);
+    homeExtSelect(homeSelection ? homeSelection.link : null);
     if(!homeSelection) return;
     const label = homeMulti.length > 1 ? homeMulti.length + shellT(' Teile', ' parts') : homeSelection.title;
     $('#hm-sel-title').text(label).attr('title', homeMulti.length > 1 ? homeMulti.map(function(s) { return s.title; }).join('\n') : homeSelection.title);

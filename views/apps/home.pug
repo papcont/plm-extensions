@@ -159,6 +159,14 @@ block body
                         //- Zelle um den Viewer: das Framework legt Lade- und Fehlermeldungen neben #viewer an, sie bleiben so in dieser Spalte
                         .hm-col.surface-level-1.hm-unused#hm-viewer-cell(data-part='viewer')
                             .viewer#viewer
+                        //- Erweiterung als Spalte (embed=side): ihr Viewer und ihre eigenen Bereiche, Stückliste und Details bleiben unsere
+                        .hm-col.surface-level-1.hm-unused#hm-ext-cell(data-part='ext')
+                            .hm-embed-bar
+                                span#hm-ext-title
+                                span.hm-grow
+                                a#hm-ext-tab.hm-link(target='_blank' rel='noopener' data-en='Open in new tab') In neuem Tab öffnen
+                                button#hm-ext-close.hm-link(type='button' aria-label='Erweiterung schließen' data-en-aria-label='Close extension') ×
+                            iframe#hm-ext-frame(title='Erweiterung')
                         .hm-col.surface-level-1.hm-unused#images(data-part='viewer')
                         .hm-col.surface-level-1.hm-unused#bom(data-part='bom')
                         .hm-col.surface-level-1.hm-unused#managed-items(data-part='bom')
