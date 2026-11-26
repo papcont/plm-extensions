@@ -42,6 +42,10 @@ const TOOLS = [
       input_schema : { type : 'object', additionalProperties : false, required : ['link'], properties : { link : linkProp } } },
     { name : 'check_data_quality', description : 'Prüft das Item gegen feste Datenqualitäts-Regeln. Die Befundliste sieht der Nutzer direkt; du erläuterst und priorisierst nur.',
       input_schema : { type : 'object', additionalProperties : false, required : ['link'], properties : { link : linkProp } } },
+    { name : 'explain_problem', description : 'Sammelt, warum ein Schritt an einem Item scheitert oder etwas gesperrt ist: Zustand, Sperren, leere Pflichtfelder, angebotene Schritte, Definition und Skriptauszug des gefragten Schritts (maskiert), dazu erkannte Teile der FM-Meldung. Schreibt nichts.',
+      input_schema : { type : 'object', additionalProperties : false, required : ['link'],
+        properties : { link : linkProp, transition : { type : 'string', maxLength : 200, description : 'Name oder Link des Workflow-Schritts' },
+          status : { type : 'integer', description : 'HTTP-Status der Fehlermeldung' }, message : { type : 'string', maxLength : 2000, description : 'Text der Fehlermeldung aus FM' } } } },
     { name : 'skill_laden', description : 'Lädt die Anleitung eines Skills aus der Liste im System-Prompt. Vor einer Aufgabe, die zu einem Skill passt, zuerst laden.',
       input_schema : { type : 'object', additionalProperties : false, required : ['name'], properties : { name : { type : 'string', maxLength : 63 } } } },
     { name : 'get_file_info', description : 'Liste der Dateien im Kontext dieser Frage: fileId, Name, Typ, Seiten (PDF), Absätze/Tabellen (Word), Blätter (Excel).',
@@ -104,6 +108,9 @@ function checkArgs(name, input) {
             if(f.quellen !== undefined && (!Array.isArray(f.quellen) || f.quellen.length > 5 || f.quellen.some(q => typeof q !== 'object' || q === null || typeof q.fileId !== 'string'))) throw new ToolError('quellen ungültig');
         }
     }
+    if(input.transition !== undefined && (typeof input.transition !== 'string' || !input.transition.trim() || input.transition.length > 200)) throw new ToolError('transition: 1–200 Zeichen');
+    if(input.status !== undefined && (!Number.isInteger(input.status) || input.status < 100 || input.status > 599)) throw new ToolError('status ungültig');
+    if(input.message !== undefined && (typeof input.message !== 'string' || input.message.length > 2000)) throw new ToolError('message: höchstens 2.000 Zeichen');
     if(input.fileId !== undefined && (typeof input.fileId !== 'string' || !/^[a-f0-9]{32}$/.test(input.fileId))) throw new ToolError('fileId ungültig');
     if(input.name !== undefined && (typeof input.name !== 'string' || !/^[a-z0-9-]{1,63}$/.test(input.name))) throw new ToolError('name ungültig');
     if(input.items !== undefined) { if(!Array.isArray(input.items) || input.items.length > 10) throw new ToolError('items: höchstens 10'); input.items.forEach(parseLink); }
@@ -555,7 +562,8 @@ async function probeProposal(ctx, proposal) {
 const RUN = {
     search_items : searchItems, get_item : getItem, get_bom : getBom, get_where_used : getWhereUsed,
     get_change_processes : getChangeProcesses, get_affected_items : getAffectedItems, get_workflow : getWorkflow, get_relationships : getRelationships, get_attachments : getAttachments,
-    get_sourcing : getSourcing, check_data_quality : checkDataQuality, propose_change : proposeChange
+    get_sourcing : getSourcing, check_data_quality : checkDataQuality, propose_change : proposeChange,
+    explain_problem : (ctx, input) => require('./explain').explainProblem(ctx, input)
 };
 
 // Werkzeuge, die einen Reiter des Workspaces lesen: fehlt der Reiter, Hinweis statt FM-Fehler (403 "no access to the given tab")

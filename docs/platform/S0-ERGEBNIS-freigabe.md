@@ -64,7 +64,7 @@ Probe zu `docs/platform/PLAN-freigabe.md` §6 S0. Alle Aufrufe auf contelosuxdem
    - **Umweg ohne Skriptänderung (belegt mit LCO 5, 1033/34458):** „Responsible“ (`IMPLEMENTATION_RESPONSIBLE`) beim Anlegen setzen.
      - Ablauf: Submit to Approvers → Approve → „Upon (final) Approval“ läuft durch, der LCO steht auf Approved und das Teil ist Released A.
      - Danach ist „Close“ (1788) ein eigener Schritt.
-     - In Review ist der Abschnitt gesperrt: Ein späteres Setzen scheitert mit „Could not find section 2327“.
+     - **Korrektur (B10-Test, LCO-000015 = 1033/34460):** „Responsible“ lässt sich auch in Review setzen. Der Abschnitt ist dort nicht gesperrt (`sectionLocked : false`). Mein früherer Fehlschlag „Could not find section 2327“ kam von einem falschen Abschnitts-Link im PATCH: Workspace-Link statt `…/items/<id>/views/1/sections/2327`. Nach dem Setzen ging „Approve“ auf der Startseite durch (Review → Approved).
    - **Aufräumen:** LCO 3 wurde abgebrochen (Cancel, mit Kommentar).
 10. **Direkte Freigabe läuft asynchron:**
     - **Antwort:** „Perform Direct Approval“ (1778) antwortet mit **202** und `location: /api/v3/task-chains/<id>`. Die Kette enthält je Item eine Aufgabe `RELEASE` (mit `transitionId` und `nextReleaseOverrideValue`) und am Ende `WORKFLOW_TRANSITION`.

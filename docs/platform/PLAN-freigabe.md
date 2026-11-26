@@ -124,16 +124,16 @@ Anlass: FM meldet z. B. „There has been a problem running a custom action (Lea
   1. **Zustand und Sperre:** Workflow-Zustand, `itemLocked`, Lebenszyklus, Arbeitsversion.
   2. **Übergänge:** die für die Person angebotenen Übergänge. Fehlt der gewünschte, sagt Harmonia das (Berechtigung oder Zustand).
   3. **Pflichtfelder:** Validatoren `required` gegen die aktuellen Werte, mit Feldnamen und Abschnitt.
-  4. **In diesem Zustand gesperrte Abschnitte:** Abschnitte mit Workflow-Sperre. Die REST-Meldung „Could not find section …“ wird so übersetzt.
+  4. **In diesem Zustand gesperrte Abschnitte:** Abschnitte mit Workflow-Sperre (`sectionLocked`) und Abschnitte, die im Item fehlen (unsichtbar).
   5. **Übergangsdefinition** aus `/api/rest/workflows/<ws>.json`: Bedingungs-, Validierungs- und Aktionsskript-ID, Pflichtkommentar.
   6. **Skriptquelle** dieser Skripte, nur lesend und nur, wenn die Person sie lesen darf (sonst 403 → Erklärung ohne Skript). Schutz der Zugangsdaten:
      - Der Server entfernt vor der Übergabe an das Modell jede Zeile mit Zugangsdaten-Mustern (secret, client id, token, password, authorization, bearer, api key) und ersetzt sie durch `[ausgeblendet]`.
      - Ein Test belegt, dass kein Wert aus der Testkonfiguration im Prompt landet.
   7. **Lebenszyklus-Freischaltung** je Change-Workspace (Übergang `workspaces`). Die Meldung „no lifecycle transitions are available“ wird so übersetzt.
 - **Muster für bekannte Meldungen** (Handpflege in `harmonia/wissen/<mandant>.md`, je Eintrag Meldung, Ursache, Beleg und Abhilfe), zuerst die aus S0:
-  - „Expected: [APPROVED]“ beim LCO-„Approve“: Das Skript schaltet in einem Lauf „Upon (final) Approval“ und „Close“. Tritt auf, wenn „Responsible“ leer ist; Abhilfe: „Responsible“ vor „Submit to Approvers“ setzen.
+  - „Expected: [APPROVED]“ beim LCO-„Approve“: Das Skript schaltet in einem Lauf „Upon (final) Approval“ und „Close“. Tritt auf, wenn „Responsible“ leer ist; Abhilfe: „Responsible“ setzen (auch in Review möglich), dann erneut „Approve“.
   - „not a working version“: Der Link zeigt auf eine freigegebene Revision. Die Arbeitsversion steht in `/versions`.
-  - „Could not find section“: Der Abschnitt ist in diesem Zustand gesperrt.
+  - „Could not find section“: Der Aufruf nennt den Abschnitt nicht mit dem Link am Item, oder der Abschnitt ist im aktuellen Zustand unsichtbar. Ob er gesperrt ist, zeigt `sectionLocked`.
   - 412: Jemand hat das Item inzwischen geändert.
 - **Antwortform:** Ursache in einem Satz, Beleg (Feld, Zustand, Skriptzeile mit Nummer), Abhilfe als konkrete Schritte, dazu ein Vorschlag mit Klick, wo möglich (z. B. Feld setzen über `propose_change`). Harmonia trennt „belegt“ von „vermutet“. Die Fehlerreferenz (z. B. 1057) kann sie nicht auflösen, weil das Server-Log von Autodesk nicht abrufbar ist, und sagt das.
 - **Skill** `harmonia/skills/fehler-erklaeren.md` (Werkzeuge `get_item`, `explain_problem`, `propose_change`). Er ist für alle Workspaces freigegeben, nicht nur für Freigaben.

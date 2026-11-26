@@ -508,10 +508,46 @@ function homeInsertDetails(link, edit) {
         submitEdit(link, settings.details.sections, $('#details-content'), function(response) {
             $('#overlay').hide();
             if(homeLink !== link) return;
-            if(response && response.error) { showErrorMessage('Speichern nicht möglich', response.message || 'Fusion Manage hat abgelehnt'); return; }
+            if(response && response.error) {
+                const message = homeFmMessage(response);
+                showErrorMessage('Speichern nicht möglich', message || 'Fusion Manage hat abgelehnt');
+                homeAddWhy({ link : link, action : 'Speichern der Details', status : response.status, message : message });
+                return;
+            }
             homeInsertDetails(link, false);
         });
     });
+}
+
+// ---------- Fehler erklären (PLAN-freigabe.md B10) ----------
+
+// Meldungstext aus einer /plm-Antwort: FM liefert message (allgemein) und errorMessage (Ursache) getrennt
+function homeFmMessage(response) {
+    const data = (response && response.data) || {};
+    const parts = [data.message, data.errorMessage, response && response.message].filter(function(s) { return typeof s === 'string' && s.trim(); });
+    return [...new Set(parts)].join(' ').slice(0, 1500);
+}
+
+// Hinweis im Harmonia-Verlauf: "<Schritt> fehlgeschlagen … [Warum?]"; Klick fragt Harmonia mit Item, Schritt und Meldung
+function homeAddWhy(info) {
+    const box = $('<div class="hm-why" role="status"></div>').appendTo('#hm-log');
+    $('<span></span>').appendTo(box).text('„' + info.action + '“ fehlgeschlagen' + (info.message ? ': ' + info.message.slice(0, 160) + (info.message.length > 160 ? ' …' : '') : ''));
+    $('<button type="button" class="hm-why-ask"></button>').appendTo(box).text('Warum?').click(function() {
+        const lines = ['Warum ist „' + info.action + '“ an ' + info.link + ' fehlgeschlagen? Erkläre Ursache, Beleg und Abhilfe.'];
+        if(info.transition) lines.push('Workflow-Schritt: ' + info.transition);
+        if(info.status)     lines.push('HTTP-Status: ' + info.status);
+        if(info.message)    lines.push('Meldung von Fusion Manage: ' + info.message);
+        homeAsk(lines.join('\n'));
+    });
+    $('#hm-log').scrollTop($('#hm-log')[0].scrollHeight);
+}
+
+// Hook des Frameworks nach einem Workflow-Schritt (contents/item.js clickWorkflowAction)
+function clickWorkflowActionDone(link, transition, response) {
+    if(!response || !response.error) return;
+    const step = (response.params && response.params.transition) || '';
+    const name = $('#hm-workflow-actions option').filter(function() { return $(this).val() === step; }).first().text() || 'Workflow-Schritt';
+    homeAddWhy({ link : (response.params && response.params.link) || link, action : name, transition : step, status : response.status, message : homeFmMessage(response) });
 }
 
 function homeSetBookmark(on, error) {
@@ -667,7 +703,7 @@ function homeAgentEvents() {
         const reset  = function() {
             $.post('/agent/reset').done(function(r, text, xhr) {
                 if(xhr.status === 202) { button.text('wird zurückgesetzt …'); setTimeout(reset, 3000); return; }
-                $('#hm-log').children('.hm-msg, .hm-acard, .hm-step, .hm-error, .hm-note').remove();
+                $('#hm-log').children('.hm-msg, .hm-acard, .hm-step, .hm-error, .hm-note, .hm-why').remove();
                 homeCtx.files = []; homeCtx.items = []; homeCtx.open = true; homeRenderContext();
                 done();
                 homeLoadOpenOps();

@@ -273,3 +273,9 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 .hm-opstatus > div { flex-basis : 100%; }
 .hm-itemlink { color : var(--c-accent); cursor : pointer; text-decoration : underline; text-underline-offset : 2px; }
 .hm-itemlink:hover { text-decoration-thickness : 2px; }
+
+/* Fehler erklären (PLAN-freigabe.md B10): Hinweis im Verlauf mit "Warum?" */
+.hm-why { align-items : baseline; background : var(--c-signal-bg); border-radius : var(--c-radius-surface); color : var(--c-ink); display : flex; flex-wrap : wrap; font-size : 13px; gap : 6px 10px; overflow-wrap : anywhere; padding : 8px 10px; }
+.hm-why span { flex : 1 1 200px; }
+.hm-why-ask { background : var(--c-paper); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); color : var(--c-ink); cursor : pointer; font : inherit; height : 26px; padding : 0 12px; }
+.hm-why-ask:focus-visible { outline : 2px solid var(--c-accent); outline-offset : 1px; }
