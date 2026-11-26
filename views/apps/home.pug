@@ -164,6 +164,9 @@ block body
                 //- Gedächtnis je Nutzer (26.11.2026): Notizen, die Harmonia bei jeder Frage kennt; nur vom Nutzer bestätigt
                 #hm-mem-panel.hm-side-panel.hidden(role='dialog' aria-labelledby='hm-mem-h')
                     h3#hm-mem-h(data-en='What Harmonia knows about you') Was Harmonia über Sie weiß
+                    label.hm-mem-switch
+                        input#hm-mem-on(type='checkbox' role='switch')
+                        span(data-en='Use memory') Gedächtnis verwenden
                     ul#hm-mem-list
                     .hm-mem-add
                         label.hm-sr(for='hm-mem-input' data-en='New note') Neue Notiz
@@ -173,7 +176,7 @@ block body
                     .hm-key-actions
                         span.hm-grow
                         button#hm-mem-close.hm-link(type='button' data-en='Close') Schließen
-                    p.hm-note.hm-key-info(data-en='Harmonia only remembers what you confirm. Notes are stored per user on the server of this tenant, never passwords or keys. Delete them here at any time.') Harmonia merkt sich nur, was Sie bestätigen. Die Notizen liegen je Nutzer auf dem Server dieses Mandanten, nie Passwörter oder Schlüssel. Hier jederzeit löschbar.
+                    p.hm-note.hm-key-info(data-en='Only you see your notes. Harmonia receives them with your questions to the AI model. They are stored encrypted on the Contelos server, not in Fusion Manage; Fusion Manage administrators have no access. Notes are not evaluated. Switching off does not delete them; delete them here at any time.') Ihre Notizen sehen nur Sie. Harmonia bekommt sie mit Ihren Fragen an das KI-Modell. Sie liegen verschlüsselt auf dem Server von Contelos, nicht in Fusion Manage; Administratoren von Fusion Manage haben keinen Zugriff. Die Notizen werden nicht ausgewertet. Ausschalten löscht sie nicht, löschen geht hier jederzeit.
                 //- Eigener API-Schlüssel (26.11.2026): liegt nur im Arbeitsspeicher des Servers, je Sitzung, wird nie wieder angezeigt
                 #hm-key-panel.hidden(role='dialog' aria-labelledby='hm-key-h')
                     h3#hm-key-h(data-en='Own API key') Eigener API-Schlüssel

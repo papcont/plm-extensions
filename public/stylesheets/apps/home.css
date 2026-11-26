@@ -515,3 +515,14 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 .hm-plus:hover { border-color : var(--c-accent); color : var(--c-accent); }
 /* Eingabefeld höher, damit mehr Text sichtbar ist (26.11.2026) */
 #hm-input { min-height : 88px; }
+/* Karussell-Kacheln: Vorschau mit kurzen Angaben statt Bild */
+#hm-preview.hm-preview-facts { width : 232px; }
+#hm-preview.hm-preview-facts img { display : none; }
+#hm-preview.hm-preview-facts span { font-weight : 600; margin : 0 0 6px; white-space : normal; }
+#hm-preview dl { display : grid; font-size : 12px; gap : 3px 10px; grid-template-columns : auto minmax(0, 1fr); margin : 0; }
+#hm-preview dt { color : var(--c-faint); }
+#hm-preview dd { color : var(--c-ink); margin : 0; overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
+
+/* Gedächtnis-Schalter */
+.hm-mem-switch { align-items : center; color : var(--c-ink); cursor : pointer; display : flex; font-size : 12px; gap : 8px; }
+.hm-mem-switch input { accent-color : var(--c-accent); height : 14px; margin : 0; width : 14px; }

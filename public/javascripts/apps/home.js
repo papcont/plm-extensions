@@ -812,6 +812,18 @@ function homeHoverPreview() {
         clearTimeout(timer);
         timer = setTimeout(function() {
             current = link;
+            // Karussell: Bild ist schon in der Kachel, deshalb kurze Angaben statt Bild (Design-Review 26.11.2026)
+            if(tile.closest('.hm-carousel').length) return homeTileFacts(link).then(function(facts) {
+                if(current !== link || !facts.length) return;
+                const r = tile[0].getBoundingClientRect();
+                box.addClass('hm-preview-facts').find('img').attr('src', '');
+                box.find('span').text(tile.attr('title') || '');
+                box.find('dl').remove();
+                const dl = $('<dl></dl>').appendTo(box);
+                for(const f of facts) { $('<dt></dt>').text(f[0]).appendTo(dl); $('<dd></dd>').text(f[1]).appendTo(dl); }
+                box.css({ left : Math.min(r.right + 8, window.innerWidth - 248), top : Math.max(8, Math.min(r.top, window.innerHeight - 200)) }).removeClass('hidden');
+            });
+            box.removeClass('hm-preview-facts').find('dl').remove();
             homeItemImage(link).then(function(url) {
                 if(current !== link || !url) return;
                 const r = tile[0].getBoundingClientRect();
@@ -822,6 +834,28 @@ function homeHoverPreview() {
         }, 350);
     }).on('mouseleave', '#hm-list .tile[data-link], .hm-carousel .hm-tile[data-link]', hide);
     $(document).on('scroll click', hide);
+}
+
+// Kurze Angaben zu einem Item aus einem einzigen Abruf (Status, Lebenszyklus, Version, Stückliste, Verwendung)
+const homeFactsCache = new Map();
+function homeTileFacts(link) {
+    if(homeFactsCache.has(link)) return homeFactsCache.get(link);
+    const p = new Promise(function(resolve) {
+        $.get('/plm/details', { link : link, useCache : true }).done(function(response) {
+            const d = (response && !response.error && response.data) || {};
+            const facts = [];
+            if(d.currentState && d.currentState.title) facts.push([shellT('Status', 'Status'), d.currentState.title]);
+            if(d.lifecycle && d.lifecycle.title) facts.push([shellT('Lebenszyklus', 'Lifecycle'), d.lifecycle.title]);
+            if(d.workingVersion !== undefined) facts.push([shellT('Version', 'Version'), d.workingVersion ? shellT('Arbeitsversion', 'Working version') : d.latestRelease ? shellT('Neueste Freigabe', 'Latest release') : shellT('Ältere Freigabe', 'Older release')]);
+            if(d.nestedBom && d.nestedBom.count) facts.push([shellT('Stückliste', 'BOM'), d.nestedBom.count + shellT(' Positionen', ' items')]);
+            const used = d.whereUsed && d.whereUsed.count && d.whereUsed.count.value;
+            if(used) facts.push([shellT('Verwendet in', 'Used in'), used + shellT(' Baugruppen', ' assemblies')]);
+            if(d.itemLocked) facts.push([shellT('Sperre', 'Lock'), shellT('gesperrt', 'locked')]);
+            resolve(facts);
+        }).fail(function() { resolve([]); });
+    });
+    homeFactsCache.set(link, p);
+    return p;
 }
 
 // ---------- Fehler erklären (PLAN-freigabe.md B10) ----------
@@ -1575,6 +1609,9 @@ function homeMemCall(method, url, body) {
         .then(function(r) { return r.json().then(function(d) { if(!r.ok) throw new Error(d.error || ('Fehler ' + r.status)); return d; }); });
 }
 function homeMemRender(data) {
+    const on = !!(data && data.enabled);
+    $('#hm-mem-on').prop('checked', on);
+    $('.hm-mem-add').toggle(on);
     const list = $('#hm-mem-list').empty();
     const notes = (data && data.notes) || [];
     for(const n of notes) {
@@ -1584,7 +1621,7 @@ function homeMemRender(data) {
             .on('click', function() { homeMemCall('DELETE', '/agent/memory/' + encodeURIComponent(n.id)).then(homeMemRender).catch(function(e) { $('#hm-mem-status').text(e.message); }); });
     }
     if(!notes.length) $('<li class="hm-note"></li>').text(shellT('Noch nichts gemerkt.', 'Nothing remembered yet.')).appendTo(list);
-    $('#hm-mem').text(shellT('Gedächtnis', 'Memory') + (notes.length ? ' · ' + notes.length : ''));
+    $('#hm-mem').text(shellT('Gedächtnis', 'Memory') + (on ? (notes.length ? ' · ' + notes.length : '') : shellT(' (aus)', ' (off)')));
 }
 function homeMemOpen() {
     $('#hm-key-panel').addClass('hidden'); $('#hm-key').attr('aria-expanded', 'false');
@@ -1635,6 +1672,14 @@ $(function() {
         if(!text) return;
         homeMemCall('POST', '/agent/memory', { text : text }).then(function(d) { $('#hm-mem-input').val(''); $('#hm-mem-status').text(''); homeMemRender(d); })
             .catch(function(e) { $('#hm-mem-status').text(e.message); });
+    });
+    $('#hm-mem-on').on('change', function() {
+        const on = $(this).is(':checked');
+        homeMemCall('POST', '/agent/memory/enabled', { enabled : on }).then(function(d) {
+            homeMemRender(d);
+            $('#hm-mem-status').text(on ? shellT('Gedächtnis ist an. Harmonia liest Ihre Notizen bei jeder Frage mit.', 'Memory is on. Harmonia reads your notes with every question.')
+                                        : shellT('Gedächtnis ist aus. Ihre Notizen bleiben gespeichert, Harmonia liest sie nicht.', 'Memory is off. Your notes stay stored; Harmonia does not read them.'));
+        }).catch(function(e) { $('#hm-mem-status').text(e.message); $('#hm-mem-on').prop('checked', !on); });
     });
     // Schlüssel- und Gedächtnis-Bereich nie gleichzeitig offen
     $('#hm-key').on('click', function() { if(!$('#hm-mem-panel').hasClass('hidden')) { $('#hm-mem-panel').addClass('hidden'); $('#hm-mem').attr('aria-expanded', 'false'); } });
