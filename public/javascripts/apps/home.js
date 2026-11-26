@@ -1740,8 +1740,10 @@ const HOME_BLOCKS = {
     apps    : { de : 'Erweiterungen'               , en : 'Extensions'              , sizes : ['L', 'M'] },
     view    : { de : 'Ansicht eines Arbeitsbereichs', en : 'Workspace view'         , sizes : ['M', 'L'], multi : true },
     report  : { de : 'Bericht oder Diagramm'       , en : 'Report or chart'         , sizes : ['M', 'L'], multi : true },
-    note    : { de : 'Notiz'                       , en : 'Note'                    , sizes : ['M', 'L'], multi : true }
+    note    : { de : 'Notiz'                       , en : 'Note'                    , sizes : ['M', 'L'], multi : true },
+    kpi     : { de : 'Kennzahl'                    , en : 'Key figure'              , sizes : ['S', 'M'], multi : true }
 };
+const HOME_UNITS = { S : 1, M : 2, L : 4 };   // Breite in Vierteln einer Zeile
 let homeLayout = null, homeLayoutBefore = null, homeChartLib = null;
 
 const homeBlockKey = function(b) { return b.uid || b.id; };
@@ -1776,6 +1778,19 @@ function homeBlockBuild(b) {
         }).fail(function() { body.empty(); $('<p class="hm-note"></p>').text(shellT('Ansicht nicht lesbar', 'View not readable')).appendTo(body); });
         return el;
     }
+    if(b.id === 'kpi') {
+        // Kennzahl: Anzahl der Einträge einer gespeicherten Ansicht; ab dem Grenzwert rot (Rot nur für "jetzt handeln")
+        el.addClass('hm-kpi');
+        const value = $('<div class="hm-kpi-value"></div>').text('…').appendTo(body);
+        if(Number.isInteger(b.cfg.limit)) $('<div class="hm-note"></div>').text(shellT('Rot ab ', 'Red from ') + b.cfg.limit).appendTo(body);
+        $.get('/plm/tableau-data', { link : '/api/v3/workspaces/' + b.cfg.wsId + '/tableaus/' + b.cfg.viewId, size : 1 }).done(function(r) {
+            const total = r && !r.error && r.data ? r.data.total : undefined;
+            value.text(total === undefined ? '–' : Number(total).toLocaleString(shellLang() === 'en' ? 'en' : 'de'))
+                 .toggleClass('hm-kpi-alarm', Number.isInteger(b.cfg.limit) && total >= b.cfg.limit)
+                 .attr('title', total === undefined ? shellT('Ansicht nicht lesbar', 'View not readable') : '');
+        }).fail(function() { value.text('–'); });
+        return el;
+    }
     if(b.id === 'report') {
         const id = 'hm-report-' + b.uid;
         $('<div class="hm-block-report"></div>').attr('id', id).appendTo(body);
@@ -1793,18 +1808,23 @@ function homeApplyLayout(blocks) {
     const keys = blocks.map(homeBlockKey);
     $('[data-block]').each(function() {
         const el = $(this), key = el.attr('data-block');
-        el.removeClass('hm-size-M hm-size-L').find('.hm-block-tools').remove();
+        el.removeClass('hm-size-S hm-size-M hm-size-L').find('.hm-block-tools').remove();
         if(el.hasClass('hm-block-dyn') && !keys.includes(key)) el.remove(); else el.appendTo(off);
     });
     empty.children('.hm-brief-grid').remove();
-    let row = null;
+    // Zeilen aus Vierteln: S = 1, M = 2, L = 4; eine nicht volle Zeile verteilt sich auf die ganze Breite
+    let row = null, used = 0;
+    const closeRow = function() { if(row) row.css('grid-template-columns', 'repeat(' + used + ', minmax(0, 1fr))'); row = null; used = 0; };
     for(const b of blocks) {
         const el = (HOME_BLOCKS[b.id].multi ? homeBlockBuild(b) : homeBlockEl(b.id)).addClass('hm-size-' + b.size);
-        if(b.size === 'M') {
-            if(!row || row.children().length >= 2) row = $('<div class="hm-brief-grid"></div>').insertBefore(anchor);
-            el.appendTo(row);
-        } else { row = null; el.insertBefore(anchor); }
+        const units = HOME_UNITS[b.size] || 4;
+        if(units === 4) { closeRow(); el.css('grid-column', '').insertBefore(anchor); continue; }
+        if(row && used + units > 4) closeRow();
+        if(!row) row = $('<div class="hm-brief-grid hm-row"></div>').insertBefore(anchor);
+        el.css('grid-column', 'span ' + units).appendTo(row);
+        used += units;
     }
+    closeRow();
     if(empty.hasClass('hm-editing')) homeEditDecorate();
     homeBalanceChips();
 }
@@ -1827,7 +1847,9 @@ function homeEditDecorate(focus) {
         };
         btn('up', '↑', shellT('Nach oben', 'Move up'), i === 0);
         btn('down', '↓', shellT('Nach unten', 'Move down'), i === homeLayout.length - 1);
-        if(HOME_BLOCKS[b.id].sizes.length > 1) btn('size', b.size === 'M' ? shellT('Ganz', 'Full') : shellT('Halb', 'Half'), b.size === 'M' ? shellT('Volle Breite', 'Full width') : shellT('Halbe Breite', 'Half width'));
+        const sizes = HOME_BLOCKS[b.id].sizes, next = sizes[(sizes.indexOf(b.size) + 1) % sizes.length];
+        const sizeName = { S : shellT('Viertel', 'Quarter'), M : shellT('Halb', 'Half'), L : shellT('Ganz', 'Full') };
+        if(sizes.length > 1) btn('size', sizeName[next], shellT('Breite: ', 'Width: ') + sizeName[next]);
         btn('remove', '✕', shellT('Entfernen', 'Remove'));
     });
     if(focus) { const f = $('.hm-block-tools button[data-act="' + focus.act + '"][data-id="' + focus.id + '"]'); (f.length && !f.prop('disabled') ? f : $('.hm-block-tools button[data-id="' + focus.id + '"]').not(':disabled').first()).trigger('focus'); }
@@ -1862,7 +1884,7 @@ function homeEditConfig(type) {
         ok.on('click', function() { done({ reportId : Number(sel.val()), title : sel.find('option:selected').text().replace(/ \((Diagramm|chart)\)$/, '').slice(0, 120) }); });
         box.append(ok, cancel); sel.trigger('focus'); return;
     }
-    // Ansicht: erst Arbeitsbereich, dann gespeicherte Ansicht
+    // Ansicht und Kennzahl: erst Arbeitsbereich, dann gespeicherte Ansicht (Kennzahl zusätzlich "Rot ab")
     const ws = $('<select></select>').attr('aria-label', shellT('Arbeitsbereich', 'Workspace')).append($('<option value=""></option>').text(shellT('Arbeitsbereiche werden geladen …', 'Loading workspaces …'))).appendTo(box);
     const view = $('<select disabled></select>').attr('aria-label', shellT('Ansicht', 'View')).append($('<option value=""></option>').text(shellT('Ansicht wählen …', 'Choose view …'))).appendTo(box);
     $.get('/plm/workspaces', { useCache : true }).done(function(r) {
@@ -1882,7 +1904,12 @@ function homeEditConfig(type) {
         });
     });
     view.on('change', function() { ok.prop('disabled', !view.val()); });
-    ok.on('click', function() { done({ wsId : Number(ws.val()), viewId : Number(view.val()), title : (ws.find('option:selected').text() + ': ' + view.find('option:selected').text()).slice(0, 120) }); });
+    const limit = type === 'kpi' ? $('<input type="number" min="0" step="1">').attr({ 'aria-label' : shellT('Rot ab (optional)', 'Red from (optional)'), placeholder : shellT('Rot ab (optional)', 'Red from (optional)') }).appendTo(box) : null;
+    ok.on('click', function() {
+        const cfg = { wsId : Number(ws.val()), viewId : Number(view.val()), title : (type === 'kpi' ? view.find('option:selected').text() : ws.find('option:selected').text() + ': ' + view.find('option:selected').text()).slice(0, 120) };
+        if(limit && limit.val() !== '' && Number.isInteger(Number(limit.val())) && Number(limit.val()) >= 0) cfg.limit = Number(limit.val());
+        done(cfg);
+    });
     box.append(ok, cancel); ws.trigger('focus');
 }
 
@@ -1918,7 +1945,11 @@ $(function() {
         const name = homeBlockName(homeLayout[i]);
         if(act === 'up' && i > 0) { homeLayout.splice(i - 1, 0, homeLayout.splice(i, 1)[0]); homeEditSay(name + shellT(' nach oben verschoben', ' moved up')); }
         if(act === 'down' && i < homeLayout.length - 1) { homeLayout.splice(i + 1, 0, homeLayout.splice(i, 1)[0]); homeEditSay(name + shellT(' nach unten verschoben', ' moved down')); }
-        if(act === 'size') { homeLayout[i].size = homeLayout[i].size === 'M' ? 'L' : 'M'; homeEditSay(name + (homeLayout[i].size === 'M' ? shellT(': halbe Breite', ': half width') : shellT(': volle Breite', ': full width'))); }
+        if(act === 'size') {
+            const sizes = HOME_BLOCKS[homeLayout[i].id].sizes;
+            homeLayout[i].size = sizes[(sizes.indexOf(homeLayout[i].size) + 1) % sizes.length];
+            homeEditSay(name + ': ' + ({ S : shellT('Viertelbreite', 'quarter width'), M : shellT('halbe Breite', 'half width'), L : shellT('volle Breite', 'full width') })[homeLayout[i].size]);
+        }
         if(act === 'remove') { homeLayout.splice(i, 1); homeEditSay(name + shellT(' entfernt', ' removed')); }
         homeApplyLayout(homeLayout);
         homeEditDecorate(act === 'remove' ? null : { act : act, id : key });

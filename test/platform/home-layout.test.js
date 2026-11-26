@@ -42,3 +42,15 @@ test('Startseiten-Layout Stufe 3: Ansicht, Bericht, Notiz mehrfach, nur mit gül
     assert.throws(() => layout.validate([{ id : 'note', uid : 'note-aaa111', cfg : { text : 'a' } }, { id : 'note', uid : 'note-aaa111', cfg : { text : 'b' } }]), /doppelt/);
     assert.throws(() => layout.validate([{ id : 'report', uid : 'view-abc123', cfg : { reportId : 1 } }]), /Kennung/);
 });
+
+test('Startseiten-Layout: Kennzahl mit Viertelbreite und optionalem Grenzwert', function() {
+    const ok = layout.validate([
+        { id : 'kpi', uid : 'kpi-abc123', cfg : { wsId : 82, viewId : 1764, title : 'Offene PR', limit : 50 } },
+        { id : 'kpi', uid : 'kpi-def456', size : 'M', cfg : { wsId : 82, viewId : 1764 } }
+    ]);
+    assert.deepStrictEqual(ok[0], { id : 'kpi', uid : 'kpi-abc123', size : 'S', cfg : { wsId : 82, viewId : 1764, title : 'Offene PR', limit : 50 } });
+    assert.strictEqual(ok[1].cfg.limit, undefined);
+    assert.throws(() => layout.validate([{ id : 'kpi', uid : 'kpi-abc123', size : 'L', cfg : { wsId : 82, viewId : 1 } }]), /Größe/);
+    assert.throws(() => layout.validate([{ id : 'kpi', uid : 'kpi-abc123', cfg : { wsId : 82, viewId : 1, limit : -1 } }]), /Einstellungen/);
+    assert.throws(() => layout.validate([{ id : 'urgent', size : 'S' }]), /Größe/);
+});

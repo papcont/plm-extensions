@@ -8,7 +8,7 @@ const dataStore = require('../lib/data-store');
 
 const AREA = 'home-layouts';
 
-// Erlaubte Größen je Baustein, erste = Vorgabe
+// Erlaubte Größen je Baustein, erste = Vorgabe; S = Viertel, M = Hälfte, L = volle Breite
 const BLOCKS = {
     facts   : ['L'],
     urgent  : ['M', 'L'],
@@ -17,7 +17,8 @@ const BLOCKS = {
     apps    : ['L', 'M'],
     view    : ['M', 'L'],     // Stufe 3: gespeicherte Ansicht eines Arbeitsbereichs (mehrfach)
     report  : ['M', 'L'],     // Stufe 3: Bericht/Diagramm aus Fusion Manage (mehrfach)
-    note    : ['M', 'L']      // Stufe 3: eigene Notiz (mehrfach)
+    note    : ['M', 'L'],     // Stufe 3: eigene Notiz (mehrfach)
+    kpi     : ['S', 'M']      // Stufe 3: Kennzahl = Anzahl der Einträge einer Ansicht, S = Viertelbreite (mehrfach)
 };
 
 // Bausteine mit Einstellungen, mehrfach erlaubt (eindeutig über uid); Prüfung der Einstellungen, Unbekanntes fällt weg
@@ -26,7 +27,9 @@ const numId = (v) => Number.isInteger(v) && v > 0 && v < 1e9;
 const CONFIG = {
     view   : (c) => numId(c.wsId) && numId(c.viewId) && text(c.title || '', 120) ? { wsId : c.wsId, viewId : c.viewId, title : c.title || '' } : null,
     report : (c) => numId(c.reportId) && text(c.title || '', 120) ? { reportId : c.reportId, title : c.title || '' } : null,
-    note   : (c) => text(c.text, 1000) && c.text.trim() ? { text : c.text } : null
+    note   : (c) => text(c.text, 1000) && c.text.trim() ? { text : c.text } : null,
+    kpi    : (c) => numId(c.wsId) && numId(c.viewId) && text(c.title || '', 120) && (c.limit === undefined || c.limit === null || (Number.isInteger(c.limit) && c.limit >= 0 && c.limit < 1e9))
+                    ? Object.assign({ wsId : c.wsId, viewId : c.viewId, title : c.title || '' }, Number.isInteger(c.limit) ? { limit : c.limit } : {}) : null
 };
 
 const STANDARD = [

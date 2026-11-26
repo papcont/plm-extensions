@@ -604,3 +604,13 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 #hm-edit-config.hidden { display : none; }
 #hm-edit-config select, #hm-edit-config textarea { background : var(--c-canvas); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); color : var(--c-ink); font : inherit; min-height : 26px; padding : 0 6px; }
 #hm-edit-config textarea { flex : 1 1 320px; padding : 4px 6px; }
+
+/* Zeilen aus Vierteln (S/M/L) und Kennzahl-Baustein */
+#hm-empty > .hm-brief-grid.hm-row { display : grid; gap : 12px; }
+.hm-kpi .hm-block-body { align-items : baseline; display : flex; flex-wrap : wrap; gap : 4px 10px; }
+.hm-kpi-value { color : var(--c-ink); font-size : 30px; font-variant-numeric : tabular-nums; font-weight : 300; line-height : 1.1; }
+.hm-kpi-value.hm-kpi-alarm { color : var(--c-signal); font-weight : 400; }
+#hm-edit-config input[type=number] { background : var(--c-canvas); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); color : var(--c-ink); font : inherit; height : 26px; padding : 0 6px; width : 130px; }
+/* Scrollbalken am rechten Rand des mittleren Bereichs: Startseite volle Breite, Inhalt über Innenabstand mittig (max. 1044 px) */
+#hm-empty { margin : 0; max-width : none; padding-left : max(28px, calc((100% - 1044px) / 2)); padding-right : max(28px, calc((100% - 1044px) / 2)); }
+.hm-kpi .hm-block-body { overflow : visible; }
