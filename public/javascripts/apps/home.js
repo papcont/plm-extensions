@@ -980,12 +980,19 @@ function homeConfirmTransition(elemSelect, params) {
             $.ajax({ url : '/agent/suggest-comment', method : 'POST', contentType : 'application/json', data : JSON.stringify({
                 link : elemSelect.attr('data-link'), transition : elemSelect.val(), name : name, lang : shellLang(), draft : comment.val(),
                 issues : issues.map(function(p) { return p.meldung; }) }) })
-                .done(function(r) { if(r && r.comment) comment.val(r.comment).addClass('hm-prefilled').attr('title', shellT('Von Harmonia vorgeschlagen – bitte prüfen', 'Suggested by Harmonia – please check')).trigger('focus'); })
+                .done(function(r) { if(r && r.comment) comment.val(r.comment).trigger('input').addClass('hm-prefilled').attr('title', shellT('Von Harmonia vorgeschlagen – bitte prüfen', 'Suggested by Harmonia – please check')).trigger('focus'); })
                 .fail(function(x) { comment.attr('placeholder', (x.responseJSON && x.responseJSON.error) || shellT('Vorschlag nicht möglich', 'No suggestion possible')); })
                 .always(function() { button.prop('disabled', false).text(shellT('✦ Vorschlag', '✦ Suggest')); });
         });
     const elemKeep = $('<button type="button" class="hm-keep"></button>').appendTo(elemBar).text(shellT('Abbrechen', 'Cancel')).click(reset);
-    $('<button type="button" class="hm-go"></button>').appendTo(elemBar).text(shellT('Ausführen', 'Run')).click(function() {
+    const elemRun = $('<button type="button" class="hm-go"></button>').appendTo(elemBar).text(shellT('Ausführen', 'Run'));
+    // Pflichtkommentar laut Workflow-Definition (Vorausschau): ohne Text lehnt Fusion Manage den Schritt ab, deshalb erst danach ausführbar
+    if(step && step.kommentar === 'REQUIRED') {
+        comment.attr({ placeholder : shellT('Kommentar (Pflicht)', 'Comment (required)'), 'aria-required' : 'true' });
+        const check = function() { elemRun.prop('disabled', !comment.val().trim()).attr('title', comment.val().trim() ? '' : shellT('Dieser Schritt braucht einen Kommentar.', 'This step needs a comment.')); };
+        comment.on('input', check); check();
+    }
+    elemRun.click(function() {
         const text = comment.val().trim();
         elemBar.addClass('hidden').empty();
         elemSelect.prop('disabled', false);
@@ -1021,7 +1028,7 @@ function homeLoadReadiness(link) {
         if(!open.length && !r.hinweise.length) return;
         $('<button type="button" id="hm-ready" class="hm-link"></button>').insertAfter('#hm-workflow-actions').toggleClass('fails', fails)
             .text(open.length ? '⚠ ' + open.length + (open.length === 1 ? shellT(' Hinweis', ' note') : shellT(' Hinweise', ' notes')) : 'ⓘ')
-            .attr({ title : shellT('Was die nächsten Schritte brauchen', 'What the next steps need'), 'aria-expanded' : 'false', 'aria-controls' : 'hm-ready-list' })
+            .attr({ 'data-tip' : shellT('Prüft vor dem Schritt feste Muster aus Workflow und Skripten, mit deinen Rechten. „Nicht automatisch prüfbar“ heißt: Das Skript ist zu verschachtelt, nicht, dass etwas fehlt.', 'Checks fixed patterns from workflow and scripts before the step, with your rights. “Not automatically checkable” means the script is too nested, not that something is missing.'), 'aria-label' : shellT('Was die nächsten Schritte brauchen', 'What the next steps need'), 'aria-expanded' : 'false', 'aria-controls' : 'hm-ready-list' })
             .click(function() { homeShowReadiness(); });
     });
 }
@@ -1381,6 +1388,18 @@ function homeAppendLinks(elem, text) {
     elem.append(document.createTextNode(text.slice(last)));
 }
 
+// Ein Satz je Datenqualitätsregel (Tooltip auf der Regelbezeichnung in der Karte)
+const HOME_RULE_TIPS = {
+    R1 : 'Pflichtfelder laut Arbeitsbereich müssen gefüllt sein, sonst scheitern Anlegen oder spätere Workflow-Schritte.',
+    R2 : 'Baugruppen brauchen ein darstellbares Modell (Viewable), damit Stückliste und 3D-Ansicht zusammenpassen.',
+    R3 : 'Kaufteile brauchen einen Lieferanten oder ein Herstellerteil, sonst kann der Einkauf nicht bestellen.',
+    R4 : 'Nicht klassifizierte Items findet man über Klassen und Merkmale nicht wieder; Dubletten entstehen leichter.',
+    R5 : 'Ein freigegebenes Item darf keine unfreigegebenen Positionen haben, sonst ist die Freigabe nicht belastbar.',
+    R6 : 'Change-Prozesse, die über 30 Tage nicht bewegt wurden, blockieren oft Freigaben und sollten geprüft werden.',
+    R7 : 'Ohne Beschreibung ist das Item in Suche, Stückliste und Einkauf schwer zu verstehen.',
+    R8 : 'Vorausschau: Was der nächste Workflow-Schritt braucht (Felder, Freigaben), damit er nicht scheitert.'
+};
+
 function homeAddFindings(result) {
 
     const card = $('<section class="hm-acard hm-findings"></section>').appendTo('#hm-log');
@@ -1392,7 +1411,7 @@ function homeAddFindings(result) {
     for(let r of result.results || []) {
         const li = $('<li></li>').addClass('hm-status-' + r.status).addClass('hm-sev-' + r.severity).appendTo(list);
         $('<span class="hm-badge"></span>').text(labels[r.status] || r.status).appendTo(li);
-        $('<span class="hm-rule"></span>').text(r.id + ' ' + r.rule).appendTo(li);
+        $('<span class="hm-rule"></span>').text(r.id + ' ' + r.rule).appendTo(li).attr({ 'data-tip' : HOME_RULE_TIPS[r.id] || '', tabindex : HOME_RULE_TIPS[r.id] ? 0 : null });
         $('<span class="hm-evidence"></span>').text(r.evidence || '').appendTo(li);
         // V5: fehlende, freigegebene Felder – Harmonia sucht den Wert mit Quelle und zeigt einen Änderungsvorschlag (Übernehmen per Klick)
         if(r.editable && r.editable.length && result.link) $('<button type="button" class="hm-link hm-suggest"></button>').appendTo(li)
@@ -1842,6 +1861,8 @@ function homeBlockBuild(b) {
     if(b.id === 'kpi') {
         // Kennzahl: Anzahl der Einträge einer gespeicherten Ansicht; ab dem Grenzwert rot (Rot nur für "jetzt handeln")
         el.addClass('hm-kpi');
+        $('<button type="button" class="hm-info"></button>').text('?').appendTo(head)
+            .attr('aria-label', shellT('Anzahl der Einträge der Ansicht „', 'Number of entries of the view “') + (b.cfg.title || '') + shellT('“ in Fusion Manage', '” in Fusion Manage') + (Number.isInteger(b.cfg.limit) ? shellT(', ab ' + b.cfg.limit + ' rot.', ', red from ' + b.cfg.limit + '.') : '.'));
         const value = $('<div class="hm-kpi-value"></div>').text('…').appendTo(body);
         if(Number.isInteger(b.cfg.limit)) $('<div class="hm-note"></div>').text(shellT('Rot ab ', 'Red from ') + b.cfg.limit).appendTo(body);
         $.get('/plm/tableau-data', { link : '/api/v3/workspaces/' + b.cfg.wsId + '/tableaus/' + b.cfg.viewId, size : 1 }).done(function(r) {
@@ -2105,4 +2126,26 @@ function homeAddFormFill(p) {
         if(r.skipped.length) $('<p class="hm-note hm-warn-text"></p>').text(shellT('Nicht eingetragen: ', 'Not filled: ') + r.skipped.map(function(s) { return (s.label || s.fieldId) + ' (' + s.why + ')'; }).join('; ')).appendTo(card);
     });
     homeScrollLog();
+}
+
+
+// Abschnitt "Harmonia Memory" in den Details: kurze Erklärung per "?" (Hook des Frameworks nach dem Aufbau der Details)
+function insertDetailsDone(id) { if(id === 'details') homeWatchMemorySection(); }
+function insertDetailsDataDone(id) { if(id === 'details') homeWatchMemorySection(); }
+// Abschnitte entstehen nach den Daten: kurz beobachten und den Abschnitt markieren, sobald er da ist
+function homeWatchMemorySection() {
+    const box = document.getElementById('details-content');
+    if(!box) return;
+    homeMarkMemorySection();
+    const obs = new MutationObserver(homeMarkMemorySection);
+    obs.observe(box, { childList : true, subtree : true });
+    setTimeout(function() { obs.disconnect(); }, 8000);
+}
+function homeMarkMemorySection() {
+    $('#details-content .section').filter(function() { return /Harmonia Memory/i.test($(this).text()); }).each(function() {
+        if($(this).find('.hm-info').length) return;
+        $('<button type="button" class="hm-info"></button>').text('?').appendTo(this)
+            .attr('aria-label', shellT('Zusammenfassung zum Item, für alle sichtbar, die das Item sehen. Harmonia schreibt sie nur per Vorschlag und Klick.', 'Summary of the item, visible to everyone who can see the item. Harmonia only writes it via proposal and click.'))
+            .on('click keydown', function(e) { e.stopPropagation(); });   // Klick klappt den Abschnitt nicht zu
+    });
 }

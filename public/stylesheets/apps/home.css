@@ -643,3 +643,9 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 .hm-info:hover::after, .hm-info:focus-visible::after { background : var(--c-paper); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); box-shadow : 0 6px 18px rgba(0,0,0,0.25); color : var(--c-ink); content : attr(aria-label); font-size : 12px; font-weight : 400; left : -8px; line-height : 1.4; max-width : 340px; padding : 8px 10px; position : absolute; text-align : left; top : calc(100% + 6px); white-space : normal; width : max-content; z-index : 30; }
 .hm-info.hm-info-up:hover::after, .hm-info.hm-info-up:focus-visible::after { bottom : calc(100% + 6px); top : auto; }
 .hm-apps-hint { display : none; }
+
+/* Tooltip-Varianten: nach links öffnen (rechter Rand), Regelbezeichnungen in der Datenqualität */
+.hm-info.hm-info-left:hover::after, .hm-info.hm-info-left:focus-visible::after { left : auto; right : -8px; }
+.hm-findings .hm-rule[data-tip]:not([data-tip='']) { cursor : help; text-decoration : underline dotted; text-underline-offset : 3px; }
+.hm-brief-head [data-tip]:hover::after, .hm-brief-head [data-tip]:focus-visible::after { left : auto; right : 0; }
+#details-content .section .hm-info { margin-left : 6px; vertical-align : middle; }

@@ -24,7 +24,7 @@ function shellApplyLang() {
         if(e.attr('data-de') === undefined) e.attr('data-de', e.text());
         e.text(en ? e.attr('data-en') : e.attr('data-de'));
     });
-    for(const attr of ['title', 'placeholder', 'aria-label']) {
+    for(const attr of ['title', 'placeholder', 'aria-label', 'data-tip']) {
         $('[data-en-' + attr + ']').each(function() {
             const e = $(this);
             if(e.attr('data-de-' + attr) === undefined) e.attr('data-de-' + attr, e.attr(attr) || '');
@@ -123,7 +123,8 @@ $(document).ready(function() {
             + '<svg class="sun" viewBox="0 0 24 24" width="12" height="12"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg>'
             + '<svg class="moon" viewBox="0 0 24 24" width="12" height="12"><path fill="currentColor" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></span>')
         .on('click', function() { shellSetTheme(theme === 'light' ? 'dark' : 'light'); });
-    const elemLang = $('<div id="shell-lang" role="group" aria-label="Sprache"></div>').appendTo(elemPrefs);
+    const elemLang = $('<div id="shell-lang" role="group" aria-label="Sprache"></div>').appendTo(elemPrefs)
+        .attr({ 'data-tip' : 'Übersetzt die Oberfläche. Daten aus Fusion Manage wie Status, Titel und Feldwerte bleiben, wie sie dort stehen.', 'data-en-data-tip' : 'Translates the interface. Data from Fusion Manage such as status, titles and field values stay as they are there.' });
     for(const code of ['de', 'en']) {
         $('<button type="button"></button>').appendTo(elemLang).text(code.toUpperCase()).attr('aria-pressed', String(shellLang() === code))
             .on('click', function() {

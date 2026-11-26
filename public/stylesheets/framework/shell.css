@@ -138,3 +138,12 @@ body.light-theme #hm-log .hm-uiref-act { color : #004f9e; }
 /* Von Harmonia vorbefüllte Felder in Formularen der Erweiterungen (V2) */
 .field.shell-prefilled { border-left : 3px solid #4a8fdc; padding-left : 6px; }
 .field.shell-prefilled .field-label::after { color : #4a8fdc; content : ' ✦'; font-size : 10px; }
+
+/* Kurzer Tooltip über data-tip (Hover und Tastaturfokus), überall nutzbar; in der Kopfleiste rechtsbündig */
+[data-tip] { position : relative; }
+[data-tip]:not([data-tip='']):hover::after, [data-tip]:not([data-tip='']):focus-visible::after {
+    background : var(--c-paper, #1b2533); border : 1px solid var(--c-line, #2a3340); border-radius : 6px; box-shadow : 0 6px 18px rgba(0,0,0,0.25);
+    color : var(--c-ink, #e8ecf1); content : attr(data-tip); font-size : 12px; font-weight : 400; left : 0; letter-spacing : 0; line-height : 1.4;
+    max-width : 320px; padding : 8px 10px; pointer-events : none; position : absolute; text-align : left; text-transform : none; top : calc(100% + 6px);
+    white-space : normal; width : max-content; z-index : 60; }
+#header [data-tip]:hover::after, #header [data-tip]:focus-visible::after { left : auto; right : 0; }

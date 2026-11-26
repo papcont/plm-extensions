@@ -49,9 +49,9 @@ block body
                             h1#hm-brief-hello Guten Tag
                             p#hm-brief-since.hm-note
                         span.hm-grow
-                        button#hm-brief-agent.hm-keep.hm-agent-only(type='button' data-en='Briefing by Harmonia') Briefing von Harmonia
+                        button#hm-brief-agent.hm-keep.hm-agent-only(type='button' data-en='Briefing by Harmonia' data-tip='Harmonia fasst Aufgaben und Änderungen in wenigen Sätzen zusammen und priorisiert. Nutzt das KI-Modell, zählt zum Stundenlimit.' data-en-data-tip='Harmonia summarises tasks and changes in a few sentences and prioritises. Uses the AI model, counts towards the hourly limit.') Briefing von Harmonia
                         button#hm-brief-release.hm-keep.hidden(type='button')
-                        button#hm-brief-edit.hm-keep(type='button' aria-controls='hm-edit-bar' data-en='Customize') Anpassen
+                        button#hm-brief-edit.hm-keep(type='button' aria-controls='hm-edit-bar' data-en='Customize' data-tip='Bausteine hinzufügen, verschieben, Breite ändern, entfernen. Gilt nur für dich; „Auf Standard zurücksetzen“ jederzeit.' data-en-data-tip='Add, move, resize or remove blocks. Only for you; “Reset to default” at any time.') Anpassen
                         button#hm-brief-reload.hm-keep(type='button' data-en='Refresh') Aktualisieren
                     //- Startseiten-Editor (PLAN-mein-dashboard.md Stufe 2): Bausteine hinzufügen, verschieben, Breite, entfernen
                     #hm-edit-bar.hidden(role='toolbar' aria-label='Startseite anpassen')
@@ -201,7 +201,9 @@ block body
                     p.hm-note.hm-key-info(data-en='Only you see your notes. Harmonia receives them with your questions to the AI model. They are stored encrypted on the Contelos server, not in Fusion Manage; Fusion Manage administrators have no access. Notes are not evaluated. Switching off does not delete them; delete them here at any time.') Ihre Notizen sehen nur Sie. Harmonia bekommt sie mit Ihren Fragen an das KI-Modell. Sie liegen verschlüsselt auf dem Server von Contelos, nicht in Fusion Manage; Administratoren von Fusion Manage haben keinen Zugriff. Die Notizen werden nicht ausgewertet. Ausschalten löscht sie nicht, löschen geht hier jederzeit.
                 //- Eigener API-Schlüssel (26.11.2026): liegt nur im Arbeitsspeicher des Servers, je Sitzung, wird nie wieder angezeigt
                 #hm-key-panel.hidden(role='dialog' aria-labelledby='hm-key-h')
-                    h3#hm-key-h(data-en='Own API key') Eigener API-Schlüssel
+                    .hm-box-head
+                        h3#hm-key-h(data-en='Own API key') Eigener API-Schlüssel
+                        button.hm-info.hm-info-up(type='button' aria-label='Eigener Schlüssel statt des Server-Schlüssels. Er liegt nur im Arbeitsspeicher des Servers und wird nach 60 Minuten ohne Nutzung gelöscht.' data-en-aria-label='Your own key instead of the server key. It stays only in the server memory and is deleted after 60 minutes without use.') ?
                     .hm-key-grid
                         label(for='hm-key-provider' data-en='Provider') Anbieter
                         select#hm-key-provider
@@ -224,8 +226,10 @@ block body
                     .hm-form-row
                         button#hm-attach.hm-plus(type='button' title='Datei hochladen: Foto oder Dokument, JPG, PNG, PDF, Word, Excel (auch Ziehen oder Einfügen)' aria-label='Datei hochladen' data-en-title='Upload file: photo or document, JPG, PNG, PDF, Word, Excel (also drag or paste)' data-en-aria-label='Upload file') +
                         input#hm-file.hm-sr(type='file' accept='image/*,application/pdf,.docx,.xlsx' tabindex='-1' aria-hidden='true')
+                        button.hm-info.hm-info-up(type='button' aria-label='Fotos, PDF, Word, Excel; höchstens 5 Dateien je Gespräch, Bilder bis 5 MB. Dateien gehen bei jeder Frage mit, solange sie oben stehen. Auch Ziehen oder Strg+V.' data-en-aria-label='Photos, PDF, Word, Excel; at most 5 files per conversation, images up to 5 MB. Files are sent with every question while listed above. Drag or Ctrl+V also work.') ?
                         span.hm-grow
                         label.hm-deep
                             input#hm-deep(type='checkbox')
                             span(data-en=' Deep analysis')  Tiefe Analyse
+                        button.hm-info.hm-info-up.hm-info-left(type='button' aria-label='Harmonia denkt gründlicher nach: dauert länger und kostet mehr Tokens. Für knifflige Fragen wie Ursachen oder Auswirkungen über mehrere Ebenen.' data-en-aria-label='Harmonia thinks more thoroughly: takes longer and costs more tokens. For tricky questions such as causes or effects across several levels.') ?
                         button#hm-send.hm-go(type='submit' data-en='Send') Senden
