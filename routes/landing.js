@@ -443,11 +443,8 @@ function getToken(req, code, res, callback) {
         redirect_uri    : req.app.locals.redirectUri
     }
 
-    axios.post('https://developer.api.autodesk.com/authentication/v2/token', data, {
-        headers : {
-            'accept'        : 'application/json',
-            'content-type'  : 'application/x-www-form-urlencoded'
-        }
+    axios.post('https://developer.api.autodesk.com/authentication/v2/token', require('../lib/aps-token').body(data), {
+        headers : require('../lib/aps-token').headers()
     }).then(async function (response) {
 
         if (response.status == 200) {
@@ -567,12 +564,12 @@ async function renewSessionToken(req) {
 
     try {
 
-        let response = await axios.post('https://developer.api.autodesk.com/authentication/v2/token', {
+        let response = await axios.post('https://developer.api.autodesk.com/authentication/v2/token', require('../lib/aps-token').body({
             refresh_token : req.session.headers.refreshToken,
             grant_type    : 'refresh_token',
             client_id     : req.app.locals.clientId
-        }, {
-            headers : { 'accept' : 'application/json', 'content-type' : 'application/x-www-form-urlencoded' }
+        }), {
+            headers : require('../lib/aps-token').headers()
         });
 
         if(response.status !== 200) return false;

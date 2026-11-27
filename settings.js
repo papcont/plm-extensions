@@ -3065,6 +3065,7 @@ exports.applications = {
         // Forma-Issues (früher ACC): Problemberichte mit Forma-Verknüpfung, nur lesend; Analyse über Harmonia (PLAN-integration Schritt 5).
         // issueUrl: Deep-Link ins Forma-Issue ({project} ohne "b.", {issue}).
         issueUrl : 'https://acc.autodesk.com/build/issues/projects/{project}/issues?preview={issue}',
+        region   : null,   // Forma-Region des Kontos ('EMEA', 'US', ...), Kopf x-ads-region der Issues API
         fields   : [ 'ACC_STATUS', 'ACC_ASSIGNEE', 'PRIORITY', 'TARGET_RESOLUTION_DATE', 'WF_CURRENT_STATE' ]
     },
 

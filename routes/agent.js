@@ -23,6 +23,7 @@ const files      = require('../services/ai/agent/files');
 const actions    = require('../services/ai/agent/actions');
 const formaIssues   = require('../services/formaIssues/source');
 const formaAnalysis = require('../services/formaIssues/analysis');
+const formaLive     = require('../services/formaIssues/forma');
 function formaWorkspace(t) { const id = Number(((t.req.app.locals.common || {}).workspaceIds || {}).problemReports); if(!id) throw new tools.ToolError('Workspace problemReports ist nicht eingerichtet'); return id; }
 
 const LOG_DIR       = path.join(__dirname, '..', 'logs', 'agent');   // nicht unter storage/: das wird für alle angemeldeten Nutzer ausgeliefert
@@ -539,7 +540,10 @@ const SPECIAL = {
         if(String(wsId) !== String(ws)) return { hinweis : 'Kein Problembericht. Verknüpfte Problemberichte:', problemberichte : (await formaIssues.listLinked(fm, ws)).slice(0, 20).map(i => ({ link : i.link, titel : i.title, forma : i.status })) };
         const issue = await formaIssues.getOne(fm, link);
         if(!issue.id) return { hinweis : 'Dieser Problembericht ist mit keinem Forma-Issue verknüpft (Feld ACC_ISSUE_ID leer).', link };
-        return formaAnalysis.analyzeIssue(issue);
+        let live = null, formaHinweis = null;
+        try { live = await formaLive.getIssue((t.ctx.auth || t.req.session.headers).Authorization, issue.project, issue.id, ((t.req.app.locals.applications || {}).formaIssues || {}).region); }
+        catch(e) { formaHinweis = 'Forma nicht lesbar (' + ((e.response && e.response.status) || e.message) + '); Bewertung nur aus Fusion Manage.'; }
+        return Object.assign(formaAnalysis.analyzeIssue(formaLive.merge(issue, live)), { forma : live, formaHinweis });
     },
     get_forma_issue_portfolio : async function(t, { includeClosed, top }) {
         const issues = await formaIssues.listLinked((path, opt) => tools._fm(t.ctx, path, opt), formaWorkspace(t));

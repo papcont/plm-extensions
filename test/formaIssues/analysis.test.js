@@ -79,3 +79,15 @@ test('Liste fragt nur verknüpfte Problemberichte ab (Filter ACC_ISSUE_ID nicht 
     assert.deepEqual(call.opt.data.filter, [{ fieldID : 'ACC_ISSUE_ID', fieldTypeID : 0, filterType : { filterID : 21 }, filterValue : '' }]);
     assert.equal(call.opt.data.sort.length, 1);   // ohne Sortierung antwortet FM mit 400 "sortFieldsList is not specified"
 });
+
+test('Forma-Angaben füllen nur, was in FM fehlt; Status kommt aus Forma', () => {
+    const { merge, summarize } = require('../../services/formaIssues/forma');
+    const live = summarize({ displayId : 65, description : 'aus Forma', dueDate : '2026-12-01', status : 'pending', assignedTo : 'U1', rootCauseTitle : 'Montage' });
+    const m = merge({ ...base, description : null, dueDate : '2026-12-31', status : 'open', assignee : null }, live);
+    assert.equal(m.description, 'aus Forma');
+    assert.equal(m.dueDate, '2026-12-31');
+    assert.equal(m.status, 'pending');
+    assert.equal(m.assignee, 'in Forma zugewiesen');
+    assert.equal(m.rootCause, 'Montage');
+    assert.equal(merge(base, null), base);
+});

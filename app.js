@@ -67,6 +67,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
 
     // READ CONFIGURATION SETTINGS
     app.locals.clientId          = process.env.CLIENT_ID           || environment.clientId;
+    require('./lib/aps-token').configure(app.locals.clientId, process.env.CLIENT_SECRET || environment.clientSecret);   // optional: Server-App mit Secret
     app.locals.redirectUri       = process.env.REDIRECT_URI        || environment.redirectUri;
     app.locals.tenant            = process.env.TENANT              || environment.tenant;
     app.locals.environment       = pathEnvironment;
@@ -283,6 +284,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.use('/erp', modules.requireModule('integration'), guards.requireSessionExcept(['/webhooks/lean-change-order']), erp);
     app.use('/iot', modules.requireModule('iot'), guards.requireSessionExcept(['/uplink']), iot);
     app.use('/sourcing', modules.requireModule('supplier'), landing.validatePLMSession, sourcing);
+    app.use('/forma', modules.requireModule('change-quality'), landing.validatePLMSession, require('./routes/forma'));   // Forma-Issues, nur lesend (Schritt 5)
     app.use('/applus', modules.requireModule('feige-variants'), landing.validatePLMSession, applus);   // Feige: APplus-Stücklistenexporte (Variant BOM Editor)
     // Storage nur mit Session, ohne Verzeichnis-Listing; Exporte nur für die erzeugende Session (Plan Phase 0 Schritt 5)
     // Datei-Exporte und Download-Ordner sind gemeinsame Ablagen (Data Manager, BOM-Dateidownload): lesen nur Systemadministratoren (PLAT-REV-008)

@@ -368,5 +368,7 @@ const SHELL_DE = {
     'Toggle details panel on/off' : 'Details ein-/ausblenden',
     // Feld- und Abschnittsnamen des Workspace Problem Reports (Mandant), Forma hieß früher ACC
     'ACC Status' : 'Forma-Status', 'ACC Assignee' : 'Forma-Zuständig', 'Related ACC Issue' : 'Verknüpftes Forma-Issue',
-    'Priority' : 'Priorität', 'Target Resolution Date' : 'Zieltermin', 'Header' : 'Kopf', 'Technical Analysis' : 'Technische Analyse'
+    'Priority' : 'Priorität', 'Target Resolution Date' : 'Zieltermin', 'Header' : 'Kopf', 'Technical Analysis' : 'Technische Analyse',
+    'Loading from Forma …' : 'Wird aus Forma geladen …', 'Not linked to a Forma issue' : 'Mit keinem Forma-Issue verknüpft', 'Forma not reachable' : 'Forma nicht erreichbar',
+    'Due Date' : 'Fällig', 'Assigned' : 'Zugewiesen', 'Root Cause' : 'Ursache', 'Comments' : 'Kommentare', 'Location' : 'Ort', 'Created' : 'Angelegt', 'yes' : 'ja', 'no' : 'nein'
 };
