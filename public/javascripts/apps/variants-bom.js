@@ -1160,7 +1160,7 @@ function vbApplyAssemblyChoice(choice, features, result) {
         counts[r.status]++;
         if(r.status === 'SET') recordExecutionSwap(r.slot.slot, r.slot.articles[0], r.slot.material, sel);
         if(r.status === 'KEEP' && vb.swaps[sel.edgeId] && vb.swaps[sel.edgeId].mode === 'execution') clearSwap(sel.edgeId);
-        if(r.status === 'LIST' || r.status === 'AMBIG' || r.status === 'NONE') open.push({ path : row.attr('data-number-path'), number : sel.partNumber, status : r.status });
+        if(r.status === 'LIST' || r.status === 'AMBIG' || r.status === 'NONE') open.push({ path : row.attr('data-number-path'), number : sel.article, status : r.status });   // APplus article, else NUMBER
     });
 
     let label = { LIST : 'Nummernliste – Artikel von Hand wählen', AMBIG : 'mehrere Ausführungen passen', NONE : 'keine passende Ausführung' };
@@ -1465,6 +1465,7 @@ function variantsBomSelfTest() {
     let sharedPlan = vbPlan(shared).map(n => n.link);
     console.assert(sharedPlan.filter(l => l === 'W').length === 1, 'FAIL: shared sub-assembly planned more than once: ' + sharedPlan.join());
     console.assert(vbArticleOf('x', '3006294') === '3006294' && vbArticleOf('x', '2500184') === '' && vbArticleOf('x', 'FEOD-00580423') === '', 'FAIL: article from NUMBER (connector items)');
+    console.assert(vbShown('2047130', 'FEOD-00392794') === '2047130 (FEOD-00392794)' && vbShown('3006294', '3006294') === '3006294' && vbShown('', 'FEOD-1') === 'FEOD-1', 'FAIL: article first, NUMBER in brackets');
     vb.swaps = savedSwaps; vb.flagged = savedFlagged; vb.articles = savedArticles;
     console.assert(vbPresetChoice(stVa, '2000001', { ex : 'ATEX' }, feats).status === 'SKIP', 'FAIL: unmentioned characteristic must leave the position alone');
     let elnEx = vbExecutions([ { title : '3000001', material : 'Eln' }, { title : '3000002', material : 'EExde' } ]);
@@ -1842,6 +1843,16 @@ async function saveVariant() {
     }
 }
 
+// Shown in texts: the APplus article first, the NUMBER (FEOD / Vault id) in brackets; NUMBER alone without article.
+function vbShown(article, number) {
+    return (article && article !== number) ? article + ' (' + number + ')' : (number || article || '');
+}
+
+// The part a swap starts from, as vbShown.
+function vbSwapFrom(s) {
+    return vbShown(s.row ? vbArticleOf(s.row.attr('data-dmsid'), s.fromNumber) : '', s.fromNumber);
+}
+
 // Render the plan into #item with a confirm button. No writes yet.
 function vbShowPlan(tree, changed) {
 
@@ -1856,8 +1867,8 @@ function vbShowPlan(tree, changed) {
         let s = vb.swaps[edgeId];
         if(s.mode !== 'material') continue;
         let line = $('<div></div>').appendTo(body).css({ margin : '6px 0' });
-        if(s._leafExisting) line.html('↻ <b>' + s._leafExisting.number + '</b> wiederverwenden als ' + s.material + '-Variante von „' + s.fromNumber + '“');
-        else                line.html('＋ ' + s.material + '-Variante von <b>' + s.fromNumber + '</b> anlegen');
+        if(s._leafExisting) line.html('↻ <b>' + s._leafExisting.number + '</b> wiederverwenden als ' + s.material + '-Variante von „' + vbSwapFrom(s) + '“');
+        else                line.html('＋ ' + s.material + '-Variante von <b>' + vbSwapFrom(s) + '</b> anlegen');
     }
 
     // Ausführung choices: existing articles are reused, missing ones become one new variant item each.
@@ -1866,17 +1877,17 @@ function vbShowPlan(tree, changed) {
         let s = vb.swaps[edgeId];
         if(s.mode !== 'execution') continue;
         let line = $('<div></div>').appendTo(body).css({ margin : '6px 0' });
-        if(s.toLink) line.html('↻ <b>' + s.toNumber + '</b> (Ausführung ' + s.slot + ') für „' + s.fromNumber + '“ verwenden' +
+        if(s.toLink) line.html('↻ <b>' + s.toNumber + '</b> (Ausführung ' + s.slot + ') für „' + vbSwapFrom(s) + '“ verwenden' +
                                (s.ambiguous ? ' – ' + s.ambiguous + ' Items tragen diesen Artikel, verwendet wird ' + s.toTitle + '. Bitte prüfen.' : ''));
-        else { newArticles[s.toNumber] = true; line.html('＋ <b>' + s.toNumber + '</b> (Ausführung ' + s.slot + ') als Variante von „' + s.fromNumber + '“ anlegen'); }
+        else { newArticles[s.toNumber] = true; line.html('＋ <b>' + s.toNumber + '</b> (Ausführung ' + s.slot + ') als Variante von „' + vbSwapFrom(s) + '“ anlegen'); }
     }
 
     for(let n of changed) {
         let line = $('<div></div>').appendTo(body).css({ margin : '6px 0' });
         if(n._existing) {
-            line.html('↻ Vorhandene <b>' + n._existing.number + '</b> für „' + n.number + '“ wiederverwenden (gleiche Stückliste)');
+            line.html('↻ Vorhandene <b>' + n._existing.number + '</b> für „' + vbShown(n.article, n.number) + '“ wiederverwenden (gleiche Stückliste)');
         } else {
-            line.html('＋ Neue Variante von <b>' + n.number + '</b> anlegen');
+            line.html('＋ Neue Variante von <b>' + vbShown(n.article, n.number) + '</b> anlegen');
         }
     }
 
@@ -1888,7 +1899,7 @@ function vbShowPlan(tree, changed) {
 
     for(let n of vbCollectStopped(tree, [])) {
         $('<div></div>').appendTo(body).css({ margin : '6px 0', opacity : 0.75 })
-            .text('⛔ Stopp bei ' + n.number + ': nicht variantentragend (keine zweite Ausführung), bleibt unverändert – darüber entsteht keine Variante.');
+            .text('⛔ Stopp bei ' + vbShown(n.article, n.number) + ': nicht variantentragend (keine zweite Ausführung), bleibt unverändert – darüber entsteht keine Variante.');
     }
 
     // Material leaves count too: with a stop above them they are the only thing created.
@@ -2052,7 +2063,7 @@ async function vbExecutePlan(tree, changed, kunde) {
         for(let link of topLinks.slice(0, 8)) entries.push({ link : link, title : ((await $.get('/plm/details', { link : link })).data || {}).title || link });
         let text;
         if(resolved[tree.link])   text = counts + (topIsNew ? ' Neue Variante:' : ' Vorhandene Variante:');
-        else if(changed.length)   text = counts + ' Keine Variante von ' + tree.number + ' (Stopp: nicht variantentragend). ' +
+        else if(changed.length)   text = counts + ' Keine Variante von ' + vbShown(tree.article, tree.number) + ' (Stopp: nicht variantentragend). ' +
                                          (topLinks.length > 1 ? topLinks.length + ' Baugruppen-Varianten in getrennten Zweigen' +
                                                                 (topLinks.length > entries.length ? ', die ersten ' + entries.length : '') + ':'
                                                               : 'Neue Baugruppen-Variante:');
@@ -2663,7 +2674,7 @@ async function vbDownloadOrderBom(lines, genTitle) {
 
     let link = document.createElement('a');
     link.href     = URL.createObjectURL(await response.blob());
-    link.download = (genTitle ? 'APplus-Check ' : 'Stammstueckliste ') + vb.root.number + '.xlsx';
+    link.download = (genTitle ? 'APplus-Check ' : 'Stammstueckliste ') + (vbArticleOf(vb.root.link.split('/').pop(), vb.root.number) || vb.root.number) + '.xlsx';
     link.click();
     URL.revokeObjectURL(link.href);
 
