@@ -47,7 +47,7 @@ function createFakeFm(opts = {}) {
             if (/\/api\/v3\/users\/@me$/.test(url)) return { data: { email: opts.user === undefined ? 'Approver@Example.com' : opts.user } };
             if (/\/users\/@me\/permissions$/.test(url)) {
                 if (fake.failPermissions) { const e = new Error('403'); e.response = { status: 403 }; throw e; }
-                return { data: perms.map(name => ({ name })) };
+                return { data: { permissions: perms.map(name => ({ name })) } };   // Form der echten FM-Antwort (live geprüft 27.11.2026)
             }
             throw new Error('unmocked GET ' + url);
         },

@@ -124,7 +124,7 @@ test('live contract: workspace transitions expose __self__ and fromState.title',
     for (const t of body) { assert.ok(t.__self__ && t.fromState && t.fromState.title); }
 });
 test('live contract: permissions are {name} entries and the user has an email', opts, () => {
-    const p = live('fm-permissions.json').body, u = live('fm-user.json').body;
+    const b = live('fm-permissions.json').body, p = Array.isArray(b) ? b : b.permissions, u = live('fm-user.json').body;
     assert.ok(Array.isArray(p) && p.every(x => typeof x.name === 'string')); assert.ok(u.email || u.userName);
 });
 test('live contract: connector identity fields are present in the working item', opts, () => {

@@ -57,7 +57,9 @@ function createAdapter({ tenantLink, headers, http, timeoutMs = 30000 }) {
         async getPermissions(wsId, dmsId) {
             try {
                 const r = await http.get(base(wsId, dmsId) + '/users/@me/permissions', opt());
-                return (Array.isArray(r.data) ? r.data : []).map(p => p.name);
+                // FM liefert { permissions: [...] } (wie routes/plm.js /permissions liest); eine bloße Liste bleibt erlaubt.
+                const list = Array.isArray(r.data) ? r.data : (r.data && Array.isArray(r.data.permissions) ? r.data.permissions : []);
+                return list.map(p => p.name);
             } catch (e) { return null; }
         },
         // Fingerprint of what a release would freeze: the working version's item data (all fields) and, optionally, its BOM.
