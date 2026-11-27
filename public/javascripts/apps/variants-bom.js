@@ -2712,19 +2712,24 @@ async function vbArticleLabels() {
 
 // Row label "<article> - <name>", article = the given one (chosen Ausführung) or the row's own ARTIKELNUMMER.
 // The descriptor comes as "<article> - <name> - <NUMBER> [REV:w]" or "<NUMBER> - <name> [REV:w]" depending on the
-// BOM view: the name is what is left without article, NUMBER and revision. The original stays as tooltip.
+// BOM view: the name is what is left without article, NUMBER and revision. Without an article: "<name> · <NUMBER>"
+// (Fusion's descriptor would read " - Pos. 3 - 2500163 [REV:w]"). The original stays as tooltip.
 function vbLabelRow(row, article) {
-    let elem = row.find('.tree-descriptor');
+    let elem   = row.find('.tree-descriptor');
     if(elem.attr('data-vb-original') === undefined) elem.attr('data-vb-original', elem.text()).attr('title', elem.text());
-    let own = vbArticleOf(row.attr('data-dmsid'), row.attr('data-part-number'));
-    article = article || own;
-    elem.text(article ? article + ' - ' + vbName(elem.attr('data-vb-original'), row.attr('data-part-number'), own) : elem.attr('data-vb-original'));
+    let number = row.attr('data-part-number');
+    let own    = vbArticleOf(row.attr('data-dmsid'), number);
+    let name   = vbName(elem.attr('data-vb-original'), number, own);
+    article    = article || own;
+    elem.text(article ? article + ' - ' + name : (name === number ? number : name + ' · ' + number));
 }
 
 // Name part of a descriptor: without article, NUMBER and revision (NUMBER if nothing else is left).
 function vbName(descriptor, number, article) {
-    return String(descriptor || '').replace(/\s*\[REV:[^\]]*\]\s*$/, '').replace(/^(\s*-\s+)+/, '').split(' - ')   // "- Pos. 3 - 2500163": empty article in front
-        .map(s => s.trim()).filter(s => s && s !== number && s !== article).join(' - ') || number;
+    let s = String(descriptor || '').replace(/\s*\[REV:[^\]]*\]\s*$/, '').trim().replace(/^(-\s+)+/, '');   // "- Pos. 3 - 2500163": empty article in front
+    if(number && s.endsWith(' - ' + number))   s = s.slice(0, -(number.length + 3));   // NUMBER as a whole, it may contain " - " itself ("DIN 934 - M8")
+    if(number && s.startsWith(number + ' - ')) s = s.slice(number.length + 3);
+    return s.split(' - ').map(p => p.trim()).filter(p => p && p !== number && p !== article).join(' - ') || number;
 }
 
 
