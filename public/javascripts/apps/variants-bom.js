@@ -490,8 +490,8 @@ async function ensureExecutions() {
         let value = (name, n) => getSearchResultFieldValue(row, key(name, n), '');
         let map   = {};
         slots[row.dmsId] = vbExecutions(n4.map(n => ({ title : value('genTitle', n), material : value('genWerk', n), label : value('ausfuehrung', n), surface : value('oberflBeh', n) })));
-        for(let e of slots[row.dmsId]) {
-            for(let article of e.articles) if(!map[article]) map[article] = e.slot;
+        for(let e of slots[row.dmsId]) {   // Vault's own 25xxxxx numbers copied into GEN-TITLE are no APplus article (as in vbArticleOf)
+            for(let article of e.articles) if(!map[article] && !/^25\d{5}$/.test(article)) map[article] = e.slot;
         }
         executions[row.dmsId] = map;
     }
@@ -2723,8 +2723,8 @@ function vbLabelRow(row, article) {
 
 // Name part of a descriptor: without article, NUMBER and revision (NUMBER if nothing else is left).
 function vbName(descriptor, number, article) {
-    return String(descriptor || '').replace(/\s*\[REV:[^\]]*\]\s*$/, '').split(' - ')
-        .filter(s => s.trim() && s !== number && s !== article).join(' - ') || number;
+    return String(descriptor || '').replace(/\s*\[REV:[^\]]*\]\s*$/, '').replace(/^(\s*-\s+)+/, '').split(' - ')   // "- Pos. 3 - 2500163": empty article in front
+        .map(s => s.trim()).filter(s => s && s !== number && s !== article).join(' - ') || number;
 }
 
 
