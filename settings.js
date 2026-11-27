@@ -2119,7 +2119,7 @@ exports.applications = {
             // upgrade: V4A beside V2A in one position is Säureschutz (VK03 fasteners: Edelstahl V2A, Säureschutz V4A)
             { id : 'werkstoff', label : 'Werkstoff', upgrade : { from : 'Edelstahl', to : 'Säureschutz', match : '1[.,]4(571|401|404)|\\b[av]4a?\\b' }, options : [
                 { label : 'Säureschutz', match : 'säureschutz|aggressive|2\\.4\\d{3}|alloy|fos\\s?(3[1-4]|62)(?!\\d)', fallback : 'Edelstahl' },   // 2.4xxx = nickel alloys (Hastelloy); FOS31-34 acid-protection paint, FOS62 hard anodised (MGD-7.5-07), not FOS35 primer; none -> Edelstahl (basis of AM)
-                { label : 'Edelstahl',   match : '1[.,]4\\d{3}|\\bva\\b|\\bv[24]a\\b|\\ba[24]\\b|niro|nichtrostend' },
+                { label : 'Edelstahl',   match : '1[.,]4\\d{3}|\\bva\\b|\\bv[24]a\\b|\\ba[24]\\b|niro|nichtrostend', fallback : '' },   // none -> the slot without material statement (FOS00, Al FOS61 beside FOS31)
                 { label : 'Stahl',       match : '^st\\b|^st[-\\s]|\\bstahl\\b|s\\s?235|1[.,]0\\d{3}|\\bc\\s?45\\b' }
             ]},
             { id : 'ex', label : 'Ex-Schutz', default : 'Nicht-ATEX', options : [

@@ -1021,7 +1021,8 @@ function vbSlotOptions(f, slots, text) {
 //   AMBIG    several Ausführungen fit
 //   NONE     none fits
 // Feige rules (VK03, Entwurf Ausführungsstandard 23.11.2026): option.fallback - no slot fits, take the fallback option's
-// (Säureschutz -> Edelstahl, "Basis AM ist die Edelstahlausführung"); a current slot that says nothing about the
+// (Säureschutz -> Edelstahl, "Basis AM ist die Edelstahlausführung"; Edelstahl -> '' = the slot without material
+// statement, e.g. FOS00 or Al FOS61 beside FOS31); a current slot that says nothing about the
 // characteristic (Al eloxiert, FOS00 only) stays when none fits; f.upgrade - see vbSlotOptions.
 function vbPresetChoice(slots, current, choice, features) {
     let text   = s => [s.material, s.label, s.surface].join(' ');
@@ -1035,7 +1036,7 @@ function vbPresetChoice(slots, current, choice, features) {
     let fit  = fits(choice);
     if(fit.length === 0) {
         let back = Object.assign({}, choice);
-        for(let f of used) { let o = f.options.find(x => x.label === choice[f.id]); if(o && o.fallback) back[f.id] = o.fallback; }
+        for(let f of used) { let o = f.options.find(x => x.label === choice[f.id]); if(o && o.fallback !== undefined) back[f.id] = o.fallback; }
         fit = fits(back);
     }
     let now  = slots.find(s => s.articles.includes(current) || s.articles.join(' ') === current) || slots[0];
@@ -1421,7 +1422,7 @@ function variantsBomSelfTest() {
     // Feige rules (VK03 / Entwurf): V4A beside V2A is Säureschutz, FOS31 beats it, Säureschutz falls back to Edelstahl,
     // a current slot without any material statement stays.
     let vk03 = [ { id : 'werkstoff', upgrade : { from : 'Edelstahl', to : 'Säureschutz', match : '1[.,]4(571|401|404)|\\b[av]4a?\\b' }, options : [
-        { label : 'Säureschutz', match : 'säureschutz|fos\\s?(3[1-4]|62)(?!\\d)', fallback : 'Edelstahl' }, { label : 'Edelstahl', match : '1[.,]4\\d{3}|\\bva\\b|\\ba[24]\\b' }, { label : 'Stahl', match : '^st\\b|s\\s?235' } ] } ];
+        { label : 'Säureschutz', match : 'säureschutz|fos\\s?(3[1-4]|62)(?!\\d)', fallback : 'Edelstahl' }, { label : 'Edelstahl', match : '1[.,]4\\d{3}|\\bva\\b|\\ba[24]\\b', fallback : '' }, { label : 'Stahl', match : '^st\\b|s\\s?235' } ] } ];
     let a2a4 = vbExecutions([ { title : '1', material : 'A2 FOS00' }, { title : '2', material : 'A4 FOS00' } ]);
     console.assert(vbPresetChoice(a2a4, '1', { werkstoff : 'Säureschutz' }, vk03).slot.slot === 2 && vbPresetChoice(a2a4, '1', { werkstoff : 'Edelstahl' }, vk03).status === 'KEEP', 'FAIL: A4 beside A2 is Säureschutz');
     let a6 = vbExecutions([ { title : '1', material : '1.4301' }, { title : '2', material : '1.4301 FOS31' }, { title : '3', material : '1.4571 FOS00' } ]);
@@ -1429,6 +1430,9 @@ function variantsBomSelfTest() {
     console.assert(vbPresetChoice(stVa, '2000001', { werkstoff : 'Säureschutz' }, vk03).slot.slot === 2, 'FAIL: Säureschutz falls back to Edelstahl');
     let eloxAm = vbExecutions([ { title : '1', material : 'Al FOS61' }, { title : '2', material : 'Al/FOS31' } ]);
     console.assert(vbPresetChoice(eloxAm, '1', { werkstoff : 'Stahl' }, vk03).status === 'KEEP' && vbPresetChoice(eloxAm, '1', { werkstoff : 'Säureschutz' }, vk03).slot.slot === 2, 'FAIL: eloxiert stays, FOS31 is Säureschutz');
+    let fos00Am = vbExecutions([ { title : '1', material : 'FOS00' }, { title : '2', material : 'FOS31' } ]);
+    console.assert(vbPresetChoice(fos00Am, '2', { werkstoff : 'Edelstahl' }, vk03).slot.slot === 1 && vbPresetChoice(eloxAm, '2', { werkstoff : 'Edelstahl' }, vk03).slot.slot === 1
+        && vbPresetChoice(fos00Am, '2', { werkstoff : 'Stahl' }, vk03).status === 'NONE', 'FAIL: Edelstahl falls back to the slot without material statement, Stahl does not');
 
     // Deviation text of the Grid rows
     console.assert(vbChangeText({ mode : 'execution', slot : 2, material : 'VA' }) === 'Ausführung 2 · VA', 'FAIL: execution change text');
