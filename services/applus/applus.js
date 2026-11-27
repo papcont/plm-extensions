@@ -156,14 +156,20 @@ const DIFF_TEXT = {
     CANDIDATE       : 'Nur in APplus: möglicher Kandidat in Fusion Manage ohne Artikelnummer (gleiche Menge)',
     ARTICLE_DIFF    : 'Nur in APplus: abweichender Artikel',
     NO_MODEL        : 'Nur in APplus: ohne 3D-Modell, zu bestätigen',
-    UNDER_PART      : 'Nur in APplus: unter einem Einzelteil (z. B. Rohmaterial)'
+    UNDER_PART      : 'Nur in APplus: unter einem Einzelteil (z. B. Rohmaterial)',
+    SET_MATCH       : 'Satz: alle Unterpositionen in Fusion als Einzelteile',
+    SET_PARTIAL     : 'Satz: nur zum Teil in Fusion als Einzelteile',
+    VIA_SET         : 'Über Satz %s',
+    VIA_SET_QTY     : 'Über Satz %s, abweichende Menge',
+    VIA_SET_OTHER   : 'Über Satz %s, andere Ausführung als in APplus'
 };
 
 // Colour code: green = in both, yellow = deviation or hint on an existing position, blue = missing in APplus,
 // red = missing in Fusion, gray = APplus positions below a Fusion part (raw material, expected, not "missing").
 // Same meaning in the BOM, the 3D model, the panel and Excel.
 const DIFF_TONE = { MATCH: 'green', OTHER_EXECUTION: 'yellow', QTY_DIFF: 'yellow', UNIT_DIFF: 'yellow', CANDIDATE: 'yellow',
-                    ARTICLE_DIFF: 'yellow', ONLY_FM: 'blue', NO_MODEL: 'red', UNDER_PART: 'gray' };
+                    ARTICLE_DIFF: 'yellow', ONLY_FM: 'blue', NO_MODEL: 'red', UNDER_PART: 'gray',
+                    SET_MATCH: 'green', SET_PARTIAL: 'yellow', VIA_SET: 'green', VIA_SET_QTY: 'yellow', VIA_SET_OTHER: 'yellow' };
 
 // Level-1 difference between an APplus BOM and a Fusion BOM level.
 // fmLines: [{ id, article, executions, qty, unit, label }] - article may be '' (CAD item without article number),
@@ -191,6 +197,31 @@ function diffLevel1(boms, head, fmLines) {
         const i = fmLines.findIndex((l, x) => !used.has(x) && slotOf(l, r.article));
         if (i >= 0) compare(r, [i], fmLines[i].article ? 'OTHER_EXECUTION' : 'MATCH');
     }
+    // Sets (Feige 27.11.: Dichtsatz 2048436): APplus holds the set, the CAD its parts one by one. An unpaired APplus article
+    // with a sub-BOM is matched by its sub-positions against the free Fusion lines (article first, then Ausführung). Covered
+    // lines are "über Satz", the sub-positions not covered go on like level-1 rows (candidate, other article or missing).
+    // ponytail: a sub-position with the article of a level-1 row shares its row key; no such case in the Feige exports.
+    for (const r of ap.filter(a => !rows[a.article])) {
+        const subs = bomLevel1(boms, r.article);
+        if (subs.length === 0) continue;
+        let covered = 0;
+        for (const s of subs) {
+            const sub = { article: s.article, name: s.name, unit: s.unit, qty: r.qty * s.qty, pos: [], set: r.article };
+            ap.push(sub);
+            let i = fmLines.findIndex((l, x) => !used.has(x) && l.article === s.article);
+            if (i < 0) i = fmLines.findIndex((l, x) => !used.has(x) && slotOf(l, s.article));
+            if (i < 0) continue;
+            used.add(i);
+            covered++;
+            const l = fmLines[i];
+            const status = l.article && l.article !== s.article ? 'VIA_SET_OTHER'   // found via another Ausführung, like OTHER_EXECUTION
+                         : toNumber(l.qty) === sub.qty && sub.unit === normalizeUnit(l.unit || '') ? 'VIA_SET' : 'VIA_SET_QTY';
+            rows[s.article] = { status,
+                                fmQty: toNumber(l.qty), fmArticle: l.article || '', fmLabel: l.label || '', slot: slotOf(l, s.article), fmIds: [l.id] };
+        }
+        if (covered === 0) ap.splice(ap.length - subs.length, subs.length);   // nothing of it in Fusion: the set stays one missing row
+        else rows[r.article] = { status: covered === subs.length ? 'SET_MATCH' : 'SET_PARTIAL' };
+    }
     // ponytail: both hints are for data cleansing in CAD and never count as a match. Same quantity for a line without
     // number, same quantity and first word of the name for a line with another article. Names are not normalised.
     const firstWord = s => String(s || '').trim().split(/[\s,]+/)[0].toLowerCase();
@@ -207,11 +238,13 @@ function diffLevel1(boms, head, fmLines) {
         rows[r.article] = { status, fmArticle: fmLines[i].article || '', fmLabel: fmLines[i].label || '', fmIds: [fmLines[i].id] };
     }
 
-    const result = ap.map(r => Object.assign({ article: r.article, name: r.name, pos: r.pos.join(', '), applusQty: r.qty, unit: r.unit }, rows[r.article]));
+    const result = ap.map(r => Object.assign({ article: r.article, name: r.name, pos: r.pos.join(', '), applusQty: r.qty, unit: r.unit },
+                                             r.set ? { set: r.set } : {}, rows[r.article]));
     fmLines.forEach((l, i) => {
         if (!used.has(i)) result.push({ status: 'ONLY_FM', article: '', name: '', fmArticle: l.article || '', fmLabel: l.label || '', fmQty: toNumber(l.qty), fmIds: [l.id] });
     });
-    return result.map(r => Object.assign(r, { text: DIFF_TEXT[r.status], tone: DIFF_TONE[r.status] }));
+    return result.map(r => Object.assign(r, { text: DIFF_TEXT[r.status].replace('%s', r.set || '') + (r.set && !/VIA_SET/.test(r.status) ? ' (aus Satz ' + r.set + ')' : ''),
+                                              tone: DIFF_TONE[r.status] }));
 }
 
 // APplus BOMs worth comparing with this Fusion level, best first: share of their level-1 articles that occur on it.
@@ -295,6 +328,7 @@ function diffTree(boms, head, lines) {
 //   CHECK_MASTER   chosen article of a generated item, not in the exports: only the article master can tell
 //   NOT_IN_EXPORTS CAD article not in the exports. Exports do not cover the article master, so this is no "missing"
 //   NO_ARTICLE     nothing to compare: CAD item without article
+//   MULTI_NUMBER   (genTitle) CAD item without article holding several numbers in one Ausführung: no article is picked
 // toCreate is deduplicated, a generated item used at several positions is listed once.
 // genTitle (APplus-Check view): a CAD item without ARTIKELNUMMER is checked by its GEN-TITLE numbers instead -
 // one number is its article, of several it is enough that one occurs in the exports. Not for generated variants:
@@ -310,6 +344,11 @@ function checkOrderBom(index, lines, genTitle) {
         const parent = byId[l.parent];
         const out = (status, extra) => (checked[l.id] = Object.assign({}, l, { status }, extra));
         const options = Object.keys(l.executions || {});
+        // Feige 27.11. (Nr. 18): several numbers in one Ausführung - never pick one silently, list them for the CAD upkeep.
+        const slots = Object.values(l.executions || {});
+        if (genTitle && !l.article && !l.variant && slots.some((s, i) => slots.indexOf(s) !== i)) {
+            return out('MULTI_NUMBER', { viaGenTitle: options.filter(a => index.articles[a]) });
+        }
         if (genTitle && !l.article && !l.variant && options.length) {
             const hits = options.filter(a => index.articles[a]);
             if (hits.length) return out('IN_APPLUS', { applusName: index.articles[hits[0]].name, article: hits.length === 1 ? hits[0] : '', viaGenTitle: hits });

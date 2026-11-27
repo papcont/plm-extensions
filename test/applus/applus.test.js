@@ -248,3 +248,56 @@ test('diffLevel1: match, qty diff, only-APplus with CAD candidate, only-FM', () 
     assert.deepStrictEqual(by('ONLY_FM').map(x => x.fmArticle), ['9999999']);
     assert.throws(() => applus.diffLevel1(boms(), '0000000', []), /not imported/);
 });
+
+// A set (like a seal kit): APplus lists the set with its sub-positions, the CAD has the parts one by one (27.11.).
+test('diffLevel1: a set is matched by its sub-positions, the rest goes on as missing or other article', () => {
+    const b = applus.parseExport(xml([
+        ['(1) *',  '9000300', '10', '1.000', 'Stück', '9000060', 'Seal kit',      '', '', '', '', '*'],
+        ['(2) **', '9000060', '10', '2.000', 'Stück', '9000061', 'O-ring 40',     '', '', '', '', ''],
+        ['(2) **', '9000060', '20', '1.000', 'Stück', '9000062', 'Cone 40',       '', '', '', '', ''],
+        ['(2) **', '9000060', '30', '1.000', 'Stück', '9000063', 'Bush 35',       '', '', '', '', ''],
+        ['(2) **', '9000060', '40', '1.000', 'Stück', '9000064', 'Label',         '', '', '', '', ''],
+        ['(1) *',  '9000300', '20', '1.000', 'Stück', '9000070', 'Body',          '', '', '', '', '']
+    ]), '9000300.xls');
+    const set = { [b.head]: { file: '9000300.xls', rows: b.rows } };
+    const d = applus.diffLevel1(set, '9000300', [
+        { id: 'o', article: '9000061', qty: 2, label: 'o-ring' },
+        { id: 'c', article: '',        qty: 3, executions: { '9000062': 1 }, label: 'cone via Ausführung, other qty' },
+        { id: 'k', article: '9000099', qty: 1, name: 'Bush, old number', label: 'bush (CAD number differs)' },
+        { id: 'b', article: '9000070', qty: 1, label: 'body' }
+    ]);
+    const of = a => d.find(x => x.article === a);
+    assert.strictEqual(of('9000060').status, 'SET_PARTIAL');
+    assert.strictEqual(of('9000061').status, 'VIA_SET');
+    assert.strictEqual(of('9000061').tone, 'green');
+    assert.strictEqual(of('9000061').text, 'Über Satz 9000060');
+    assert.deepStrictEqual(of('9000061').fmIds, ['o']);
+    assert.strictEqual(of('9000062').status, 'VIA_SET_QTY');
+    assert.strictEqual(of('9000062').slot, 1);
+    assert.strictEqual(of('9000063').status, 'ARTICLE_DIFF');   // Dichtbuchse case: other number in the CAD stays visible
+    assert.strictEqual(of('9000064').status, 'NO_MODEL');
+    assert.match(of('9000064').text, /aus Satz 9000060/);
+    assert.strictEqual(of('9000070').status, 'MATCH');
+    assert.strictEqual(d.filter(x => x.status === 'ONLY_FM').length, 0);
+    // nothing of the set in Fusion: one missing row, no sub-rows
+    const none = applus.diffLevel1(set, '9000300', [{ id: 'b', article: '9000070', qty: 1 }]);
+    assert.strictEqual(none.find(x => x.article === '9000060').status, 'NO_MODEL');
+    assert.strictEqual(none.some(x => x.set), false);
+    // CAD part with its own number, the set's number is its other Ausfuehrung (Dichtbuchse 2019717 / 3010169)
+    const other = applus.diffLevel1(set, '9000300', [{ id: 'k', article: '9000099', qty: 1, executions: { '9000063': 2 } }]);
+    assert.strictEqual(other.find(x => x.article === '9000063').status, 'VIA_SET_OTHER');
+    assert.strictEqual(other.find(x => x.article === '9000063').tone, 'yellow');
+});
+
+test('checkOrderBom genTitle: several numbers in one Ausführung are listed, never picked (27.11.)', () => {
+    const index = applus.buildIndex(boms());
+    const r = applus.checkOrderBom(index, [
+        { id: 'r', parent: null, article: '', assembly: true },
+        { id: 'm', parent: 'r', article: '', executions: { '9000011': 1, '9000021': 1, '9000001': 2 } },   // two numbers in Ausführung 1
+        { id: 's', parent: 'r', article: '', executions: { '9000011': 1, '9000001': 2 } }                    // one per Ausführung
+    ], true);
+    const of = id => r.lines.find(l => l.id === id);
+    assert.strictEqual(of('m').status, 'MULTI_NUMBER');
+    assert.strictEqual(of('m').article, '');
+    assert.strictEqual(of('s').status, 'IN_APPLUS');
+});

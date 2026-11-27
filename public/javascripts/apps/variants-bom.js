@@ -488,14 +488,16 @@ async function ensureExecutions() {
     let n4         = [1, 2, 3, 4];
     let key        = (name, n) => vb.fieldIds[name + n];
     let ids        = n4.map(n => key('genTitle', n));
-    let fields     = ids.concat(n4.map(n => key('genWerk', n)), n4.map(n => key('ausfuehrung', n)), n4.map(n => key('oberflBeh', n)));
-    let executions = {}, slots = {};
+    let fields     = ids.concat(n4.map(n => key('genWerk', n)), n4.map(n => key('ausfuehrung', n)), n4.map(n => key('oberflBeh', n)), [ vb.fieldIds.number, 'DESCRIPTOR', vb.fieldIds.isVariant ]);
+    let executions = {}, slots = {}, items = {};
     let rows       = await vbSearchNotBlank(vb.fieldIds.genTitle1, fields);
 
     for(let row of rows) {
         let value = (name, n) => getSearchResultFieldValue(row, key(name, n), '');
         let map   = {};
         slots[row.dmsId] = vbExecutions(n4.map(n => ({ title : value('genTitle', n), material : value('genWerk', n), label : value('ausfuehrung', n), surface : value('oberflBeh', n) })));
+        items[row.dmsId] = { number : getSearchResultFieldValue(row, vb.fieldIds.number, ''), title : getSearchResultFieldValue(row, 'DESCRIPTOR', ''),
+                             variant : /^t/i.test(getSearchResultFieldValue(row, vb.fieldIds.isVariant, '')) };   // search returns 't'
         for(let e of slots[row.dmsId]) {
             for(let article of e.articles) if(!map[article]) map[article] = e.slot;
         }
@@ -504,6 +506,7 @@ async function ensureExecutions() {
 
     vb.executions = executions;
     vb.slots      = slots;   // { dmsId: [Ausführung] } for the selection on assembly level
+    vb.slotItems  = items;   // { dmsId: { number, title } } for the list of items with several numbers in one Ausführung
 
 }
 
@@ -957,6 +960,9 @@ function vbShowExecutions(executions, elem) {
 
     // Material on every button (Feige 27.11.: "Ist das, was hier steht, nicht der Werkstoff?"), not in the slot header:
     // with a number list the slot's GEN-WERK fits one article at most.
+    // Feige 27.11. (Nr. 18): several numbers in one Ausführung are pointed out, never one picked silently.
+    if(executions.some(e => e.articles.length > 1)) $('<div></div>').appendTo(box).addClass('vb-material-hint')
+        .text('Mehrere Nummern in einer Ausführung: bitte die passende Nummer wählen. Für die Nachpflege im CAD steht die Liste im Excel-Export des APplus-Checks.');
     for(let e of executions) {
         $('<div></div>').appendTo(box).css({ marginTop : '8px', opacity : 0.75 })
             .text(['Ausführung ' + e.slot, e.label, e.surface, e.sap ? 'SAP ' + e.sap : ''].filter(Boolean).join(' · '));
@@ -968,6 +974,18 @@ function vbShowExecutions(executions, elem) {
                 .click(function() { recordExecutionSwap(e.slot, article, material); });
         }
     }
+}
+
+// Every CAD item of the workspace with several numbers in one Ausführung (Feige 27.11., Nr. 18), from ensureExecutions.
+// Generated variants are left out: they inherit the fields of their original, the upkeep happens there.
+function vbMultiNumberItems() {
+    let result = [];
+    for(let dmsId in (vb.slots || {})) {
+        let item = (vb.slotItems || {})[dmsId] || {};
+        if(item.variant) continue;
+        for(let e of vb.slots[dmsId]) if(e.articles.length > 1) result.push({ number : item.number, title : item.title, slot : e.slot, articles : e.articles });
+    }
+    return result;
 }
 
 // Material of one article of Ausführung e: the slot's GEN-WERK when it holds one article, else the known value per article
@@ -2417,13 +2435,13 @@ async function vbLinkApplusBom(head, linked) {
 
 // Group per check status, its colour (same code as the comparison: green ok, blue missing in APplus, yellow to check)
 // and the short note on the BOM row.
-const vbCheckWhere = { TO_CREATE : 'create', CHECK_MASTER : 'check', NOT_IN_EXPORTS : 'check', NO_ARTICLE : 'noArticle', IN_APPLUS : 'ok', BOM_MATCH : 'ok' };
-const vbCheckTone  = { create : 'blue', check : 'yellow', noArticle : 'yellow', ok : 'green' };
-const vbCheckBadge = { create : 'anlegen', check : 'prüfen', noArticle : 'ohne Artikel-Nr.', ok : '' };
+const vbCheckWhere = { TO_CREATE : 'create', CHECK_MASTER : 'check', NOT_IN_EXPORTS : 'check', NO_ARTICLE : 'noArticle', MULTI_NUMBER : 'multi', IN_APPLUS : 'ok', BOM_MATCH : 'ok' };
+const vbCheckTone  = { create : 'blue', check : 'yellow', noArticle : 'yellow', multi : 'yellow', ok : 'green' };
+const vbCheckBadge = { create : 'anlegen', check : 'prüfen', noArticle : 'ohne Artikel-Nr.', multi : 'mehrere Nummern', ok : '' };
 
 // Checked order BOM lines (status from /applus/order-bom) grouped per article (or number without article).
 function vbCheckGroups(checked) {
-    let groups = { create : [], check : [], noArticle : [], ok : [] };
+    let groups = { create : [], check : [], noArticle : [], multi : [], ok : [] };
     let where  = vbCheckWhere;
     let seen   = {};
     for(let l of checked) {
@@ -2469,6 +2487,8 @@ async function vbShowApplusCheck(data, lines, linked) {
     if(g.create.length) list('Neu anlegen', g.create, 'Neue Baugruppen und Teile dieser Variante, noch ohne APplus-Artikel.', 'blue');
     if(g.check.length)  list('Im Artikelstamm prüfen', g.check, 'Nicht in den ' + data.exports + ' Stücklisten-Exporten. Ob der Artikel in APplus existiert, zeigt erst der Artikelstamm.', 'yellow');
     if(g.noArticle.length) list('Ohne eindeutige Artikelnummer', g.noArticle, 'Feld Artikelnummer leer, daher nicht prüfbar. Wo vorhanden, stehen die Nummern aus GEN-TITLE dabei.', 'yellow');
+    if(g.multi.length) list('Mehrere Nummern in einer Ausführung', g.multi, 'Der Check wählt keine dieser Nummern aus. Zum Nachpflegen im CAD: alle ' + new Set(vbMultiNumberItems().map(m => m.number)).size +
+                            ' betroffenen Items stehen im Excel-Export, Blatt „Mehrere Nummern“.', 'yellow');
 
     // Same colours on the BOM rows and in the model (vbMarkDiff), red rows for what only APplus has.
     let marks = data.lines.filter(l => l.parent !== null && vbCheckWhere[l.status]).map(l => {
@@ -2643,6 +2663,9 @@ function vbDiffBadge(d) {
         case 'CANDIDATE'       : return 'Kandidat für ' + d.article;
         case 'ARTICLE_DIFF'    : return 'APplus: ' + d.article;
         case 'ONLY_FM'         : return 'Nicht in APplus-Stückliste';
+        case 'VIA_SET'         : return 'über Satz ' + d.set;
+        case 'VIA_SET_QTY'     : return 'über Satz ' + d.set + ', Menge APplus ' + d.applusQty + ', Fusion ' + d.fmQty;
+        case 'VIA_SET_OTHER'   : return 'über Satz ' + d.set + ', APplus: ' + d.article + (d.slot ? ' (Ausführung ' + d.slot + ')' : '');
         default                : return d.slot ? 'Ausführung ' + d.slot : '';
     }
 }
@@ -2809,7 +2832,7 @@ async function vbShowDiff(lines, elem) {
             $('<div></div>').appendTo(row).addClass('icon').addClass(icons[d.tone]).addClass('vb-cmp-icon');
             cell(row, [d.article, d.name].filter(Boolean).join(' '),
                  [d.pos ? 'Pos. ' + d.pos : '', d.applusQty !== undefined ? d.applusQty + ' ' + (d.unit || 'Stk') : ''].filter(Boolean).join(' · '));
-            $('<div></div>').appendTo(row).addClass('vb-cmp-note').text(d.tone === 'green' ? '' : d.text);
+            $('<div></div>').appendTo(row).addClass('vb-cmp-note').text(d.tone === 'green' && !/SET/.test(d.status) ? '' : d.text);
             if(d.fmIds && d.fmIds.length) row.addClass('vb-cmp-link').click(() => vbFocusBomRow(d.fmIds[0]))
                 .toggleClass('vb-fixed-part', d.fmIds.every(id => fixed.has(id)));
             if(d.tone === 'gray' && fixed.has(level.id)) row.addClass('vb-fixed-part');   // raw material below a common part
@@ -2858,7 +2881,7 @@ async function vbDownloadOrderBom(lines, genTitle) {
     let response = await fetch('/applus/order-bom/excel', {
         method  : 'POST',
         headers : { 'Content-Type' : 'application/json' },
-        body    : JSON.stringify({ title : vb.root.title, lines : lines, head : $('#vb-head').val(), genTitle : !!genTitle })
+        body    : JSON.stringify({ title : vb.root.title, lines : lines, head : $('#vb-head').val(), genTitle : !!genTitle, multi : genTitle ? vbMultiNumberItems() : [] })
     });
 
     if(response.status === 401) { vbSessionExpired(); return; }

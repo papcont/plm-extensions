@@ -155,7 +155,8 @@ const STATUS = {
     TO_CREATE      : 'In APplus anlegen',
     CHECK_MASTER   : 'Gegen Artikelstamm prüfen',
     NOT_IN_EXPORTS : 'Nicht in den Exporten',
-    NO_ARTICLE     : 'Ohne Artikel'
+    NO_ARTICLE     : 'Ohne Artikel',
+    MULTI_NUMBER   : 'Mehrere Nummern in einer Ausführung'
 };
 
 const TONE = { green: 'FFD2E9B0', yellow: 'FFF7CC93', blue: 'FFCDEAF7', red: 'FFFBD4D4', gray: 'FFE6E6E6' };
@@ -196,6 +197,11 @@ router.post('/order-bom/excel', async function(req, res) {
         diff.forEach((d, i) => {
             for (let c = 1; c <= ws.columnCount; c++) ws.getRow(i + 2).getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: TONE[d.tone] } };
         });
+    }
+    // Feige 27.11. (Nr. 18): every item of the workspace with several numbers in one GEN-TITLE field, for the upkeep in CAD.
+    if (Array.isArray(req.body.multi) && req.body.multi.length) {
+        sheet('Mehrere Nummern', [['Kennung', 24], ['Benennung', 50], ['Ausführung', 11], ['Nummern', 60]],
+            req.body.multi.map(m => [m.number, m.title, m.slot, (m.articles || []).join(' ')]));
     }
     sheet('Hinweise', [['Hinweis', 110]], [
         [req.body.title || ''],
