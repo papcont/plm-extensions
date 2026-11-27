@@ -436,9 +436,10 @@ async function ensureArticles() {
 }
 
 // APplus article of an item: ARTIKELNUMMER, else NUMBER when that is an article. Vault Connector items carry the
-// article in NUMBER and leave ARTIKELNUMMER empty; Vault's own 25xxxxx numbers (parts without article) are none.
+// article in NUMBER and leave ARTIKELNUMMER empty. Vault's own 25xxxxx count as article too (Philipp 27.11.): whether
+// one exists in APplus shows the check ("prüfen"), later a marker from the APplus interface.
 function vbArticleOf(dmsId, number) {
-    return (vb.articles && vb.articles[dmsId]) || (/^(?!25)\d{7}$/.test(number || '') ? number : '');
+    return (vb.articles && vb.articles[dmsId]) || (/^\d{7}$/.test(number || '') ? number : '');
 }
 
 // Items standing for an APplus article (APplus BOM items left out): by ARTIKELNUMMER, else connector items by NUMBER.
@@ -490,8 +491,8 @@ async function ensureExecutions() {
         let value = (name, n) => getSearchResultFieldValue(row, key(name, n), '');
         let map   = {};
         slots[row.dmsId] = vbExecutions(n4.map(n => ({ title : value('genTitle', n), material : value('genWerk', n), label : value('ausfuehrung', n), surface : value('oberflBeh', n) })));
-        for(let e of slots[row.dmsId]) {   // Vault's own 25xxxxx numbers copied into GEN-TITLE are no APplus article (as in vbArticleOf)
-            for(let article of e.articles) if(!map[article] && !/^25\d{5}$/.test(article)) map[article] = e.slot;
+        for(let e of slots[row.dmsId]) {
+            for(let article of e.articles) if(!map[article]) map[article] = e.slot;
         }
         executions[row.dmsId] = map;
     }
@@ -1464,7 +1465,7 @@ function variantsBomSelfTest() {
         Object.assign(weld(), { edgeId : 1 }), { link : 'X', number : 'X', quantity : '1', edgeId : 2, children : [ Object.assign(weld(), { edgeId : 3 }) ] } ] };
     let sharedPlan = vbPlan(shared).map(n => n.link);
     console.assert(sharedPlan.filter(l => l === 'W').length === 1, 'FAIL: shared sub-assembly planned more than once: ' + sharedPlan.join());
-    console.assert(vbArticleOf('x', '3006294') === '3006294' && vbArticleOf('x', '2500184') === '' && vbArticleOf('x', 'FEOD-00580423') === '', 'FAIL: article from NUMBER (connector items)');
+    console.assert(vbArticleOf('x', '3006294') === '3006294' && vbArticleOf('x', '2500184') === '2500184' && vbArticleOf('x', 'FEOD-00580423') === '', 'FAIL: article from NUMBER (connector items)');
     console.assert(vbShown('2047130', 'FEOD-00392794') === '2047130 (FEOD-00392794)' && vbShown('3006294', '3006294') === '3006294' && vbShown('', 'FEOD-1') === 'FEOD-1', 'FAIL: article first, NUMBER in brackets');
     console.assert(vbEsc('<img src=x onerror="a">&\'') === '&lt;img src=x onerror=&quot;a&quot;&gt;&amp;&#39;' && vbEsc(null) === '', 'FAIL: values are escaped for .html()');
     vb.swaps = savedSwaps; vb.flagged = savedFlagged; vb.articles = savedArticles;
@@ -2721,7 +2722,8 @@ function vbLabelRow(row, article) {
     let own    = vbArticleOf(row.attr('data-dmsid'), number);
     let name   = vbName(elem.attr('data-vb-original'), number, own);
     article    = article || own;
-    elem.text(article ? article + ' - ' + name : (name === number ? number : name + ' · ' + number));
+    if(article) elem.text(name === number && number === own ? article : article + ' - ' + name);   // no name: "2500161", not "2500161 - 2500161"
+    else        elem.text(name === number ? number : name + ' · ' + number);
 }
 
 // Name part of a descriptor: without article, NUMBER and revision (NUMBER if nothing else is left).
