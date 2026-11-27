@@ -370,6 +370,8 @@ const SHELL_DE = {
     'ACC Status' : 'Forma-Status', 'ACC Assignee' : 'Forma-Zuständig', 'Related ACC Issue' : 'Verknüpftes Forma-Issue',
     'Priority' : 'Priorität', 'Target Resolution Date' : 'Zieltermin', 'Header' : 'Kopf', 'Technical Analysis' : 'Technische Analyse',
     'Loading from Forma …' : 'Wird aus Forma geladen …', 'Not linked to a Forma issue' : 'Mit keinem Forma-Issue verknüpft', 'Forma not reachable' : 'Forma nicht erreichbar',
+    'Not signed in to Forma. Fusion Manage data remains available.' : 'Nicht bei Forma angemeldet. Daten aus Fusion Manage bleiben nutzbar.', 'Sign in to Forma' : 'Bei Forma anmelden',
+    'Forma sign-in is not set up. Fusion Manage data remains available.' : 'Forma-Anmeldung ist nicht eingerichtet. Daten aus Fusion Manage bleiben nutzbar.',
     'Forma is not reachable at the moment. Fusion Manage data remains available.' : 'Forma ist gerade nicht erreichbar. Daten aus Fusion Manage bleiben nutzbar.',
     'Forma not available: no access (app in the Forma account? project member?). Fusion Manage data remains available.' : 'Forma nicht verfügbar: kein Zugriff (App im Forma-Konto? Mitglied im Projekt?). Daten aus Fusion Manage bleiben nutzbar.',
     'Due Date' : 'Fällig', 'Assigned' : 'Zugewiesen', 'Root Cause' : 'Ursache', 'Comments' : 'Kommentare', 'Location' : 'Ort', 'Created' : 'Angelegt', 'yes' : 'ja', 'no' : 'nein'

@@ -411,6 +411,15 @@ function getHubId(req, callback) {
     CALLBACK & APS LOGIN
    ------------------------------------------------------------------------------ */
 router.get('/callback', function(req, res, next) {
+
+    // Forma-Anmeldung (eigene App, lib/forma-auth.js): erkennbar am state 'forma:…', berührt die Plattform-Anmeldung nicht
+    const formaAuth = require('../lib/forma-auth');
+    if(formaAuth.isFormaState(req.query.state)) return formaAuth.callback(req).then(function(target) {
+        res.render('framework/auth-complete', { targetUrl : getSafeRedirect(target) });
+    }, function(error) {
+        console.log('  Forma-Anmeldung fehlgeschlagen - ' + (error.response ? error.response.status : error.message));
+        res.render('framework/error-login', { title : 'Forma Login Error', code : 400, text : 'Forma-Anmeldung fehlgeschlagen' });
+    });
     
     console.log();
     console.log('  /callback START');

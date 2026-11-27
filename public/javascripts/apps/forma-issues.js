@@ -38,13 +38,25 @@ function insertResultsDataDone(id) {
     const link = $('#list-content .content-item').first().attr('data-link');
     if(isBlank(link)) return;
     insertResultsDataDone.checked = true;
-    $.get('/forma/issue', { link : link }).fail(function(xhr) {
-        const access = !(xhr.responseJSON && xhr.responseJSON.access === false);
-        const note = $('#forma-note').removeClass('hidden').text(access
-            ? 'Forma is not reachable at the moment. Fusion Manage data remains available.'
-            : 'Forma not available: no access (app in the Forma account? project member?). Fusion Manage data remains available.');
-        note.attr('title', note.text());
-        $('body').addClass('forma-note');
+    $.get('/forma/issue', { link : link }).fail(formaNote);
+}
+function formaNote(xhr) {
+    const r    = xhr.responseJSON || {};
+    const note = $('#forma-note').empty().removeClass('hidden');
+    const text = r.login ? (r.enabled ? 'Not signed in to Forma. Fusion Manage data remains available.' : 'Forma sign-in is not set up. Fusion Manage data remains available.')
+               : r.access === false ? 'Forma not available: no access (app in the Forma account? project member?). Fusion Manage data remains available.'
+               : 'Forma is not reachable at the moment. Fusion Manage data remains available.';
+    $('<span></span>').text(text).attr('title', text).appendTo(note);
+    if(r.login && r.enabled) $('<div class="button" id="forma-login"></div>').text('Sign in to Forma').appendTo(note).click(formaLogin);
+    $('body').addClass('forma-note');
+}
+// Anmeldung im eigenen Fenster (Autodesk zeigt sich nicht im iframe); zurück im Fenster neu prüfen
+function formaLogin() {
+    window.open('/forma/login', 'forma-login');
+    $(window).one('focus', function() {
+        $('#forma-note').addClass('hidden'); $('body').removeClass('forma-note');
+        insertResultsDataDone.checked = false; insertResultsDataDone('list');
+        if(formaSelected) formaLive(formaSelected.link);
     });
 }
 

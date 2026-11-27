@@ -24,6 +24,7 @@ const actions    = require('../services/ai/agent/actions');
 const formaIssues   = require('../services/formaIssues/source');
 const formaAnalysis = require('../services/formaIssues/analysis');
 const formaLive     = require('../services/formaIssues/forma');
+const formaAuth     = require('../lib/forma-auth');
 function formaWorkspace(t) { const id = Number(((t.req.app.locals.common || {}).workspaceIds || {}).problemReports); if(!id) throw new tools.ToolError('Workspace problemReports ist nicht eingerichtet'); return id; }
 
 const LOG_DIR       = path.join(__dirname, '..', 'logs', 'agent');   // nicht unter storage/: das wird für alle angemeldeten Nutzer ausgeliefert
@@ -541,7 +542,9 @@ const SPECIAL = {
         const issue = await formaIssues.getOne(fm, link);
         if(!issue.id) return { hinweis : 'Dieser Problembericht ist mit keinem Forma-Issue verknüpft (Feld ACC_ISSUE_ID leer).', link };
         let live = null, formaHinweis = null;
-        try { live = await formaLive.getIssue((t.ctx.auth || t.req.session.headers).Authorization, issue.project, issue.id, ((t.req.app.locals.applications || {}).formaIssues || {}).region); }
+        const formaToken = await formaAuth.authorization(t.req);   // eigene Forma-Anmeldung, nicht die von Fusion Manage
+        if(!formaToken) formaHinweis = 'Nicht bei Forma angemeldet (Forma-Issues: „Bei Forma anmelden“); Bewertung nur aus Fusion Manage.';
+        else try { live = await formaLive.getIssue(formaToken, issue.project, issue.id, ((t.req.app.locals.applications || {}).formaIssues || {}).region); }
         catch(e) { formaHinweis = 'Forma nicht lesbar (' + ((e.response && e.response.status) || e.message) + '); Bewertung nur aus Fusion Manage.'; }
         return Object.assign(formaAnalysis.analyzeIssue(formaLive.merge(issue, live)), { forma : live, formaHinweis });
     },

@@ -13,7 +13,8 @@
 #forma .panel-content { overflow-y : auto; }
 
 /* Hinweis, wenn Forma beim Laden nicht zur Verfügung steht; die Panels rücken darunter */
-#forma-note { position : absolute; top : 0px; left : 0px; right : 0px; height : 40px; box-sizing : border-box; padding : 10px var(--width-border-h) 0; font-size : 13px; white-space : nowrap; overflow : hidden; text-overflow : ellipsis; }
+#forma-note { position : absolute; top : 0px; left : 0px; right : 0px; height : 40px; box-sizing : border-box; display : flex; align-items : center; gap : 12px; padding : 0 var(--width-border-h); font-size : 13px; }
+#forma-note > span { min-width : 0; overflow : hidden; text-overflow : ellipsis; white-space : nowrap; }
 #forma-note.hidden { display : none; }
 .forma-note #list, .forma-note #forma { top : 40px; }
 .forma-note #details { top : calc(var(--height-forma) + var(--width-border-v) + 40px); }

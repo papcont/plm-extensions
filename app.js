@@ -72,6 +72,8 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.locals.clientId          = process.env.CLIENT_ID           || environment.clientId;
     require('./lib/aps-token').configure(app.locals.clientId, process.env.CLIENT_SECRET || environment.clientSecret);   // optional: Server-App mit Secret
     app.locals.redirectUri       = process.env.REDIRECT_URI        || environment.redirectUri;
+    // Forma: eigene APS-App, getrennt von der Fusion-Manage-Anmeldung (lib/forma-auth.js); ohne Angaben keine Forma-Live-Daten
+    require('./lib/forma-auth').configure(process.env.FORMA_CLIENT_ID || environment.formaClientId, process.env.FORMA_CLIENT_SECRET || environment.formaClientSecret, app.locals.redirectUri);
     app.locals.tenant            = process.env.TENANT              || environment.tenant;
     app.locals.environment       = pathEnvironment;
     app.locals.settings          = process.env.SETTINGS            || environment.settings;
