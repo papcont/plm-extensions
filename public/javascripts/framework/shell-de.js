@@ -359,5 +359,16 @@ const SHELL_DE = {
     'Match the position and orientation of the right model to the left model' : 'Rechtes Modell in Lage und Blickrichtung an das linke angleichen',
     'Details Panels' : 'Details', 'Recents' : 'Zuletzt', 'Matches' : 'Übereinstimmungen',
     'Toggles display of matching BOM rows on / off' : 'Übereinstimmende Stücklistenzeilen ein-/ausblenden',
-    'Compare by Position #' : 'Nach Positionsnummer vergleichen'
+    'Compare by Position #' : 'Nach Positionsnummer vergleichen',
+
+    // ---------- Forma-Issues (27.11.2026) ----------
+    'Forma Issues' : 'Forma-Issues', 'Forma issues and their problem reports' : 'Forma-Issues und ihre Problemberichte',
+    'Open in Forma' : 'In Forma öffnen', 'Open in Fusion' : 'In Fusion öffnen', 'Problem Report' : 'Problembericht',
+    'Open the selected issue in Forma' : 'Gewähltes Issue in Forma öffnen', 'Open the problem report in Fusion Manage' : 'Problembericht in Fusion Manage öffnen',
+    'Toggle details panel on/off' : 'Details ein-/ausblenden',
+    // Feld- und Abschnittsnamen des Workspace Problem Reports (Mandant), Forma hieß früher ACC
+    'ACC Status' : 'Forma-Status', 'ACC Assignee' : 'Forma-Zuständig', 'Related ACC Issue' : 'Verknüpftes Forma-Issue',
+    'Priority' : 'Priorität', 'Target Resolution Date' : 'Zieltermin', 'Header' : 'Kopf', 'Technical Analysis' : 'Technische Analyse',
+    'Loading from Forma …' : 'Wird aus Forma geladen …', 'Not linked to a Forma issue' : 'Mit keinem Forma-Issue verknüpft', 'Forma not reachable' : 'Forma nicht erreichbar',
+    'Due Date' : 'Fällig', 'Assigned' : 'Zugewiesen', 'Root Cause' : 'Ursache', 'Comments' : 'Kommentare', 'Location' : 'Ort', 'Created' : 'Angelegt', 'yes' : 'ja', 'no' : 'nein'
 };

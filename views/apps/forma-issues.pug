@@ -1,0 +1,33 @@
+extends ../framework/layout
+
+block head
+
+    link(rel='stylesheet', href='/stylesheets/apps/forma-issues.css')
+    link(rel='stylesheet', href='/stylesheets/custom/forma-issues.css')
+
+    script(src='/javascripts/apps/forma-issues.js')
+    script(src='/javascripts/custom/forma-issues.js')
+
+block body
+
+    body.surface-level-1.no-details
+
+        #header.dark
+            #header-logo
+            #header-title= title
+            #header-subtitle
+            #header-toolbar
+                .button.with-icon.icon-open.hidden#open-forma(title='Open the selected issue in Forma') Open in Forma
+                .button.with-icon.icon-open.hidden#open-fusion(title='Open the problem report in Fusion Manage') Open in Fusion
+                .button.with-toggle.toggle-off#toggle-details(title='Toggle details panel on/off') Details
+                #header-avatar
+
+        #main.screen
+            .surface-level-2#list
+            .surface-level-2#forma
+                .panel-header.single-line
+                    .panel-title
+                        .panel-title-main Forma
+                .panel-content.no-scrollbar.m.surface-level-2.sections.readonly
+                    .section-fields#forma-fields
+            .surface-level-2#details

@@ -1,0 +1,16 @@
+:root {
+    --width-border-v : 24px;
+    --width-border-h : 36px;
+    --width-details  : 520px;
+    --height-forma   : 300px;
+}
+
+#list, #details, #forma { border-width : var(--width-border-v) var(--width-border-h); top : 0px; bottom : 0px; }
+#list            { left : 0px; right : calc(var(--width-details) + (2 * var(--width-border-h))); }
+#forma, #details { right : 0px; width : var(--width-details); }
+#forma           { bottom : auto; height : var(--height-forma); }
+#details         { top : calc(var(--height-forma) + var(--width-border-v)); }
+#forma .panel-content { overflow-y : auto; }
+
+.no-details #list { right : 0px; }
+.no-details #details, .no-details #forma { display : none; }

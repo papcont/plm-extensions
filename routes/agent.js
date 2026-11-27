@@ -21,6 +21,10 @@ const homeTeamSvc   = require('../services/home-team');
 const skills     = require('../services/ai/agent/skills');
 const files      = require('../services/ai/agent/files');
 const actions    = require('../services/ai/agent/actions');
+const formaIssues   = require('../services/formaIssues/source');
+const formaAnalysis = require('../services/formaIssues/analysis');
+const formaLive     = require('../services/formaIssues/forma');
+function formaWorkspace(t) { const id = Number(((t.req.app.locals.common || {}).workspaceIds || {}).problemReports); if(!id) throw new tools.ToolError('Workspace problemReports ist nicht eingerichtet'); return id; }
 
 const LOG_DIR       = path.join(__dirname, '..', 'logs', 'agent');   // nicht unter storage/: das wird für alle angemeldeten Nutzer ausgeliefert
 const MAX_QUESTION  = 4000;
@@ -62,7 +66,7 @@ router.use(function(err, req, res, next) {                // Parser-Fehler (413/
 });
 
 // Werkzeuge je Anfrage nach gebuchten Modulen (PLAT-REV-011): Lieferanten-Reiter nur mit Modul supplier, Anlegen nur mit Aktionen
-const TOOL_MODULES = { get_sourcing : 'supplier', get_sourcing_analysis : 'supplier', get_asset_condition : 'iot' };
+const TOOL_MODULES = { get_sourcing : 'supplier', get_sourcing_analysis : 'supplier', get_asset_condition : 'iot', get_forma_issue_analysis : 'change-quality', get_forma_issue_portfolio : 'change-quality' };
 function allowedTools(req) {
     const platform = req.app.locals.platform;
     return tools.TOOLS.filter(t => (!TOOL_MODULES[t.name] || !platform || platform.isModuleEnabled(TOOL_MODULES[t.name]))
@@ -528,6 +532,25 @@ const SPECIAL = {
         return require('./sourcing').sourcingAnalysis(input);
     },
 
+    // Forma-Issues (früher ACC): Problemberichte mit Forma-Verknüpfung, mit den Rechten des Nutzers gelesen (PLAN-integration Schritt 5)
+    get_forma_issue_analysis : async function(t, { link }) {
+        const ws = formaWorkspace(t);
+        const fm = (path, opt) => tools._fm(t.ctx, path, opt);
+        const { wsId } = tools.parseLink(link);
+        if(String(wsId) !== String(ws)) return { hinweis : 'Kein Problembericht. Verknüpfte Problemberichte:', problemberichte : (await formaIssues.listLinked(fm, ws)).slice(0, 20).map(i => ({ link : i.link, titel : i.title, forma : i.status })) };
+        const issue = await formaIssues.getOne(fm, link);
+        if(!issue.id) return { hinweis : 'Dieser Problembericht ist mit keinem Forma-Issue verknüpft (Feld ACC_ISSUE_ID leer).', link };
+        let live = null, formaHinweis = null;
+        try { live = await formaLive.getIssue((t.ctx.auth || t.req.session.headers).Authorization, issue.project, issue.id, ((t.req.app.locals.applications || {}).formaIssues || {}).region); }
+        catch(e) { formaHinweis = 'Forma nicht lesbar (' + ((e.response && e.response.status) || e.message) + '); Bewertung nur aus Fusion Manage.'; }
+        return Object.assign(formaAnalysis.analyzeIssue(formaLive.merge(issue, live)), { forma : live, formaHinweis });
+    },
+    get_forma_issue_portfolio : async function(t, { includeClosed, top }) {
+        const issues = await formaIssues.listLinked((path, opt) => tools._fm(t.ctx, path, opt), formaWorkspace(t));
+        return Object.assign(formaAnalysis.analyzePortfolio(issues, { includeClosed : !!includeClosed, top : top || 5 }),
+            issues.length >= formaIssues.MAX ? { hinweis : 'Nur die ersten ' + formaIssues.MAX + ' Problemberichte berücksichtigt.' } : {});
+    },
+
     skill_laden : async function(t, { name }) {
         const platform = t.req.app.locals.platform;
         const skill = skills.loadSkill(name, platform && platform.isModuleEnabled, allowedTools(t.req).map(x => x.name));
@@ -782,7 +805,7 @@ function stepLabel(name) {
     return ({
         propose_memory : 'Notiz wird vorgeschlagen', get_start_page_options : 'Bausteine und Ansichten werden gesucht', propose_layout : 'Startseite wird vorbereitet', propose_form_fill : 'Formular wird vorbereitet', search_items : 'Suche in Fusion Manage', get_item : 'Item wird gelesen', get_bom : 'Stückliste wird gelesen',
         get_where_used : 'Verwendung wird ermittelt', get_change_processes : 'Change-Prozesse werden gelesen', get_affected_items : 'Betroffene Items werden gelesen', get_workflow : 'Workflow wird gelesen',
-        get_relationships : 'Beziehungen werden gelesen', get_attachments : 'Dateien werden geprüft', get_sourcing : 'Lieferanten werden gelesen', get_asset_condition : 'Zustand wird gelesen', get_sourcing_analysis : 'Lieferantenauswahl wird berechnet',
+        get_relationships : 'Beziehungen werden gelesen', get_attachments : 'Dateien werden geprüft', get_sourcing : 'Lieferanten werden gelesen', get_asset_condition : 'Zustand wird gelesen', get_sourcing_analysis : 'Lieferantenauswahl wird berechnet', get_forma_issue_analysis : 'Forma-Issue wird bewertet', get_forma_issue_portfolio : 'Forma-Issues werden ausgewertet',
         check_data_quality : 'Datenqualität wird geprüft', propose_change : 'Änderungsvorschlag wird vorbereitet',
         skill_laden : 'Anleitung wird geladen', get_file_info : 'Dateien werden gesichtet', propose_attachment : 'Anhang wird vorbereitet', propose_item : 'Neuer Datensatz wird vorbereitet'
     })[name] || name;

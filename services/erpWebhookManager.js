@@ -81,8 +81,8 @@ async function getServiceHeaders(req) {
                 const refreshToken = serviceAccount.getRefreshToken(email);
                 if (!refreshToken) throw new Error('No refresh token on file for ' + email + ' - that account needs to log into the app at least once');
                 const response = await axios.post(AUTH_URL,
-                    new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken, client_id: req.app.locals.clientId }),
-                    { headers: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' } }
+                    new URLSearchParams(require('../lib/aps-token').body({ grant_type: 'refresh_token', refresh_token: refreshToken, client_id: req.app.locals.clientId })),
+                    { headers: require('../lib/aps-token').headers() }
                 );
                 // Refresh tokens rotate on use - the one just spent is now invalid, so the new one must be saved immediately.
                 serviceAccount.saveRefreshToken(email, response.data.refresh_token, email);

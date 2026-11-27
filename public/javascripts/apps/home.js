@@ -470,7 +470,9 @@ const HOME_ASKS_ROUTE = {
     '/intelligent-sourcing' : [['Warum empfiehlst du diese Option?', 'Why do you recommend this option?'], ['Warum ist der günstigste Lieferant nicht empfohlen?', 'Why is the cheapest supplier not recommended?'],
                                ['Welche Daten fehlen für eine belastbare Empfehlung?', 'Which data is missing for a reliable recommendation?'], ['Gibt es ähnliche Teile?', 'Are there similar parts?'],
                                ['Welche Lieferanten haben vergleichbare Teile gefertigt?', 'Which suppliers made comparable parts?'], ['Ist die Alternative technisch zulässig?', 'Is the alternative technically permissible?'],
-                               ['Was sollte eine Anfrage klären?', 'What should a request for quotation clarify?']]
+                               ['Was sollte eine Anfrage klären?', 'What should a request for quotation clarify?']],
+    '/forma-issues'         : [['Was ist bei diesem Issue zu tun?', 'What needs to be done for this issue?'], ['Lage über alle offenen Forma-Issues', 'Situation across all open Forma issues'],
+                               ['Welche Issues sind überfällig oder kritisch?', 'Which issues are overdue or critical?'], ['Welche Angaben fehlen am häufigsten?', 'Which information is missing most often?']]
 };
 function homeAsksUpdate() {
     const route = String($('#hm-embed-frame').attr('src') || '').split('?')[0];
