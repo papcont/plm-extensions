@@ -640,6 +640,16 @@ function openAssembly(link, back) {
 function vbShowItemPlaceholder() {
     vbSetView('button-variants');
     let elem = $('#item').removeClass().addClass('surface-level-3').html('').css({ overflowY : 'auto' });
+    // A single part opened on its own has no BOM: nothing to preset or select here (Feige 27.11.).
+    if(vb.root && vb.root.leaf) {
+        let box = $('<div></div>').appendTo(elem).addClass('vb-placeholder');
+        $('<div></div>').appendTo(box).addClass('vb-placeholder-title').text('Einzelteil geöffnet');
+        $('<div></div>').appendTo(box).addClass('vb-placeholder-text')
+            .text('Eine Kopie mit anderem Werkstoff oder eine andere Ausführung wählst du in der Baugruppe, in der das Teil verbaut ist' +
+                  (vb.history.length ? ' (Knopf „Zurück“).' : '.') + ' Hier stehen die vorhandenen Varianten des Teils.');
+        vbListRootVariants(elem);
+        return;
+    }
     vbShowAssemblyChoice($('<div></div>').appendTo(elem).css({ padding : '0 0 12px' }));
     let box  = $('<div></div>').appendTo(elem).addClass('vb-placeholder');
     $('<div></div>').appendTo(box).addClass('vb-placeholder-title').html('Kein Teil ausgewählt');
@@ -1404,6 +1414,13 @@ function variantsBomSelfTest() {
     console.assert(vbSwapIdentity(steel) === vbSwapIdentity({ mode : 'material', fromNumber : 'PIPE', material : 'Stahl', materialart : 'Rohr' }), 'FAIL: material identity must be deterministic');
     console.assert(vbSwapIdentity(steel) !== vbSwapIdentity(alu), 'FAIL: different material must change identity');
     console.assert(vbSwapIdentity(steel) !== 'PIPE', 'FAIL: material variant must differ from the base leaf number');
+    // D1 (27.11.): an existing or just created copy counts by its number, like in a saved BOM and with "Hier verwenden".
+    console.assert(vbSwapIdentity(Object.assign({}, steel, { _leafExisting : { number : '00000099', article : '' } })) === '00000099', 'FAIL: existing copy counts by its number');
+    console.assert(vbSwapIdentity(Object.assign({}, steel, { _leafNumber : '00000101' })) === '00000101', 'FAIL: new copy counts by its number once created');
+    let copyTree = { number : 'R', quantity : '1', children : [ { number : '00000099', quantity : '1', children : [] } ] };
+    let savedSwaps0 = vb.swaps; vb.swaps = { 7 : Object.assign({}, steel, { _leafExisting : { number : '00000099' } }) };
+    console.assert(vbPlanFingerprints({ number : 'R', quantity : '1', children : [ { number : 'PIPE', edgeId : 7, quantity : '1', children : [] } ] }).fp === computeFingerprint(copyTree), 'FAIL: planned copy must match the saved BOM');
+    vb.swaps = savedSwaps0;
 
     // Ausführungen: number lists split per article, norm texts stay whole, empty slots and placeholders skipped.
     let ex = vbExecutions([
@@ -1567,10 +1584,18 @@ function variantsBomSelfTest() {
 
 // PLM helpers -------------------------------------------------------------------------
 
-function vbGetItemIdentity(link) {
-    return $.get('/plm/details', { link : link, useCache : true }).then(function(r) {
-        return getSectionFieldValue(r.data.sections, vb.fieldIds.artikelNummer) || getSectionFieldValue(r.data.sections, vb.fieldIds.number);
-    });
+// Identity of an item put in by a swap, the same one computeFingerprint() gives it in a saved BOM: an assembly counts
+// by its structure (its stored BOM_FINGERPRINT), a part by ARTIKELNUMMER, else NUMBER.
+// ponytail: an assembly without stamped fingerprint (never opened in the editor) falls back to its number; the duplicate
+// check then misses for it. Stamp on demand (computeFingerprint over its BOM) if that ever matters.
+async function vbGetItemIdentity(link) {
+    let r  = await $.get('/plm/details', { link : link, useCache : true });
+    let fp = getSectionFieldValue(r.data.sections, vb.fieldIds.bomFingerprint);
+    if(fp) {
+        let bom = await $.get('/plm/bom', { link : link, depth : 1 });
+        if(bom.data && bom.data.edges && bom.data.edges.length) return fp;   // a part's fingerprint is its copy key, not its identity
+    }
+    return getSectionFieldValue(r.data.sections, vb.fieldIds.artikelNummer) || getSectionFieldValue(r.data.sections, vb.fieldIds.number);
 }
 
 // Find an existing item carrying this exact BOM fingerprint. Returns { link, number, article } or null.
@@ -1676,8 +1701,15 @@ function vbStampFingerprint(link, fp, extra) {
 //   execution-> the chosen article
 //   material -> a synthetic leaf id over (baseNumber | material | materialart), so a material
 //               change alters every ancestor fingerprint just like a structural swap does.
+// A copy counts by its number once it exists - as it does when reused later ("Hier verwenden") or read from a saved
+// BOM. Two keys for one item made the duplicate check miss and build a second, identical assembly (test 27.11.).
+// 'MAT:…' only while planning a copy that does not exist yet; vbExecutePlan recomputes with its number.
 function vbSwapIdentity(swap) {
-    if(swap.mode === 'material') return 'MAT:' + fpHash(swap.fromNumber + '|' + swap.material + '|' + swap.materialart);
+    if(swap.mode === 'material') {
+        if(swap._leafExisting) return swap._leafExisting.article || swap._leafExisting.number;
+        if(swap._leafNumber)   return swap._leafNumber;
+        return 'MAT:' + fpHash(swap.fromNumber + '|' + swap.material + '|' + swap.materialart);
+    }
     return swap.toNumber;
 }
 
@@ -2061,6 +2093,14 @@ async function vbExecutePlan(tree, changed, kunde) {
             vbSaveStep('leaf', leaves.length);
         }
         vbSaveStepDone('leaf');
+
+        // New copies count by their number from now on (vbSwapIdentity): the assemblies above them get fingerprints a
+        // later save or "Hier verwenden" will find again. Recomputed and searched once more before anything is built.
+        if(leaves.length) {
+            for(let s of Object.values(vb.swaps)) if(s.mode === 'material' && !s._leafExisting && s.toLink) s._leafNumber = await vbGetItemIdentity(s.toLink);
+            vbPlan(tree);
+            for(let n of changed) n._existing = await vbFindByFingerprint(n._fp);
+        }
 
         // Ausführungen without an item: one variant item per article, however many positions chose it.
         // Reuse needs no fingerprint here, the article search in recordExecutionSwap finds the item next time.
@@ -2786,6 +2826,7 @@ function onBOMLoaded(id, data) {
     $('#bom th.tree-first-col').text('Position');
     $('#bom th').each(function() { let de = { Quantity : 'Menge', Number : 'Nummer' }[$(this).text().trim()]; if(de) $(this).text(de); });
     $('#bom .panel-header input').attr('placeholder', 'Suchen');
+    if(vb.root && $('#bom tr[data-link]').length === 0) { vb.root.leaf = true; vbShowItemPlaceholder(); }
     ensureVariantFlags();
     lazyStampOriginal();
     vbArticleLabels();
