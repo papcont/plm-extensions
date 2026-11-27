@@ -31,6 +31,23 @@ $(document).ready(function() {
 
 });
 
+// Beim Laden einmal prüfen, ob Forma zur Verfügung steht (am ersten verknüpften Problembericht), sonst oben sagen,
+// dass die Forma-Angaben fehlen; Liste und Fusion-Manage-Daten bleiben nutzbar.
+function insertResultsDataDone(id) {
+    if(id !== 'list' || insertResultsDataDone.checked) return;
+    const link = $('#list-content .content-item').first().attr('data-link');
+    if(isBlank(link)) return;
+    insertResultsDataDone.checked = true;
+    $.get('/forma/issue', { link : link }).fail(function(xhr) {
+        const access = !(xhr.responseJSON && xhr.responseJSON.access === false);
+        const note = $('#forma-note').removeClass('hidden').text(access
+            ? 'Forma is not reachable at the moment. Fusion Manage data remains available.'
+            : 'Forma not available: no access (app in the Forma account? project member?). Fusion Manage data remains available.');
+        note.attr('title', note.text());
+        $('body').addClass('forma-note');
+    });
+}
+
 function formaOpen(link) {
     if(isBlank(link)) return;
     formaSelected = { link : link };

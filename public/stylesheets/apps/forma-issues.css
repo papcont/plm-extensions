@@ -12,5 +12,11 @@
 #details         { top : calc(var(--height-forma) + var(--width-border-v)); }
 #forma .panel-content { overflow-y : auto; }
 
+/* Hinweis, wenn Forma beim Laden nicht zur Verfügung steht; die Panels rücken darunter */
+#forma-note { position : absolute; top : 0px; left : 0px; right : 0px; height : 40px; box-sizing : border-box; padding : 10px var(--width-border-h) 0; font-size : 13px; white-space : nowrap; overflow : hidden; text-overflow : ellipsis; }
+#forma-note.hidden { display : none; }
+.forma-note #list, .forma-note #forma { top : 40px; }
+.forma-note #details { top : calc(var(--height-forma) + var(--width-border-v) + 40px); }
+
 .no-details #list { right : 0px; }
 .no-details #details, .no-details #forma { display : none; }

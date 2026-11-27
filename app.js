@@ -63,6 +63,9 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     const { fchmodSync } = require('fs');
     const environment = require(pathEnvironment);
     const app         = express();
+    // Google Cloud Run / App Engine: TLS endet beim Google-Proxy; ohne trust proxy wäre req.secure falsch
+    // (Session-Cookie ohne Secure, Harmonia lehnt die Schlüsseleingabe ab). Lokal nicht, sonst ließe sich X-Forwarded-Proto fälschen.
+    if(process.env.K_SERVICE || process.env.GAE_SERVICE) app.set('trust proxy', 1);
 
 
     // READ CONFIGURATION SETTINGS

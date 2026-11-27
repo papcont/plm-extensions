@@ -21,7 +21,7 @@ router.get('/issue', async function(req, res) {
         res.json({ linked : true, issueId : issue.id, projectId : issue.project, forma : await forma.getIssue(req.session.headers.Authorization, issue.project, issue.id, cfg.region) });
     } catch(e) {
         const status = e.response && e.response.status;
-        res.status(502).json({ error : status === 401 || status === 403 ? 'Kein Zugriff auf Forma (App im Forma-Konto eingetragen? Mitglied im Projekt?)' : 'Forma nicht erreichbar' + (status ? ' (' + status + ')' : '') });
+        res.status(502).json({ access : !(status === 401 || status === 403), error : status === 401 || status === 403 ? 'Kein Zugriff auf Forma (App im Forma-Konto eingetragen? Mitglied im Projekt?)' : 'Forma nicht erreichbar' + (status ? ' (' + status + ')' : '') });
     }
 });
 
