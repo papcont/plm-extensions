@@ -1,0 +1,23 @@
+{
+  "provenance": {
+    "date": "2026-10-20",
+    "live": false,
+    "note": "NOT live API responses. Facts read from (a) the official Autodesk help pages named in each entry and (b) strings and call edges of the installed connector files, analysed statically without running them. No tenant, Vault or connector was reachable.",
+    "binarySource": "Vault Server 2026, Server/Connector (Connectivity.Connector.Agent.dll, DataAdapter.FusionManage.dll, DataAdapter.Vault.dll, Autodesk.FusionManage.Client.dll, Autodesk.Vault.RESTClient.dll)"
+  },
+  "docRequiredFmFields": ["IMAGE", "PDM_SOURCE_TYPE", "PDM_SOURCE_ID", "PDM_ITEM_ID", "PDM_ITEM_VERSION", "PDM_MASTER_ID", "PDM_SOURCE_NAME", "PDM_VAULT_NAME", "SOURCE"],
+  "binaryFieldNames": ["PDM_ITEM_VERSION", "PDM_MASTER_ID", "PDM_SOURCE_ID", "PDM_SOURCE_NAME", "PDM_SOURCE_TYPE", "PDM_VAULT_NAME"],
+  "docStatements": [
+    { "id": "D1", "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Vault-Admin/files/CONFIG-VAULT-CONNECTOR-MAPPINGS_VE.htm", "statement": "The FM target workspace must be revision controlled and contain the system properties IMAGE, PDM_SOURCE_TYPE, PDM_SOURCE_ID, PDM_ITEM_ID, PDM_ITEM_VERSION, PDM_MASTER_ID, PDM_SOURCE_NAME, PDM_VAULT_NAME, SOURCE. Meaning and data type of these properties are not described." },
+    { "id": "D2", "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Vault-Have-You-Tried/files/VAULT-CONNECTOR-SYNC-PROCESS.htm", "statement": "First sync matches on the Item Number, later syncs match on the Item ID. Only items with a newer version in Vault are synced. The BOM follows the latest Vault version; manually added FM BOM rows and pinned revision links are kept." },
+    { "id": "D3", "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Vault-General/files/VAULT-CONNECTOR-ITEM-ACTIONS.htm", "statement": "Each sync updates the existing FM record to match the current Vault version. The item revision history is not synced. Sync can be triggered by a Vault lifecycle state change or on demand. The page does not distinguish working from released FM versions and does not mention reference or purchased parts." },
+    { "id": "D4", "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Vault-Admin/files/VC-STATE-MAPPING_VE.htm", "statement": "Lifecycle state mapping is driven from FM: a synced Vault item is added to an FM change order and moved to a mapped workflow state; Vault then updates the item and file lifecycle state. Change order state updates flow back on a timer (SyncChangeOrderInterval). One change workspace can be mapped." }
+  ],
+  "binaryFacts": [
+    { "id": "B1", "assembly": "Connectivity.Connector.Agent.dll", "fact": "Log text 'Vault item version is not latest, item sync has been skipped.': only the latest Vault item version is synced." },
+    { "id": "B2", "assembly": "Connectivity.Connector.Agent.dll", "fact": "Log text 'PDM Master Id mismatch with source entity: Destination has {fmMasterId} and source has {srcMasterId}': the connector itself checks PDM_MASTER_ID." },
+    { "id": "B3", "assembly": "Connectivity.Connector.DataAdapter.FusionManage.dll", "fact": "Reads /api/v3/workspaces/.../items/... versions with an isWorkingVersion flag and falls back to the search API when the versions call fails; resolves the 'released' lifecycle state via outgoingTransitions[].incrementRelease and toState." },
+    { "id": "B4", "assembly": "Autodesk.FusionManage.Client.dll", "fact": "Model properties: IncrementRelease, IncrementVersion, FromRelease, ToRelease, OverrideTargetRevision, QuickReleaseWorkspaces, LatestRelease, WorkingVersion, PropagateToWorking, UseEffectivity, RevisionBias; affected items with transitions (change orders)." },
+    { "id": "B5", "assembly": "Connectivity.Connector.DataAdapter.Vault.dll + Autodesk.Vault.RESTClient.dll", "fact": "Vault side: resources item-versions (by item master ids), file-versions, lifecycle-definitions, lifecycle-states; BOM options bomType, oneLevel, excludedBOMLinks, unassignedComponents; UpdateItemLifecycleStates; a MapRevision method exists." }
+  ]
+}

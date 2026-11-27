@@ -51,3 +51,6 @@ knowledge/
 /keys/*.txt
 /keys/*.key
 /logs/
+# Revision-Policy: rohe FM-Mitschnitte (echte Item-Inhalte) nur lokal; in test/fixtures/live nur Formproben
+/captures/
+/test/fixtures/live-raw/

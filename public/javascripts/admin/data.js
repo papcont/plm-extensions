@@ -3,6 +3,7 @@ let wsConfig         = {};
 let options          = {};
 let run              = {};
 let records          = null;
+let revisionProofs   = {};   // short-lived server proofs from the revision preview of this page, key = link|mode|target
 
 
 // let actions = [
@@ -1065,6 +1066,29 @@ function validateInputs() {
                     proceed = false;
                 }
             }
+        } else if(elemAction.attr('id') === 'perform-lifecycle-transition') {
+            let mode      = $('#select-revision-mode').val();
+            let testRun   = $('#test-run').hasClass('icon-toggle-on');
+            let target    = $('#input-perform-lifecycle-transition').val().trim();
+            if(mode === 'MIRROR_RELEASE_AND_WORKING') {
+                addLogEntry('Cannot start: Mirror release and working is not implemented', 'error');
+                proceed = false;
+            } else if(mode === 'RELEASE_TO_TARGET' && target === '') {
+                addLogEntry('Cannot start: Enter the target revision', 'error');
+                proceed = false;
+            } else if(!testRun && mode === 'WORKING_ONLY') {
+                addLogEntry('Cannot start: This mode only checks the state and never synchronizes or writes. Use Test Run Only', 'error');
+                proceed = false;
+            } else if(!testRun) {
+                let valid = revisionValidProofCount(mode, target);
+                if(valid === 0) {
+                    addLogEntry('Cannot start: No valid preview. Run Release Revision with Test Run Only first (proofs expire after a few minutes)', 'error');
+                    proceed = false;
+                } else if(Number($('#input-revision-confirm').val()) !== valid) {
+                    addLogEntry('Cannot start: Enter ' + valid + ' as confirmation, the number of previewed items that will be released', 'error');
+                    proceed = false;
+                }
+            }
         } else if(elemAction.attr('id') !== 'delete-attachments') {
             elemAction.find('select').each(function() {
                 if($(this).val() === '--') {
@@ -1356,6 +1380,11 @@ function genRequests(limit) {
 
         if((options.testRun) || stopped) {
 
+            // Test Run Only never writes. For Release Revision it asks the server for the real plan (read-only preview).
+            if(options.testRun && !stopped && run.actionId === 'perform-lifecycle-transition') {
+                requests.push(revisionRequest('/revision/preview', revisionPayload(record)));
+            }
+
         } else {
 
             if(run.actionId === 'store-dmsid') {
@@ -1496,11 +1525,24 @@ function genRequests(limit) {
                 requests.push($.post('/plm/transition', params));
             } else if(run.actionId === 'perform-lifecycle-transition') {
 
-                params.transition = $('#select-perform-lifecycle-transition').val();
-                let elemRevision = $('#input-perform-lifecycle-transition');
-                if(!elemRevision.hasClass('hidden')) params.revision = elemRevision.val();
+                // A real release is only sent for items that have a valid server proof from a prior Test Run Only.
+                let payload = revisionPayload(record);
+                let proof   = revisionProofs[revisionKey(payload.link, payload.mode, payload.targetRevision)];
 
-                requests.push($.get('/plm/lifecycle-transition', params));
+                if(payload.mode !== 'RELEASE_TO_TARGET') {
+                    addLogEntry('Nothing to execute for ' + escapeHtml(payload.descriptor) + ': this mode performs no release and no synchronization', 'notice');
+                } else if(!proof || proof.expires < Date.now()) {
+                    addLogEntry('Skipped ' + escapeHtml(payload.descriptor) + ': no valid preview. Run it with Test Run Only first', 'error');
+                    record.revisionSkipped = true;   // no request, so no response: the completion step must count it as failed
+                } else {
+                    payload.confirm      = 'RELEASE_REVISION';
+                    payload.planId       = proof.planId;
+                    payload.previewToken = proof.previewToken;
+                    let note = $('#input-revision-approver').val().trim();
+                    if(note !== '') payload.approvedBy = note;   // free-text note only, the server authorizes by the session user
+                    delete revisionProofs[revisionKey(payload.link, payload.mode, payload.targetRevision)];   // a proof is single use
+                    requests.push(revisionRequest('/revision/execute', payload));
+                }
 
             } else if(run.actionId === 'run-script') {
 
@@ -1519,6 +1561,82 @@ function genRequests(limit) {
 
     return requests;
     
+}
+// Log the outcome of a revision preview/execute call: planned operations, blockers and the readback result
+function escapeHtml(text) {
+    return $('<div></div>').text(text == null ? '' : String(text)).html();
+}
+function revisionKey(link, mode, target) {
+    return link + '|' + mode + '|' + target;
+}
+function revisionPayload(record) {
+    return {
+        link           : record.link,
+        descriptor     : record.descriptor,
+        mode           : $('#select-revision-mode').val(),
+        targetRevision : $('#input-perform-lifecycle-transition').val().trim()
+    };
+}
+function revisionValidProofCount(mode, target) {
+    let count = 0;
+    for(let key of Object.keys(revisionProofs)) {
+        if(key.endsWith('|' + mode + '|' + target) && revisionProofs[key].expires >= Date.now()) count++;
+    }
+    return count;
+}
+// JSON + X-Requested-With (set by jQuery) is the CSRF protection the server requires. Always resolves with the response
+// envelope (also for 4xx), so one refused item cannot stall the batch loop.
+function revisionRequest(url, payload) {
+    return new Promise(function(resolve) {
+        $.ajax({ type : 'POST', url : url, contentType : 'application/json', data : JSON.stringify(payload) })
+            .done(resolve)
+            .fail(function(xhr) {
+                resolve(xhr.responseJSON || { error : true, message : 'HTTP ' + xhr.status, url : url, params : { link : payload.link, descriptor : payload.descriptor }, data : null });
+            });
+    });
+}
+function logRevisionResult(response) {
+
+    let result    = response.data;
+    let plan      = result.plan || result;
+    let isPreview = (response.url.indexOf('/revision/preview') === 0);
+    let status    = result.plan ? result.status : plan.status;
+    let name      = escapeHtml(response.params.descriptor || response.params.link);
+    let existing  = plan.existing || {};
+    let release   = (plan.ops || []).filter(function(op) { return op.type === 'RELEASE'; })[0];
+    let blockers  = (plan.blockers || []).map(function(blocker) { return blocker.code; }).join(', ');
+    let type      = (response.error) ? 'error' : 'success';
+
+    let text = (isPreview ? 'PREVIEW ' : 'RESULT ') + name + ' [' + status + ']: released revisions [' + (existing.released || []).join(', ') + '], working state "' + escapeHtml(existing.working ? existing.working.lifecycle : '-') + '"';
+
+    if(plan.mode !== 'WORKING_ONLY' && plan.releaseKind) {
+        text += (plan.releaseKind === 'VAULT_CONTROLLED') ? ' (Vault-controlled, Vault state ' + escapeHtml(plan.vaultEvidence) + ')' : ' (manual FM release, no Vault comparison, Vault is not informed)';
+    }
+
+    if(release) {
+        text += ' > release ' + escapeHtml(release.label) + ' with transition "' + escapeHtml(release.transitionName) + '" (#' + escapeHtml(release.transitionId) + ': ' + escapeHtml(release.fromState) + ' > ' + escapeHtml(release.toState) + ')';
+    } else if(plan.mode === 'WORKING_ONLY') {
+        text += ' > check only: NO synchronization and NO write (the working version is synced by the Vault Connector)';
+    }
+    if(blockers !== '') text += ' | blocked: ' + blockers;
+    if(plan.unverified) text += ' | UNVERIFIED earlier release: ' + escapeHtml(plan.unverified.reason);
+    if(!isPreview && result.code) text += ' | ' + escapeHtml(result.code);
+
+    addLogEntry(text, type);
+
+    if(isPreview && plan.mode !== 'WORKING_ONLY') {
+        let key = revisionKey(response.params.link, plan.mode, plan.targetRevision);
+        if(plan.previewToken) {
+            revisionProofs[key] = { planId : plan.planId, previewToken : plan.previewToken, expires : Date.parse(plan.previewExpiresAt) };
+            addLogEntry('Preview proof valid until ' + new Date(revisionProofs[key].expires).toLocaleTimeString() + '. Turn off Test Run Only to release previewed items', 'indent');
+        } else {
+            delete revisionProofs[key];
+            if(plan.notExecutableReason) addLogEntry('Cannot be released: ' + escapeHtml(plan.notExecutableReason), 'indent');
+        }
+    }
+
+    if(result.readback) addLogEntry('Readback released revisions: ' + result.readback.released.join(', '), 'indent');
+
 }
 function getRecordFieldValue(record, fieldId, value) {
 
@@ -1598,6 +1716,11 @@ function genCompletionRequests(limit, responses) {
         let record  = records[i];
         let success = true;
 
+        if(record.revisionSkipped) {
+            success = false;
+            run.errors.push({ link : record.link, descriptor : record.descriptor });
+        }
+
         for(let response of responses) {
 
             if(response.url.indexOf('/import-attachment') === 0) {
@@ -1629,6 +1752,10 @@ function genCompletionRequests(limit, responses) {
                 }
 
             } else if(record.link === response.params.link) {
+
+                if(response.url.indexOf('/revision/') === 0 && response.data) {
+                    logRevisionResult(response);
+                }
 
                 if(response.error) {
 

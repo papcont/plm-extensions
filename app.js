@@ -59,6 +59,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     const iot         = require('./routes/iot');
     const sourcing    = require('./routes/sourcing');
     const applus      = require('./routes/applus');
+    const revision    = require('./routes/revision');
     const { fchmodSync } = require('fs');
     const environment = require(pathEnvironment);
     const app         = express();
@@ -184,6 +185,8 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     require('./services/iot/config').applyDeployment(environment);
     // Sourcing: fold the optional `exports.sourcing` block (RFQ write gate, AI gate) into its config singleton.
     require('./services/sourcing/config').applyDeployment(environment);
+    // Revision-Policy (plmdev, PLAN-integration Schritt 4): Freigabe-Sperre und Policies je Mandant (`exports.revision`, optional)
+    require('./services/revision/config').applyDeployment(environment);
     // Hintergrundprozesse nur bei gebuchtem Modul (Plan §6, PLAT-015)
     if(platform.isModuleEnabled('iot')) require('./services/iot/service').startServerTicker();
     // Optional TTN MQTT ingestion (pull): local client subscribes to The Things Stack and pumps real
@@ -287,6 +290,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.use('/storage', landing.validatePLMSession, require('./lib/storage-paths').exportOwnerOnly, express.static(__dirname + '/storage', { index : false }));
     // Upstream 2026-10: Listen-Routen /storage/folders, /files, /contents (Datei-Auslieferung oben, ohne Verzeichnis-Listing)
     app.use('/storage', storage);
+    app.use('/revision', modules.requireModule('admin'), landing.validatePLMSession, revision);   // Revision-Policy, Freigabe nur mit Sperre (Schritt 4)
 
 
     // CATCH 404 AND FORWARD TO ERROR HANDLER
