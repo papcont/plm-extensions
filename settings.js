@@ -3061,6 +3061,13 @@ exports.applications = {
         deviceId               : 'MOTOR-DEMO-001'
     },
 
+    formaIssues : {
+        // Forma-Issues (früher ACC): Problemberichte mit Forma-Verknüpfung, nur lesend; Analyse über Harmonia (PLAN-integration Schritt 5).
+        // issueUrl: Deep-Link ins Forma-Issue ({project} ohne "b.", {issue}).
+        issueUrl : 'https://acc.autodesk.com/build/issues/projects/{project}/issues?preview={issue}',
+        fields   : [ 'ACC_STATUS', 'ACC_ASSIGNEE', 'PRIORITY', 'TARGET_RESOLUTION_DATE', 'WF_CURRENT_STATE' ]
+    },
+
     intelligentSourcing : {
         // Intelligent Sourcing prototype. Engine, demo data, AI + RFQ gates live in services/sourcing/config.js
         // (env-overridable). This block only carries UI defaults; keep it as an anchor for per-tenant overrides.
@@ -3216,7 +3223,12 @@ exports.menu = [
         label      : 'Qualität & Freigabe',
         adminsOnly : false,
         commands   : [
-          { // Problem Reporting Dashboard
+          { // Forma-Issues
+            icon     : 'icon-important',
+            title    : 'Forma Issues',
+            subtitle : 'Forma issues and their problem reports',
+            url      : '/forma-issues'
+        },{ // Problem Reporting Dashboard
             icon     : 'icon-important',
             title    : 'Problem Reporting Dashboard',
             subtitle : 'Capture and resolve problem reports',
@@ -3446,6 +3458,7 @@ exports.server = {
         client         : true,  // Mobile Client
         compare        : true,  // BOM Comparison
         'condition-monitoring' : true,  // IoT Condition Monitoring dashboard
+        'forma-issues'         : true,  // Forma-Issues (früher ACC), Problemberichte mit Forma-Verknüpfung
         'intelligent-sourcing' : true,  // Intelligent Sourcing prototype (deterministic engine + Claude explanation)
         dashboard      : true,  // Process Dashboard
         'design-review-closure' : true,  // Design Review Closure Cockpit

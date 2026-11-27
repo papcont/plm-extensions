@@ -802,6 +802,15 @@ module.exports = {
             status : "dev"
         },
         {
+            id : "forma-issues",
+            route : "/forma-issues",
+            view : "apps/forma-issues",
+            module : "change-quality",
+            title : "Forma Issues",
+            license : "standard",
+            status : "pilot"
+        },
+        {
             id : "condition-monitoring",
             route : "/condition-monitoring",
             view : "apps/condition-monitoring",

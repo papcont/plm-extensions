@@ -29,6 +29,7 @@ const SHELL_EMBED_PARTS = {
     'mealign'        : { bom : [['#toggle-mcad', '-no-mcad']], viewer : [['#toggle-viewer', '-no-viewer']], details : [['#toggle-details', '-no-details']] },
     'mepbom'         : { details : [['#toggle-details', '-no-details']] },
     'abom'           : { details : [['#toggle-summary', '-no-summary']] },
+    'forma-issues'   : { details : [['#toggle-details', '-no-details']] },
     'bom-export-attachment-studio' : { details : [['#toggle-details', '+with-details']], map : [['#toggle-attachments', '+with-attachments']] }
 };
 const shellEmbedApp = location.pathname.replace(/^\/|\/$/g, '');
