@@ -17,7 +17,8 @@ let vb = {
     diffParts : null,                        // { tone: [partNumber] } of the difference shown, repainted once the model is there
     lastDiff  : null,                        // { head, levels } of the comparison shown (standard variant)
     importHead: null,                        // APplus head the pending swaps adopt as a standard variant
-    swaps     : {}                           // edgeId -> { mode, fromLink, fromTitle, toLink/material, row }
+    history   : [],                          // [{ link, title }] assemblies opened before, for the back button
+    swaps     : {}                         // edgeId -> { mode, fromLink, fromTitle, toLink/material, row }
 };
 
 
@@ -84,11 +85,13 @@ function setUIEvents() {
         let on = !$('body').hasClass('variant-filter');
         $('body').toggleClass('variant-filter', on);
         $(this).toggleClass('filled', on);
-        if(on) ensureVariantFlags(function() { vbHighlightVariantParts(true); vbPaintDiff(); });
+        // Expand the tree first: a variant-bearing part below a collapsed (and now hidden) common assembly stayed invisible.
+        if(on) ensureVariantFlags(function() { expandAllNodes('bom'); vbHighlightVariantParts(true); vbPaintDiff(); });
         else { vbHighlightVariantParts(false); vbPaintDiff(); }   // comparison colours again, filtered or not
     });
 
     $('#button-open').click(function() { vbOpenSearch(); });
+    $('#button-back').click(function() { vbBack(); });
 
     $('#button-order-bom').click(function() { vbOrderBom(); });
     $('#button-applus-check').click(function() { vbOrderBom(vbShowApplusCheck); });
@@ -229,6 +232,8 @@ function vbOpenSearch() {
     vb.swaps      = {};
     vb.importHead = null;
     vb.root       = null;
+    vb.history    = [];
+    vbBackButton();
     $('#button-save').addClass('disabled');
     vbClearDiffMarks();
     $('#header-subtitle').html('Baugruppe wählen');
@@ -508,11 +513,13 @@ async function ensureVariantItems() {
     if(vb.variants !== null) return;
 
     let baseField = config.fieldIds.baseItemNumber || 'BASE_ITEM_NUMBER';
+    let dmsField  = config.fieldIds.dmsIdBaseItem || 'DMS_ID_BASE_ITEM';
     let variants  = {};
-    let rows      = await vbSearchNotBlank(baseField, [ baseField, vb.fieldIds.material ]);
+    let rows      = await vbSearchNotBlank(baseField, [ baseField, dmsField, vb.fieldIds.material ]);
 
     for(let row of rows) variants[row.dmsId] = {
         base     : getSearchResultFieldValue(row, baseField, ''),
+        baseDmsId: getSearchResultFieldValue(row, dmsField, ''),   // with vb.articles: the original's APplus article
         material : getSearchResultFieldValue(row, vb.fieldIds.material, '')
     };
 
@@ -551,9 +558,27 @@ function vbHighlightVariantParts(on) {
 }
 
 
+// Back to the assembly opened before (Feige 27.11.: after opening a part from its assembly there was no way back).
+// The start page clears the trail.
+function vbBack() {
+    let prev = vb.history.pop();
+    if(!prev) return;
+    if(Object.keys(vb.swaps).length && !confirm('Nicht gespeicherte Auswahlen verwerfen und zurück zu „' + prev.title + '“?')) { vb.history.push(prev); return; }
+    appendOverlay(false);
+    openAssembly(prev.link, true);
+}
+
+function vbBackButton() {
+    let prev = vb.history[vb.history.length - 1];
+    $('#button-back').toggle(!!prev).attr('title', prev ? 'Zurück zu „' + prev.title + '“' : '');
+}
+
 // Load the launched assembly: render its BOM tree, show item details on node click.
 // Node swapping + upward propagation + fingerprint dedup land in phases 2b-4.
-function openAssembly(link) {
+function openAssembly(link, back) {
+
+    if(!back && vb.root && vb.root.link !== link) vb.history.push({ link : vb.root.link, title : vb.root.title });
+    vbBackButton();
 
     // Choices belong to the assembly they were made in: saving them under another one would create foreign items.
     vb.swaps      = {};
@@ -619,7 +644,7 @@ function vbShowItemPlaceholder() {
     let box  = $('<div></div>').appendTo(elem).addClass('vb-placeholder');
     $('<div></div>').appendTo(box).addClass('vb-placeholder-title').html('Kein Teil ausgewählt');
     $('<div></div>').appendTo(box).addClass('vb-placeholder-text')
-        .html('Teil in der Stückliste wählen, um es gegen ein vorhandenes Modul zu tauschen oder seinen Werkstoff zu ändern (variantenfähige Teile).');
+        .html('Teil in der Stückliste wählen, um es gegen ein vorhandenes Modul zu tauschen oder eine Kopie mit anderem Werkstoff anzulegen (variantenfähige Teile).');
     vbListRootVariants(elem);
     if($('#bom').hasClass('vb-flags-resolved')) vbNoVariantsHint();
 }
@@ -656,7 +681,7 @@ function vbListRootVariants(elem) {
 
         let box = $('<div></div>').appendTo(elem).addClass('vb-root-variants').css({ padding : '12px' });
         $('<div></div>').appendTo(box).css({ marginBottom : '6px', fontWeight : 'bold' })
-            .html('Vorhandene Varianten dieser Maschine (' + baseNumber + ')');
+            .text('Vorhandene Varianten von ' + baseNumber + (vb.root.baseNumber ? ' (geöffnet: eine davon)' : ''));
 
         for(let row of rows) {
             let link      = '/api/v3/workspaces/' + vb.ws.id + '/items/' + row.dmsId;
@@ -750,7 +775,11 @@ function selectNodeForSwap(elemClicked) {
 
     // A change is recorded on this position: offer to drop it (back to the master BOM part), then redraw the panel.
     if(vb.swaps[vb.selected.edgeId]) {
-        $('<div></div>').appendTo($('<div></div>').appendTo(elem).css({ padding : '12px' }))
+        let s   = vb.swaps[vb.selected.edgeId];
+        let box = $('<div></div>').appendTo(elem).css({ padding : '12px' });
+        $('<div></div>').appendTo(box).css({ marginBottom : '6px', fontWeight : 'bold' })
+            .text('Vorgemerkt: ' + (s.mode === 'material' ? 'Kopie mit ' + s.material : s.mode === 'execution' ? 'Ausführung ' + s.slot + ' · ' + s.toNumber : s.toTitle));
+        $('<div></div>').appendTo(box)
             .addClass('button vb-wide').html('✕ Änderung verwerfen')
             .click(function() { clearSwap(elemClicked.attr('data-edgeid')); selectNodeForSwap(elemClicked); });
     }
@@ -760,8 +789,11 @@ function selectNodeForSwap(elemClicked) {
 
     if(eligible) {
         let box = $('<div></div>').appendTo(elem).addClass('vb-material-box').css({ padding : '12px' });
-        $('<div></div>').appendTo(box).css({ marginBottom : '6px', fontWeight : 'bold' })
-            .html('Werkstoff von „' + vb.selected.label + '“ ändern');
+        // Feige 27.11.: "Werkstoff von X ändern" read as changing X itself. It is a copy, X stays.
+        $('<div></div>').appendTo(box).css({ marginBottom : '2px', fontWeight : 'bold' })
+            .text('Kopie von „' + vb.selected.label + '“ mit anderem Werkstoff anlegen');
+        $('<div></div>').appendTo(box).css({ marginBottom : '6px', opacity : 0.75 })
+            .text('„' + vb.selected.label + '“ bleibt unverändert. Die Kopie hat noch keine Artikelnummer und erscheint im APplus-Check unter „Neu anlegen“.');
         let select = $('<select></select>').appendTo(box).attr('id', 'vb-material').css({ width : '100%' });
         $('<option></option>').appendTo(select).val('').html('- Werkstoff wählen -');
         loadMaterials(function() {   // retries a failed load, says so instead of an empty list
@@ -769,12 +801,12 @@ function selectNodeForSwap(elemClicked) {
             for(let label of (vb.materials || [])) $('<option></option>').appendTo(select).val(label).text(label);
         });
         $('<div></div>').appendTo(box).addClass('button').addClass('default').css({ marginTop : '8px' })
-            .html('Werkstoff übernehmen')
+            .text('Kopie vormerken')
             .click(function() { recordMaterialSwap($('#vb-material').val()); });
     } else {
         $('<div></div>').appendTo(elem).css({ padding : '12px', opacity : 0.75 })
-            .html('„' + vb.selected.label + '“ ist nicht variantenfähig. Unten ein vorhandenes Modul wählen, ' +
-                  'oder am Item GEN-TITLE1 und GEN-TITLE2 füllen, um den Werkstoff zu ändern.');
+            .text('„' + vb.selected.label + '“ ist nicht variantenfähig. Unten ein vorhandenes Modul wählen, ' +
+                  'oder am Item GEN-TITLE1 und GEN-TITLE2 füllen, um eine Kopie mit anderem Werkstoff anlegen zu können.');
     }
 
     // Existing variants already derived from this part (BASE_ITEM_NUMBER back-reference).
@@ -788,7 +820,8 @@ function selectNodeForSwap(elemClicked) {
 
     // Prefill the current material and grab MATERIALART (identity component). Best-effort.
     let selected = vb.selected;
-    $.get('/plm/details', { link : link, useCache : true }).done(function(r) {
+    // Without cache: a new Ausführung synchronised from Vault must show up after a reload (Feige 27.11.).
+    $.get('/plm/details', { link : link, useCache : false }).done(function(r) {
         if(vb.selected !== selected) return;   // another node was clicked meanwhile
         vb.selected.materialart = getSectionFieldValue(r.data.sections, vb.fieldIds.materialart) || '';
         let current = getSectionFieldValue(r.data.sections, vb.fieldIds.material) || '';
@@ -836,16 +869,27 @@ function vbListExistingVariants(partNumber, elem, label) {
 
         let box = $('<div></div>').appendTo(elem).addClass('vb-variants-box').css({ padding : '12px' });
         $('<div></div>').appendTo(box).css({ marginBottom : '6px', fontWeight : 'bold' })
-            .html('Vorhandene Varianten von „' + (label || partNumber) + '“');
+            .text('Vorhandene Varianten von „' + (label || partNumber) + '“');
 
+        // Feige 27.11.: a click on a variant did nothing visible (it only recorded a swap). Two explicit actions now.
+        let sel = vb.selected;
         for(let row of rows) {
             let link = '/api/v3/workspaces/' + vb.ws.id + '/items/' + row.dmsId;
             let desc = getSearchResultFieldValue(row, 'DESCRIPTOR', '') ||
                        getSearchResultFieldValue(row, vb.fieldIds.number, String(row.dmsId));
-            $('<div></div>').appendTo(box).addClass('button vb-wide').css({ marginTop : '4px' })
-                .html('→ ' + desc)
+            let line = $('<div></div>').appendTo(box).css({ marginTop : '6px', display : 'flex', gap : '6px', alignItems : 'center' });
+            $('<div></div>').appendTo(line).css({ flex : 1, minWidth : 0, overflow : 'hidden', textOverflow : 'ellipsis', whiteSpace : 'nowrap' }).attr('title', desc).text(desc);
+            $('<div></div>').appendTo(line).addClass('button').text('Öffnen').attr('title', 'Diese Variante im Editor öffnen')
                 .click(function() {
+                    if(Object.keys(vb.swaps).length && !confirm('Nicht gespeicherte Auswahlen verwerfen und die Variante öffnen?')) return;
+                    appendOverlay(false);
+                    openAssembly(link);
+                });
+            $('<div></div>').appendTo(line).addClass('button').text('Hier verwenden').attr('title', 'An dieser Position statt „' + (label || partNumber) + '“ einbauen')
+                .click(function() {
+                    if(vb.selected !== sel) return;
                     recordSwap($('<div></div>').attr('data-link', link).attr('data-descriptor', desc));
+                    selectNodeForSwap(sel.row);   // redraw: shows the recorded change and "Änderung verwerfen"
                 });
         }
 
@@ -934,7 +978,7 @@ function recordMaterialSwap(material) {
     row.addClass('swapped');
     row.find('.swap-badge').remove();
     vbLabelRow(row);
-    $('<span></span>').addClass('swap-badge').html('→ Werkstoff: ' + material).appendTo(row.find('.tree-descriptor').closest('td'));
+    $('<span></span>').addClass('swap-badge').text('→ Kopie: ' + material).appendTo(row.find('.tree-descriptor').closest('td'));
 
     vbMarkPartVaried(vb.selected.partNumber);   // varied part turns green in the viewer
 
@@ -1502,6 +1546,14 @@ function variantsBomSelfTest() {
     Object.assign(vb, { flagged : keep.flagged, swaps : keep.swaps });
     config.propagation = keep.propagation;
 
+    // Copy with another material (27.11.): no number of the original in the title, no Ausführung numbers, FOS split off.
+    console.assert(vbVariantTitle('2014541 - Ventilkörper FVD/Z-50 - 2014541 [REV:w]', '2014541', ['AlMgSi0,5'], '2014541') === 'Ventilkörper FVD/Z-50 - AlMgSi0,5', 'FAIL: variant title without the original number');
+    console.assert(vbVariantTitle('2047130 - Grundrahmen - FEOD-00392794', 'FEOD-00392794', ['VA'], '2047130') === 'Grundrahmen - VA', 'FAIL: variant title without article and FEOD');
+    let cv = vbMaterialCopyValues('1.4301 FOS31');
+    console.assert(cv[vb.fieldIds.genWerk1] === '1.4301' && cv[vb.fieldIds.oberflBeh1] === 'FOS31' && cv[vb.fieldIds.genTitle1] === '' && cv[vb.fieldIds.genTitle2] === ''
+        && cv[vb.fieldIds.sapNr1] === '' && cv[vb.fieldIds.genWerk2] === '' && !cv.hasOwnProperty(vb.fieldIds.ausfuehrung1), 'FAIL: material copy values');
+    console.assert(vbMaterialCopyValues('AlMgSi0,5')[vb.fieldIds.oberflBeh1] === '' && vbMaterialCopyValues('VA/FOS00')[vb.fieldIds.genWerk1] === 'VA', 'FAIL: material copy without / with FOS');
+
     console.log('variantsBomSelfTest: all assertions passed');
     return true;
 }
@@ -1544,7 +1596,9 @@ const vbCloneBlank = ['APPLUS_STUECKLISTE', 'PDM_ITEM_ID', 'PDM_MASTER_ID', 'PDM
 // Posts JSON, not urlencoded: the shared cloneItems() sends form-encoded, and qs turns any section
 // with >20 fields into an object, which the /plm/clone handler's `for...of` then throws on (HTML 500).
 // ponytail: self-contained JSON clone avoids that; leave the shared helper untouched.
-function vbCloneAssembly(link) {
+// values: { fieldId : value } set on the clone instead of the base's value ('' empties the field).
+function vbCloneAssembly(link, values) {
+    values = values || {};
     return $.get('/plm/details', { link : link }).then(function(d) {
 
         let params = { link : link, options : ['ITEM_DETAILS', 'BOM_LIST'], sections : [] };
@@ -1561,6 +1615,7 @@ function vbCloneAssembly(link) {
                 if(fieldId === vb.fieldIds.number) field.value = '';   // blank -> new auto-number
                 if(fieldId === vb.fieldIds.artikelNummer) field.value = '';
                 if(vbCloneBlank.includes(fieldId)) field.value = '';   // /plm/clone sends '' as null
+                if(values.hasOwnProperty(fieldId)) field.value = values[fieldId];
                 sect.fields.push({
                     fieldId       : fieldId,
                     fieldMetadata : null,
@@ -1624,6 +1679,23 @@ function vbSwapIdentity(swap) {
     return swap.toNumber;
 }
 
+// Fields of a copy with another material (Feige 27.11., E2/E3): none of the original's Ausführung numbers - they
+// would make the copy variant-bearing, show the original's articles and let a preset replace it. Ausführung 1 is
+// the new material, a FOS key in it goes to the surface. The other properties stay (Feige 20.11.: "Alle anderen
+// iProperties aber auch eintragen").
+function vbMaterialCopyValues(material) {
+    let ids    = vb.fieldIds, values = {};
+    let blank  = id => { if(ids[id]) values[ids[id]] = ''; };
+    for(let n of [1, 2, 3, 4]) {
+        blank('genTitle' + n); blank('sapNr' + n);
+        if(n > 1) { blank('genWerk' + n); blank('oberflBeh' + n); blank('ausfuehrung' + n); }
+    }
+    let fos = String(material).match(/FOS\s?(\d{2})/i);
+    if(ids.genWerk1)   values[ids.genWerk1]   = String(material).replace(/[\s\/(,-]*FOS\s?\d{2}\)?/i, '').trim();
+    if(ids.oberflBeh1) values[ids.oberflBeh1] = fos ? 'FOS' + fos[1] : '';
+    return values;
+}
+
 // The BOM_FINGERPRINT stored on a material-variant leaf (also the leaf-dedup search key).
 function vbLeafFingerprint(swap) {
     return fpHash(swap.fromNumber + '|' + swap.material + '|' + swap.materialart);
@@ -1648,8 +1720,9 @@ function vbSwapLabels() {
     return labels.filter(Boolean).filter((v, i, a) => a.indexOf(v) === i);
 }
 
-function vbVariantTitle(baseTitle, baseNumber, labels) {
-    let base   = vbBaseName(baseTitle, baseNumber);
+// Base name without the original's article and NUMBER (Feige 27.11.: a variant shows no number of its original).
+function vbVariantTitle(baseTitle, baseNumber, labels, baseArticle) {
+    let base   = vbName(baseTitle, baseNumber, baseArticle);
     let suffix = labels.filter(Boolean).join(' / ');
     if(base === '') return baseTitle || '';
     return suffix ? base + ' - ' + suffix : base;
@@ -1858,7 +1931,11 @@ function vbEsc(value) {
 
 // The part a swap starts from, as vbShown.
 function vbSwapFrom(s) {
-    return vbShown(s.row ? vbArticleOf(s.row.attr('data-dmsid'), s.fromNumber) : '', s.fromNumber);
+    return vbShown(vbSwapArticle(s), s.fromNumber);
+}
+
+function vbSwapArticle(s) {
+    return s.row ? vbArticleOf(s.row.attr('data-dmsid'), s.fromNumber) : '';
 }
 
 // Render the plan into #item with a confirm button. No writes yet.
@@ -1875,8 +1952,8 @@ function vbShowPlan(tree, changed) {
         let s = vb.swaps[edgeId];
         if(s.mode !== 'material') continue;
         let line = $('<div></div>').appendTo(body).css({ margin : '6px 0' });
-        if(s._leafExisting) line.html('↻ <b>' + vbEsc(vbShown(s._leafExisting.article, s._leafExisting.number)) + '</b> wiederverwenden als ' + vbEsc(s.material) + '-Variante von „' + vbEsc(vbSwapFrom(s)) + '“');
-        else                line.html('＋ ' + vbEsc(s.material) + '-Variante von <b>' + vbEsc(vbSwapFrom(s)) + '</b> anlegen');
+        if(s._leafExisting) line.html('↻ Vorhandene Kopie <b>' + vbEsc(vbShown(s._leafExisting.article, s._leafExisting.number)) + '</b> von „' + vbEsc(vbSwapFrom(s)) + '“ mit ' + vbEsc(s.material) + ' wiederverwenden');
+        else                line.html('＋ Kopie von <b>' + vbEsc(vbSwapFrom(s)) + '</b> mit ' + vbEsc(s.material) + ' anlegen – das Original bleibt, die Kopie braucht eine neue Artikelnummer');
     }
 
     // Ausführung choices: existing articles are reused, missing ones become one new variant item each.
@@ -1945,7 +2022,7 @@ async function vbExecutePlan(tree, changed, kunde) {
 
     let swaps = Object.values(vb.swaps);
     vbSaveDialog([
-        { id : 'leaf',  label : 'Werkstoff-Varianten anlegen', count : swaps.filter(s => s.mode === 'material' && !s._leafExisting).length },
+        { id : 'leaf',  label : 'Kopien mit anderem Werkstoff anlegen', count : swaps.filter(s => s.mode === 'material' && !s._leafExisting).length },
         { id : 'exec',  label : 'Ausführungen anlegen',        count : new Set(swaps.filter(s => s.mode === 'execution' && !s.toLink).map(s => s.toNumber)).size },
         { id : 'asm',   label : 'Baugruppen anlegen',          count : changed.filter(n => !n._existing).length },
         { id : 'final', label : 'Reiter Variante und Kunde',   count : 1 }
@@ -1961,10 +2038,10 @@ async function vbExecutePlan(tree, changed, kunde) {
 
             if(s._leafExisting) { s.toLink = s._leafExisting.link; reusedLeaves.push(s.toLink); continue; }
 
-            let leaf  = await vbCloneAssembly(s.fromLink);   // works for leaves too (shallow clone)
+            let leaf  = await vbCloneAssembly(s.fromLink, vbMaterialCopyValues(s.material));   // works for leaves too (shallow clone)
             let extra = [
                 { id : vb.fieldIds.material, value : s.material },
-                { id : 'TITLE',              value : vbVariantTitle(s.fromTitle, s.fromNumber, [s.material]) }
+                { id : 'TITLE',              value : vbVariantTitle(s.fromTitle, s.fromNumber, [s.material], vbSwapArticle(s)) }
             ].concat(vbBaseRefFields(s.fromNumber, s.fromLink));
             // ponytail: 'keep' (same NUMBER, only MATERIAL differs) resets the number but does NOT make
             // regular leaves carry material in their identity -> cross-assembly dedup stays number-only.
@@ -1989,7 +2066,7 @@ async function vbExecutePlan(tree, changed, kunde) {
                     { id : vb.fieldIds.artikelNummer, value : s.toNumber },
                     { id : vb.fieldIds.isVariant,     value : true       },
                     { id : vb.fieldIds.material,      value : s.material },
-                    { id : 'TITLE',                   value : vbVariantTitle(s.fromTitle, s.fromNumber, [s.toNumber, s.material]) }
+                    { id : 'TITLE',                   value : vbVariantTitle(s.fromTitle, s.fromNumber, [s.toNumber, s.material], vbSwapArticle(s)) }
                 ].concat(vbBaseRefFields(s.fromNumber, s.fromLink)));
                 created[s.toNumber] = item;
                 vbSaveStep('exec', Object.keys(created).length);
@@ -2016,7 +2093,7 @@ async function vbExecutePlan(tree, changed, kunde) {
 
             if(prev.length) await vbReplaceBOMItems(cloneLink, prev, next);
 
-            let extra = [{ id : 'TITLE', value : vbVariantTitle(n.title, n.number, vbSwapLabels()) }]
+            let extra = [{ id : 'TITLE', value : vbVariantTitle(n.title, n.number, vbSwapLabels(), n.article) }]
                             .concat(vbBaseRefFields(n.number, n.link));
             await vbStampFingerprint(cloneLink, n._fp, extra);   // fp + IS_VARIANT + title + base refs
 
@@ -2120,6 +2197,7 @@ function vbOrderLines(tree, variants, executions) {
             variant  : !!variant,
             material : variant ? variant.material : '',
             base     : variant ? variant.base : '',
+            baseArticle : variant ? vbArticleOf(variant.baseDmsId, variant.base) : '',   // '' -> original not in APplus, nothing to create
             executions : executions[dmsId] || {}
         });
         for(let c of node.children) add(c, id, totalQty * qty);
@@ -2285,7 +2363,7 @@ async function vbShowApplusCheck(data, lines, linked) {
     let okLine = $('<div></div>').appendTo(body).css({ margin : '6px 0' });
     $('<span></span>').appendTo(okLine).addClass('vb-diff-chip vb-diff-chip-green').text(g.ok.length);
     $('<span></span>').appendTo(okLine).text(' Artikel gibt es in den APplus-Exporten' + (g.create.length + g.check.length === 0 ? ', nichts anzulegen.' : '.'));
-    if(g.create.length) list('Neu anlegen', g.create, 'Neue Baugruppen dieser Variante, noch ohne APplus-Artikel.', 'blue');
+    if(g.create.length) list('Neu anlegen', g.create, 'Neue Baugruppen und Teile dieser Variante, noch ohne APplus-Artikel.', 'blue');
     if(g.check.length)  list('Im Artikelstamm prüfen', g.check, 'Nicht in den ' + data.exports + ' Stücklisten-Exporten. Ob der Artikel in APplus existiert, zeigt erst der Artikelstamm.', 'yellow');
     if(g.noArticle.length) list('Ohne eindeutige Artikelnummer', g.noArticle, 'Feld Artikelnummer leer, daher nicht prüfbar. Wo vorhanden, stehen die Nummern aus GEN-TITLE dabei.', 'yellow');
 

@@ -2110,7 +2110,7 @@ exports.applications = {
         maxBOMLevels : 10,
         variantAllowedOnly : false,   // toggle default: show only VARIANT_ALLOWED nodes in BOM + viewer
         lockCommonParts    : true,       // true = only variant-eligible positions (GEN-TITLE1 + 2) can be changed, common parts are locked
-        propagation        : 'flagged',  // 'flagged' = variants stop at the first parent that is not variant-eligible; 'root' = up to the opened assembly
+        propagation        : 'root',     // 'root' = up to the opened assembly (Feige 27.11.: one APplus article has one BOM, every parent needs a new one); 'flagged' = stop at the first parent that is not variant-eligible
         // Selection on assembly level (Feige #23474): a characteristic picks the Ausführung of every variant-bearing position below.
         // Read off each slot's GEN-WERK / Ausführung / Oberfläche text; match = case-insensitive regex as text (settings go to the page as JSON),
         // the first matching option wins, a slot without any match counts as `default`. A characteristic no slot of a position mentions is

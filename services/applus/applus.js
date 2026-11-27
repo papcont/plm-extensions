@@ -290,7 +290,8 @@ function diffTree(boms, head, lines) {
 //   MERGED         same article as its parent: no line of its own (weldment profiles inherit it, assumption #23488)
 //   IN_APPLUS      article occurs in an export
 //   BOM_MATCH      assembly without article, an APplus BOM has exactly this level-1 composition (heads)
-//   TO_CREATE      generated assembly without article and without a matching APplus BOM
+//   TO_CREATE      generated assembly without article and without a matching APplus BOM, or generated part without
+//                  article (material copy); not when the original has no article (baseArticle '')
 //   CHECK_MASTER   chosen article of a generated item, not in the exports: only the article master can tell
 //   NOT_IN_EXPORTS CAD article not in the exports. Exports do not cover the article master, so this is no "missing"
 //   NO_ARTICLE     nothing to compare: CAD item without article
@@ -320,7 +321,8 @@ function checkOrderBom(index, lines, genTitle) {
             if (hit) return out('IN_APPLUS', { applusName: hit.name });
             return out(l.variant ? 'CHECK_MASTER' : 'NOT_IN_EXPORTS');
         }
-        if (!l.assembly) return out('NO_ARTICLE');
+        // A generated part (copy with another material) needs its own article, unless its original has none either.
+        if (!l.assembly) return out(l.variant && l.baseArticle ? 'TO_CREATE' : 'NO_ARTICLE');
         // a sub-assembly found by its BOM counts with that article; an open position rules out an exact match
         const kids = (children[l.id] || []).map(k => {
             const c = check(k);
@@ -328,7 +330,8 @@ function checkOrderBom(index, lines, genTitle) {
         });
         const heads = kids.length && kids.every(k => k.article) ? matchBom(index, kids) : [];
         if (heads.length) return out('BOM_MATCH', { heads });
-        return out(l.variant ? 'TO_CREATE' : 'NO_ARTICLE');
+        // Original without article (e.g. a plant FEOD-…): not managed in APplus, its variant is no article to create.
+        return out(l.variant && l.baseArticle !== '' ? 'TO_CREATE' : 'NO_ARTICLE');
     };
     const result = lines.map(check), seen = new Set(), summary = {};
     for (const l of result) summary[l.status] = (summary[l.status] || 0) + 1;

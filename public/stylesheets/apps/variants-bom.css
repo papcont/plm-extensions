@@ -60,7 +60,8 @@ body.no-details #item   { right : calc(0px - var(--vb-item-total)); }
 /* Filter on: show only rows marked variant-eligible.
    ponytail: flat row hide; tree parents of a hidden node also vanish — acceptable per spec
    ("nur die [Items] in der BOM anzeigen"). Revisit if parent context needs to stay. */
-body.variant-filter #bom tr[data-link]:not(.variant-allowed) { display : none; }
+/* !important: expanding the tree (filter on, search) sets an inline display on every row. */
+body.variant-filter #bom tr[data-link]:not(.variant-allowed) { display : none !important; }
 /* Same filter on the comparison lists on the right (Stammstückliste, APplus-Check); !important beats the
    inline display of their own fold/tone filter. Entries only in APplus have no BOM row and stay, as on the left. */
 body.variant-filter #item .vb-fixed-part { display : none !important; }

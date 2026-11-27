@@ -159,6 +159,20 @@ test('checkOrderBom: statuses, BOM match, dedup of the create list', () => {
     assert.strictEqual(summary.CHECK_MASTER, 2);
 });
 
+test('checkOrderBom: material copies are created, variants of originals without article are not (27.11.)', () => {
+    const index = applus.buildIndex(boms());
+    const line = (id, parent, extra) => Object.assign({ id, parent, article: '', qty: 1, assembly: false, variant: true, number: 'N' + id }, extra);
+    const { lines, toCreate } = applus.checkOrderBom(index, [
+        line('root', null, { assembly: true, baseArticle: '' }),            // plant FEOD-… without article
+        line('fve', 'root', { assembly: true, baseArticle: '2047106' }),    // Füllventileinheit variant
+        line('vk', 'fve', { baseArticle: '2014541' }),                      // Ventilkörper in another material
+        line('x', 'fve', { baseArticle: '' })                               // copy of a part without article
+    ]);
+    const status = Object.fromEntries(lines.map(l => [l.id, l.status]));
+    assert.deepStrictEqual(status, { root: 'NO_ARTICLE', fve: 'TO_CREATE', vk: 'TO_CREATE', x: 'NO_ARTICLE' });
+    assert.deepStrictEqual(toCreate.map(l => l.id), ['fve', 'vk']);
+});
+
 test('checkOrderBom: a sub-assembly found by its BOM counts with that article in the parent', () => {
     const index = applus.buildIndex({ X: { file: 'x', rows: [
         { level: 1, parent: '9000300', pos: '1', qty: 1, unit: 'Stk', article: '9000200', name: '' },
