@@ -41,7 +41,7 @@
     width         : 100%;
 }
 #shell-search-input::placeholder { color : inherit; opacity : 0.75; }
-#shell-search-input:focus-visible, #shell-open:focus-visible, #shell-start:focus-visible { outline : 2px solid #89C3FF; outline-offset : 1px; }
+#shell-search-input:focus-visible, #shell-harmonia:focus-visible, #shell-open:focus-visible, #shell-start:focus-visible { outline : 2px solid #89C3FF; outline-offset : 1px; }
 #shell-search-results, #shell-open-menu, #shell-start-menu {
     background    : var(--c-paper);
     border        : 1px solid var(--c-line);

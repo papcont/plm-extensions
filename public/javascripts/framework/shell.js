@@ -248,6 +248,22 @@ $(document).ready(function() {
         });
     $('<div id="shell-open-menu" role="menu"></div>').appendTo('body').hide();
 
+    // Harmonia in jeder direkt geöffneten App: dieselbe App öffnet eingebettet auf der Startseite, Harmonia daneben
+    // (dort sieht Harmonia, was die App zeigt, homeEmbedSnapshot). Nur wenn Startseite und Assistent freigeschaltet sind.
+    if(shell.home && !shellEmbedded && !/^\/home\/?$/.test(document.location.pathname)) $.get('/agent/status').done(function(data) {
+        if(!data || !data.enabled) return;
+        $('<div id="shell-harmonia" class="button" role="button" tabindex="0"></div>').insertBefore('#shell-open').text('Harmonia')
+            .attr({ title : 'Diese App mit Harmonia daneben öffnen', 'data-en-title' : 'Open this app with Harmonia alongside' })
+            .on('click keydown', function(e) {
+                if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+                e.preventDefault();
+                const q = new URLSearchParams(document.location.search); q.delete('theme'); q.delete('embed');
+                const app = document.location.pathname + (q.toString() ? '?' + q : '');
+                document.location.href = '/home?theme=' + theme + '&app=' + encodeURIComponent(app) + '&title=' + encodeURIComponent($('#header-title').text().trim());
+            });
+        shellApplyLang();
+    });
+
     $('<div id="shell-start" class="button" role="button" tabindex="0" aria-haspopup="menu"></div>').insertAfter('#shell-open').text('Erstellen …').attr('data-en', 'Create …')
         .on('click keydown', function(e) {
             if(e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;

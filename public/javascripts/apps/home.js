@@ -134,7 +134,12 @@ $(document).ready(function() {
 
     homeApplyParts();
 
-    if(!isBlank(urlParameters.link)) homeOpenItem(urlParameters.link);
+    // ?app=/route…: Erweiterung eingebettet öffnen, Harmonia daneben (Knopf "Harmonia" der direkt geöffneten Apps, shell.js).
+    // Nur Pfade dieser Herkunft (kein "//", keine Startseite in sich selbst).
+    const homeAppParam = new URLSearchParams(document.location.search);
+    const homeApp = homeAppParam.get('app') || '';
+    if(/^\/[a-z0-9]/i.test(homeApp) && !/^\/home(\/|\?|$)/.test(homeApp)) homeEmbed(homeApp, homeAppParam.get('title') || homeApp);
+    else if(!isBlank(urlParameters.link)) homeOpenItem(urlParameters.link);
     else homeBriefing();
     $('#hm-brief-reload').on('click', function() { homeBriefing(true); });
     // Sprachwechsel: Seite neu aufbauen, damit auch Panel-Titel und Listen die neue Sprache haben (Item bleibt über die URL)
