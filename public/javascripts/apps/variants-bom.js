@@ -714,12 +714,14 @@ function vbListRootVariants(elem) {
 // Load the material picklist once (labels only) and cache on vb.materials.
 // Live values from CUSTOM_LOOKUP_MATERIAL - no hard-coded presets. Shape per Tenant Comparison:
 // response.data.picklist.values[].label.
+// vb.materials = [{ group, items }]: config.materials (reduced list, Feige 27.11.) if set, else the picklist as one group.
 function loadMaterials(callback) {
     if(vb.materials !== null) { if(callback) callback(); return; }   // cached (incl. empty picklist)
+    if((config.materials || []).length) { vb.materials = config.materials; if(callback) callback(); return; }
     // The lookup itself, not the picklist setup: the setup is an admin endpoint a Participant licence may not read.
     $.get('/plm/picklist', { link : '/api/v3/lookups/' + config.materialPicklistId, limit : 1000, useCache : true }).done(function(r) {
         let items     = (!r.error && r.data && r.data.items) ? r.data.items : null;
-        vb.materials  = items ? items.map(v => v.title).sort((a, b) => a.localeCompare(b, 'de')) : null;   // null -> retry on next select
+        vb.materials  = items ? [{ group : '', items : items.map(v => v.title).sort((a, b) => a.localeCompare(b, 'de')) }] : null;   // null -> retry on next select
         if(!items) console.log('variants-bom: material list not readable', r);
         if(callback) callback();
     }).fail(function() { vb.materials = null; if(callback) callback(); });   // leave null -> retry on next select
@@ -788,7 +790,7 @@ function selectNodeForSwap(elemClicked) {
         let s   = vb.swaps[vb.selected.edgeId];
         let box = $('<div></div>').appendTo(elem).css({ padding : '12px' });
         $('<div></div>').appendTo(box).css({ marginBottom : '6px', fontWeight : 'bold' })
-            .text('Vorgemerkt: ' + (s.mode === 'material' ? 'Kopie mit ' + s.material : s.mode === 'execution' ? 'Ausführung ' + s.slot + ' · ' + s.toNumber : s.toTitle));
+            .text('Vorgemerkt: ' + (s.mode === 'material' ? 'Kopie mit ' + vbMatKey(s) : s.mode === 'execution' ? 'Ausführung ' + s.slot + ' · ' + s.toNumber : s.toTitle));
         $('<div></div>').appendTo(box)
             .addClass('button vb-wide').html('✕ Änderung verwerfen')
             .click(function() { clearSwap(elemClicked.attr('data-edgeid')); selectNodeForSwap(elemClicked); });
@@ -805,14 +807,24 @@ function selectNodeForSwap(elemClicked) {
         $('<div></div>').appendTo(box).css({ marginBottom : '6px', opacity : 0.75 })
             .text('„' + vb.selected.label + '“ bleibt unverändert. Die Kopie hat noch keine Artikelnummer und erscheint im APplus-Check unter „Neu anlegen“.');
         let select = $('<select></select>').appendTo(box).attr('id', 'vb-material').css({ width : '100%' });
-        $('<option></option>').appendTo(select).val('').html('- Werkstoff wählen -');
+        $('<option></option>').appendTo(select).val('').text('- Werkstoff wählen -');
         loadMaterials(function() {   // retries a failed load, says so instead of an empty list
             if(!vb.materials || vb.materials.length === 0) $('<option></option>').appendTo(select).val('').prop('disabled', true).text('Werkstoffliste nicht lesbar');
-            for(let label of (vb.materials || [])) $('<option></option>').appendTo(select).val(label).text(label);
+            for(let g of (vb.materials || [])) {
+                let parent = g.group ? $('<optgroup></optgroup>').appendTo(select).attr('label', g.group) : select;
+                for(let label of g.items) $('<option></option>').appendTo(parent).val(label).text(label);
+            }
+            if(vb.selected && vb.selected.material) select.val(vb.selected.material);   // details may have come first
         });
+        // Surface apart from the material (Feige 27.11.: not five times "1.4301 / FOS…" in one list).
+        let surface = $('<select></select>').appendTo(box).attr('id', 'vb-surface').css({ width : '100%', marginTop : '6px' });
+        $('<option></option>').appendTo(surface).val('').text('- Oberfläche: keine Angabe -');
+        for(let s of (config.surfaces || [])) $('<option></option>').appendTo(surface).val(s.key).text(s.label ? s.key + ' · ' + s.label : s.key);
+        let hint = $('<div></div>').appendTo(box).addClass('vb-material-hint').hide();
+        select.add(surface).on('change', function() { let h = vbSurfaceHint(select.val(), surface.val()); hint.text(h).toggle(h !== ''); });
         $('<div></div>').appendTo(box).addClass('button').addClass('default').css({ marginTop : '8px' })
             .text('Kopie vormerken')
-            .click(function() { recordMaterialSwap($('#vb-material').val()); });
+            .click(function() { recordMaterialSwap(select.val(), surface.val()); });
     } else {
         $('<div></div>').appendTo(elem).css({ padding : '12px', opacity : 0.75 })
             .text('„' + vb.selected.label + '“ ist nicht variantenfähig. Unten ein vorhandenes Modul wählen, ' +
@@ -834,8 +846,8 @@ function selectNodeForSwap(elemClicked) {
     $.get('/plm/details', { link : link, useCache : false }).done(function(r) {
         if(vb.selected !== selected) return;   // another node was clicked meanwhile
         vb.selected.materialart = getSectionFieldValue(r.data.sections, vb.fieldIds.materialart) || '';
-        let current = getSectionFieldValue(r.data.sections, vb.fieldIds.material) || '';
-        if(current) $('#vb-material').val(current);
+        vb.selected.material = getSectionFieldValue(r.data.sections, vb.fieldIds.material) || '';
+        if(vb.selected.material) $('#vb-material').val(vb.selected.material);
         let value = id => getSectionFieldValue(r.data.sections, vb.fieldIds[id], '');
         vb.selected.article = value('artikelNummer') || vb.selected.partNumber;
         vbShowExecutions(vbExecutions([1, 2, 3, 4].map(n => ({
@@ -943,16 +955,41 @@ function vbShowExecutions(executions, elem) {
     $('<div></div>').appendTo(box).css({ marginBottom : '6px', fontWeight : 'bold' })
         .html('Ausführungen von „' + sel.label + '“');
 
+    // Material on every button (Feige 27.11.: "Ist das, was hier steht, nicht der Werkstoff?"), not in the slot header:
+    // with a number list the slot's GEN-WERK fits one article at most.
     for(let e of executions) {
         $('<div></div>').appendTo(box).css({ marginTop : '8px', opacity : 0.75 })
-            .html(['Ausführung ' + e.slot, e.label, e.material, e.surface, e.sap ? 'SAP ' + e.sap : ''].filter(Boolean).join(' · '));
+            .text(['Ausführung ' + e.slot, e.label, e.surface, e.sap ? 'SAP ' + e.sap : ''].filter(Boolean).join(' · '));
         for(let article of e.articles) {
-            let mark = (article === chosen) ? '✓ ' : (article === sel.article) ? '● ' : '→ ';
+            let mark     = (article === chosen) ? '✓ ' : (article === sel.article) ? '● ' : '→ ';
+            let material = vbArticleMaterial(e, article);
             $('<div></div>').appendTo(box).addClass('button vb-wide').css({ marginTop : '4px' })
-                .html(mark + article + (article === sel.article ? '  (aktuell)' : ''))
-                .click(function() { recordExecutionSwap(e.slot, article, e.material); });
+                .text(mark + article + ' · ' + (material || 'Werkstoff unbekannt') + (article === sel.article ? '  (aktuell)' : ''))
+                .click(function() { recordExecutionSwap(e.slot, article, material); });
         }
     }
+}
+
+// Material of one article of Ausführung e: the slot's GEN-WERK when it holds one article, else the known value per article
+// (config.articleMaterials), else '' = unknown. The slot's text belongs to one of the listed articles at most (status list 27.11.:
+// "PTFE/Kohle/1.4571" stood for all 7 Abstreiferring numbers, true for the inactive 2006105 only).
+function vbArticleMaterial(e, article) {
+    if(e.articles.length === 1) return e.material;
+    return (config.articleMaterials || {})[article] || '';
+}
+
+// Copy key of a material swap: material plus surface ("1.4301 FOS31"), the same text a copy carried before both were chosen apart.
+function vbMatKey(s) {
+    return [s.material, s.surface].filter(Boolean).join(' ');
+}
+
+// Feige 27.11. (package 2.3): a surface meant for other material groups (FOS6x anodising: aluminium) gets a hint, never a block.
+function vbSurfaceHint(material, key) {
+    let s = (config.surfaces || []).find(x => x.key === key);
+    if(!material || !s || !s.groups) return '';
+    let g = (config.materials || []).find(x => x.items.includes(material));
+    if(g && s.groups.includes(g.group)) return '';
+    return 'Ungewöhnliche Kombination: ' + key + ' ist für ' + s.groups.join(', ') + ' gedacht. Bitte prüfen, vormerken geht trotzdem.';
 }
 
 
@@ -969,18 +1006,19 @@ function vbMarkPartVaried(partNumber) {
 
 
 // Record a MATERIAL variation on the selected node and mark the row dirty (mode 'material').
-function recordMaterialSwap(material) {
+function recordMaterialSwap(material, surface) {
 
     if(vb.selected === null) return;
     if(isBlank(material)) return;
 
-    vb.swaps[vb.selected.edgeId] = {
+    let swap = vb.swaps[vb.selected.edgeId] = {
         mode        : 'material',
         fromLink    : vb.selected.link,
         fromNumber  : vb.selected.partNumber,   // same source computeFingerprint() uses for the leaf
         fromTitle   : vb.selected.title,
         materialart : vb.selected.materialart || '',
         material    : material,
+        surface     : surface || '',
         row         : vb.selected.row
     };
 
@@ -988,7 +1026,7 @@ function recordMaterialSwap(material) {
     row.addClass('swapped');
     row.find('.swap-badge').remove();
     vbLabelRow(row);
-    $('<span></span>').addClass('swap-badge').text('→ Kopie: ' + material).appendTo(row.find('.tree-descriptor').closest('td'));
+    $('<span></span>').addClass('swap-badge').text('→ Kopie: ' + vbMatKey(swap)).appendTo(row.find('.tree-descriptor').closest('td'));
 
     vbMarkPartVaried(vb.selected.partNumber);   // varied part turns green in the viewer
 
@@ -1174,7 +1212,7 @@ function vbAdoptApplusBom(head) {
         let sel = vbRowSel(row);
         if(sel.article === d.article) continue;
         let slot = ((vb.slots && vb.slots[row.attr('data-dmsid')]) || []).find(s => s.slot === d.slot);
-        recordExecutionSwap(d.slot, d.article, slot ? slot.material : '', sel);
+        recordExecutionSwap(d.slot, d.article, slot ? vbArticleMaterial(slot, d.article) : '', sel);
         set++;
     }
 
@@ -1566,12 +1604,31 @@ function variantsBomSelfTest() {
     // Copy with another material (27.11.): no number of the original in the title, no Ausführung numbers, FOS split off.
     console.assert(vbVariantTitle('2014541 - Ventilkörper FVD/Z-50 - 2014541 [REV:w]', '2014541', ['AlMgSi0,5'], '2014541') === 'Ventilkörper FVD/Z-50 - AlMgSi0,5', 'FAIL: variant title without the original number');
     console.assert(vbVariantTitle('2047130 - Grundrahmen - FEOD-00392794', 'FEOD-00392794', ['VA'], '2047130') === 'Grundrahmen - VA', 'FAIL: variant title without article and FEOD');
-    let cv = vbMaterialCopyValues('1.4301 FOS31');
+    let cv = vbMaterialCopyValues('1.4301', 'FOS31');
     console.assert(cv[vb.fieldIds.genWerk1] === '1.4301' && cv[vb.fieldIds.oberflBeh1] === 'FOS31' && cv[vb.fieldIds.genTitle1] === '' && cv[vb.fieldIds.genTitle2] === ''
         && cv[vb.fieldIds.sapNr1] === '' && cv[vb.fieldIds.genWerk2] === '' && !cv.hasOwnProperty(vb.fieldIds.ausfuehrung1), 'FAIL: material copy values');
     let nn = vbNoOriginalNumbers();
     console.assert(Object.keys(nn).length === 8 && nn[vb.fieldIds.genTitle1] === '' && nn[vb.fieldIds.sapNr4] === '' && !nn.hasOwnProperty(vb.fieldIds.genWerk1), 'FAIL: assembly variant without original numbers');
-    console.assert(vbMaterialCopyValues('AlMgSi0,5')[vb.fieldIds.oberflBeh1] === '' && vbMaterialCopyValues('VA/FOS00')[vb.fieldIds.genWerk1] === 'VA', 'FAIL: material copy without / with FOS');
+    console.assert(vbMaterialCopyValues('AlMgSi0,5')[vb.fieldIds.oberflBeh1] === '', 'FAIL: material copy without surface');
+
+    // Package 2 (27.11.): material and surface apart, the copy key stays the old combined text (copies made before are found again).
+    let withSurface = { mode : 'material', fromNumber : 'P', material : '1.4301', surface : 'FOS31', materialart : '' };
+    console.assert(vbMatKey(withSurface) === '1.4301 FOS31' && vbMatKey({ material : '1.4301', surface : '' }) === '1.4301', 'FAIL: copy key');
+    console.assert(vbLeafFingerprint(withSurface) === fpHash('P|1.4301 FOS31|'), 'FAIL: copy fingerprint must match copies made with the combined text');
+    console.assert(vbSwapIdentity(withSurface) !== vbSwapIdentity(Object.assign({}, withSurface, { surface : 'FOS00' })), 'FAIL: another surface is another copy');
+    // Material per article: one article -> its GEN-WERK; a number list -> the status list value, else unknown.
+    let listSlot = { articles : [ '2006105', '2034146', '9999999' ], material : 'PTFE/Kohle/1.4571' };
+    let keepAm   = config.articleMaterials;
+    config.articleMaterials = { '2034146' : '2.4610/PTFE/Glas' };
+    console.assert(vbArticleMaterial({ articles : [ '2014541' ], material : '1.4581' }, '2014541') === '1.4581', 'FAIL: single article keeps its GEN-WERK');
+    console.assert(vbArticleMaterial(listSlot, '2034146') === '2.4610/PTFE/Glas' && vbArticleMaterial(listSlot, '9999999') === '', 'FAIL: number list must not take the slot material');
+    config.articleMaterials = keepAm;
+    // FOS6x hint (2.3): only beside a material outside its groups.
+    let keepMs = [ config.materials, config.surfaces ];
+    config.materials = [{ group : 'Edelstahl', items : [ '1.4301' ] }, { group : 'Aluminium', items : [ 'AlMg3' ] }];
+    config.surfaces  = [{ key : 'FOS61', label : 'eloxiert', groups : [ 'Aluminium' ] }, { key : 'FOS00', label : '' }];
+    console.assert(vbSurfaceHint('1.4301', 'FOS61') !== '' && vbSurfaceHint('AlMg3', 'FOS61') === '' && vbSurfaceHint('1.4301', 'FOS00') === '' && vbSurfaceHint('1.4301', '') === '', 'FAIL: FOS6x hint');
+    [ config.materials, config.surfaces ] = keepMs;
 
     console.log('variantsBomSelfTest: all assertions passed');
     return true;
@@ -1708,22 +1765,20 @@ function vbSwapIdentity(swap) {
     if(swap.mode === 'material') {
         if(swap._leafExisting) return swap._leafExisting.article || swap._leafExisting.number;
         if(swap._leafNumber)   return swap._leafNumber;
-        return 'MAT:' + fpHash(swap.fromNumber + '|' + swap.material + '|' + swap.materialart);
+        return 'MAT:' + fpHash(swap.fromNumber + '|' + vbMatKey(swap) + '|' + swap.materialart);
     }
     return swap.toNumber;
 }
 
 // Fields of a copy with another material (Feige 27.11., E2/E3): none of the original's Ausführung numbers - they
 // would make the copy variant-bearing, show the original's articles and let a preset replace it. Ausführung 1 is
-// the new material, a FOS key in it goes to the surface. The other properties stay (Feige 20.11.: "Alle anderen
-// iProperties aber auch eintragen").
-function vbMaterialCopyValues(material) {
+// the new material and surface. The other properties stay (Feige 20.11.: "Alle anderen iProperties aber auch eintragen").
+function vbMaterialCopyValues(material, surface) {
     let ids    = vb.fieldIds, values = vbNoOriginalNumbers();
-    let blank  = id => { if(ids[id]) values[ids[id]] = ''; };
-    for(let n of [2, 3, 4]) { blank('genWerk' + n); blank('oberflBeh' + n); blank('ausfuehrung' + n); }
-    let fos = String(material).match(/FOS\s?(\d{2})/i);
-    if(ids.genWerk1)   values[ids.genWerk1]   = String(material).replace(/[\s\/(,-]*FOS\s?\d{2}\)?/i, '').trim();
-    if(ids.oberflBeh1) values[ids.oberflBeh1] = fos ? 'FOS' + fos[1] : '';
+    let set    = (id, v) => { if(ids[id]) values[ids[id]] = v; };
+    for(let n of [2, 3, 4]) { set('genWerk' + n, ''); set('oberflBeh' + n, ''); set('ausfuehrung' + n, ''); }
+    set('genWerk1', material);
+    set('oberflBeh1', surface || '');
     return values;
 }
 
@@ -1738,7 +1793,7 @@ function vbNoOriginalNumbers() {
 
 // The BOM_FINGERPRINT stored on a material-variant leaf (also the leaf-dedup search key).
 function vbLeafFingerprint(swap) {
-    return fpHash(swap.fromNumber + '|' + swap.material + '|' + swap.materialart);
+    return fpHash(swap.fromNumber + '|' + vbMatKey(swap) + '|' + swap.materialart);
 }
 
 // Speaking variant title, WS-241 (Variants Manager) convention: "<base name> - <change labels>".
@@ -1756,7 +1811,7 @@ function vbBaseName(title, number) {
 function vbSwapLabels() {
     let labels = [];
     // An Ausführung is named by its article, also when an existing item is reused (its title would be the whole descriptor).
-    for(let e in vb.swaps) { let s = vb.swaps[e]; labels.push(s.mode === 'material' ? s.material : s.mode === 'execution' ? s.toNumber : s.toTitle); }
+    for(let e in vb.swaps) { let s = vb.swaps[e]; labels.push(s.mode === 'material' ? vbMatKey(s) : s.mode === 'execution' ? s.toNumber : s.toTitle); }
     return labels.filter(Boolean).filter((v, i, a) => a.indexOf(v) === i);
 }
 
@@ -1782,7 +1837,7 @@ function vbBaseRefFields(baseNumber, baseLink) {
 
 // Text of one deviation row in the top variant's Grid tab (WS-241 "Parts List" convention).
 function vbChangeText(s) {
-    if(s.mode === 'material')  return 'Werkstoff ' + s.material;
+    if(s.mode === 'material')  return 'Werkstoff ' + vbMatKey(s);
     if(s.mode === 'execution') return 'Ausführung ' + s.slot + (s.material ? ' · ' + s.material : '');
     return 'Tausch';
 }
@@ -1992,8 +2047,8 @@ function vbShowPlan(tree, changed) {
         let s = vb.swaps[edgeId];
         if(s.mode !== 'material') continue;
         let line = $('<div></div>').appendTo(body).css({ margin : '6px 0' });
-        if(s._leafExisting) line.html('↻ Vorhandene Kopie <b>' + vbEsc(vbShown(s._leafExisting.article, s._leafExisting.number)) + '</b> von „' + vbEsc(vbSwapFrom(s)) + '“ mit ' + vbEsc(s.material) + ' wiederverwenden');
-        else                line.html('＋ Kopie von <b>' + vbEsc(vbSwapFrom(s)) + '</b> mit ' + vbEsc(s.material) + ' anlegen – das Original bleibt, die Kopie braucht eine neue Artikelnummer');
+        if(s._leafExisting) line.html('↻ Vorhandene Kopie <b>' + vbEsc(vbShown(s._leafExisting.article, s._leafExisting.number)) + '</b> von „' + vbEsc(vbSwapFrom(s)) + '“ mit ' + vbEsc(vbMatKey(s)) + ' wiederverwenden');
+        else                line.html('＋ Kopie von <b>' + vbEsc(vbSwapFrom(s)) + '</b> mit ' + vbEsc(vbMatKey(s)) + ' anlegen – das Original bleibt, die Kopie braucht eine neue Artikelnummer');
     }
 
     // Ausführung choices: existing articles are reused, missing ones become one new variant item each.
@@ -2078,10 +2133,10 @@ async function vbExecutePlan(tree, changed, kunde) {
 
             if(s._leafExisting) { s.toLink = s._leafExisting.link; reusedLeaves.push(s.toLink); continue; }
 
-            let leaf  = await vbCloneAssembly(s.fromLink, vbMaterialCopyValues(s.material));   // works for leaves too (shallow clone)
+            let leaf  = await vbCloneAssembly(s.fromLink, vbMaterialCopyValues(s.material, s.surface));   // works for leaves too (shallow clone)
             let extra = [
                 { id : vb.fieldIds.material, value : s.material },
-                { id : 'TITLE',              value : vbVariantTitle(s.fromTitle, s.fromNumber, [s.material], vbSwapArticle(s)) }
+                { id : 'TITLE',              value : vbVariantTitle(s.fromTitle, s.fromNumber, [vbMatKey(s)], vbSwapArticle(s)) }
             ].concat(vbBaseRefFields(s.fromNumber, s.fromLink));
             // ponytail: 'keep' (same NUMBER, only MATERIAL differs) resets the number but does NOT make
             // regular leaves carry material in their identity -> cross-assembly dedup stays number-only.

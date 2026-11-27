@@ -2105,7 +2105,43 @@ exports.applications = {
             variant  : 'VARIANTENTEIL',           // link to the part used instead
             change   : 'AENDERUNG'                // text, e.g. "Ausführung 2 · Säureschutz"
         },
-        materialPicklistId       : 'CUSTOM_LOOKUP_MATERIAL',   // live picklist for the material selector
+        materialPicklistId       : 'CUSTOM_LOOKUP_MATERIAL',   // live picklist for the material selector, used only when `materials` is empty
+        // Material selector of a copy (Feige 27.11., package 2.2): GEN-WERK values of the CAD data reduced to one entry per material
+        // (199 spellings -> 65, reviewed by Philipp 27.11., VA = 1.4301), grouped, frequent ones first. Surface is chosen apart.
+        // Feige's own material table (question U3) replaces this list once it arrives.
+        materials : [
+            { group : 'Edelstahl',                  items : [ '1.4301', 'A2', '1.4571', '1.4305', 'A4', '1.4581', '1.4034', '1.4462', '1.4404', '1.4408', '1.4308', '1.4401', '1.4567', '1.4125', '1.4310' ] },
+            { group : 'Stahl',                      items : [ 'Stahl', 'S235JR', '8.8', '1.0038', 'C45', 'Federstahl', 'S235JRH', '1.0037', 'St60', '1.2379', '1.0226' ] },
+            { group : 'Aluminium',                  items : [ 'Aluminium', 'AlMgSi0,5', 'AlZnMgCu1,5', 'AlMg3', 'AlCuMgPb', 'AlMgSi1', 'AlMgCuPb', 'EN AW-5754', 'Aluminium-Knetlegierung' ] },
+            { group : 'Kunststoff',                 items : [ 'POM', 'PC (Makrolon)', 'PA', 'PE-HD', 'Kunststoff', 'PVC', 'LD-PE', 'Kunststoff EP43', 'Polyester', 'PVDF', 'PE', 'PP RAL 7035', 'PVC-Gewebe', 'igumid GC', 'PA 6.6' ] },
+            { group : 'Dichtung / Fluorkunststoff', items : [ 'FEP/FKM', 'PTFE Kohle', 'NBR', 'PTFE Glas', 'PTFE', 'FFKM', 'PTFE/Viton', 'FEP' ] },
+            { group : 'Buntmetall / Zink',          items : [ 'Messing', 'GD Zn verchromt', 'CuSn5ZnPb', 'Zink-Druckguss', 'RG7' ] },
+            { group : 'Nickellegierung',            items : [ '2.4610', '2.4686' ] }
+        ],
+        // Surfaces found in the CAD data (FOS key). groups = the material groups it belongs to: any other material only gets a hint,
+        // saving stays possible (decision Philipp 27.11.: hint for FOS6x only).
+        surfaces : [
+            { key : 'FOS00', label : 'ohne Behandlung' },
+            { key : 'FOS01', label : 'Edelstahloberfläche' },
+            { key : 'FOS02', label : 'Edelstahloberfläche' },
+            { key : 'FOS03', label : 'Edelstahloberfläche' },
+            { key : 'FOS04', label : 'Edelstahloberfläche' },
+            { key : 'FOS13', label : 'verzinkt' },
+            { key : 'FOS21', label : 'lackiert / pulverbeschichtet' },
+            { key : 'FOS22', label : 'lackiert / pulverbeschichtet' },
+            { key : 'FOS31', label : 'Säureschutzlack' },
+            { key : 'FOS61', label : 'eloxiert',       groups : [ 'Aluminium' ] },
+            { key : 'FOS62', label : 'hartanodisiert', groups : [ 'Aluminium' ] },
+            { key : 'FOS99', label : '' }
+        ],
+        // Material per article where one GEN-TITLE field lists several (the CAD holds one GEN-WERK for all of them).
+        // Source: status list Abstreiferring, Stefan Schüttkemper 27.11.2026. Others show "Werkstoff unbekannt" until APplus (T1).
+        articleMaterials : {
+            '2006105' : 'PTFE/Kohle/1.4571',   '2033173' : 'PTFE/Glasfaser/1.4571', '2012094' : 'PVDF/PTFE/Kohle',
+            '2034147' : 'PVDF/PTFE/Glas',      '2013094' : '2.4610/PTFE/Kohle',     '2034146' : '2.4610/PTFE/Glas',
+            '2017967' : 'HDPE/PTFE/Kohle',     '2046974' : 'PTFE/Kohle/1.4571 Lack', '2046976' : 'PTFE/Glasfaser/1.4571 Lack',
+            '2046977' : '2.4610/PTFE/Kohle Lack', '2046978' : '2.4610/PTFE/Glas Lack'
+        },
         materialVariantNumbering : 'new',   // 'new' = clone gets an auto-number (primary); 'keep' = reuse fromNumber (deferred, see code)
         maxBOMLevels : 10,
         variantAllowedOnly : false,   // toggle default: show only VARIANT_ALLOWED nodes in BOM + viewer
