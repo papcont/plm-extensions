@@ -1809,6 +1809,7 @@ function homeKeyRender(data) {
     $('.hm-key-model-row').toggle(!!data.active);
     $('#hm-key-remove').toggle(!!data.active);
     $('#hm-key-input').attr('placeholder', data.active ? shellT('Neuen Schlüssel eingeben, um ihn zu ersetzen', 'Enter a new key to replace it') : 'sk-ant-…');
+    $('#hm-nokey').toggleClass('hidden', !!(data.active || data.serverKey));
     $('#hm-key').text(data.active ? shellT('Eigener Schlüssel ', 'Own key ') + data.hint : shellT('API-Schlüssel', 'API key')).toggleClass('hm-key-on', !!data.active);
     if(data.active) $('#hm-key-status').text(shellT('Aktiv: Schlüssel endet auf ', 'Active: key ends with ') + data.hint.replace('…', '') + ', ' + shellT('Modell ', 'model ') + data.model + '.');
     else $('#hm-key-status').text(data.serverKey ? shellT('Ohne eigenen Schlüssel nutzt Harmonia den Schlüssel des Servers.', 'Without an own key Harmonia uses the server key.') : shellT('Harmonia braucht hier einen eigenen Schlüssel.', 'Harmonia needs an own key here.'));
@@ -1830,6 +1831,7 @@ $(function() {
     homeKeyCall('GET', '/agent/key').then(homeKeyRender).catch(function() {});
     $('#hm-key').on('click', function() { $('#hm-key-panel').hasClass('hidden') ? homeKeyOpen() : homeKeyClose(); });
     $('#hm-key-close').on('click', homeKeyClose);
+    $('#hm-nokey-key').on('click', homeKeyOpen);
     $('#hm-key-panel').on('keydown', function(e) { if(e.key === 'Escape') homeKeyClose(); });
     $('#hm-key-input').on('keydown', function(e) { if(e.key === 'Enter') { e.preventDefault(); $('#hm-key-save').click(); } });
     $('#hm-key-save').on('click', function() {

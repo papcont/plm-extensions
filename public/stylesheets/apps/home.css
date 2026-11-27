@@ -171,6 +171,9 @@ body.hm-body.light-theme #header.dark, body.hm-body #header.dark { background : 
 .hm-proposal th, .hm-proposal td { border-bottom : 1px solid var(--c-line); overflow-wrap : anywhere; padding : 3px 6px; text-align : left; vertical-align : top; }
 .hm-proposal .hm-before { color : var(--c-faint); text-decoration : line-through; }
 .hm-error { color : var(--c-signal); }
+#hm-nokey { border-top : 1px solid var(--c-line); color : var(--c-slate); font-size : 12px; margin : 0; padding : 8px 10px; }
+#hm-nokey.hidden { display : none; }
+#hm-nokey .hm-link { font-size : 12px; margin-left : 4px; }
 #hm-form { border-top : 1px solid var(--c-line); display : flex; flex : none; flex-direction : column; gap : 6px; padding : 8px 10px; }
 #hm-input { background : var(--c-paper); border : 1px solid var(--c-line); border-radius : var(--c-radius-control); box-sizing : border-box; color : var(--c-ink); font : inherit; font-size : 13px; min-height : 48px; padding : 6px 8px; resize : vertical; width : 100%; }
 .hm-form-row { align-items : center; display : flex; justify-content : space-between; }
