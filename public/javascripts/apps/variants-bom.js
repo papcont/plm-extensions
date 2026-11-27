@@ -2302,7 +2302,8 @@ async function vbShowApplusCheck(data, lines, linked) {
     } else {
         let select = $('<select></select>').appendTo(body).attr('id', 'vb-head').css({ margin : '6px 0', width : '100%' });
         if(linked.length === 0) $('<option></option>').appendTo(select).val('').text('– Vorschlag zum Vergleichen wählen –');
-        for(let h of heads) $('<option></option>').appendTo(select).val(h).text(h + (linked.some(l => l.head === h) ? ' · zugeordnet' : ' · Vorschlag'));
+        let weak = new Set(data.heads.filter(h => h.weak).map(h => h.head));
+        for(let h of heads) $('<option></option>').appendTo(select).val(h).text(h + (linked.some(l => l.head === h) ? ' · zugeordnet' : weak.has(h) ? ' · schwacher Vorschlag' : ' · Vorschlag'));
         let out = $('<div></div>').appendTo(body);
         let show = async function() {
             let head = select.val();
@@ -2382,7 +2383,7 @@ function vbShowOrderBom(data, lines, linked) {
         let label   = head => {
             let h = ranked[head];
             let l = linked.find(l => l.head === head);
-            return [head, h ? h.hits + ' von ' + h.size : '', h && h.name ? h.name : '', l ? (l.auto ? 'automatisch zugeordnet' : 'zugeordnet') : ''].filter(Boolean).join(' · ');
+            return [head, h ? h.hits + ' von ' + h.size : '', h && h.name ? h.name : '', l ? (l.auto ? 'automatisch zugeordnet' : 'zugeordnet') : (h && h.weak ? 'schwacher Vorschlag' : '')].filter(Boolean).join(' · ');
         };
         let heads   = linked.map(l => l.head).concat(data.heads.map(h => h.head).filter(head => !linked.some(l => l.head === head)));
         // A proposal is only a guess: without an assigned BOM nothing is compared until one is chosen.
@@ -2412,7 +2413,9 @@ function vbShowOrderBom(data, lines, linked) {
             if(!head) {
                 vbClearDiffMarks();
                 diffBox.html('').append($('<div></div>').addClass('vb-cmp-source')
-                    .text('Dieser Baugruppe ist keine APplus-Stückliste zugeordnet. Die Vorschläge teilen mehrere Artikel mit ihr. Verglichen wird erst, wenn einer gewählt ist.'));
+                    .text('Dieser Baugruppe ist keine APplus-Stückliste zugeordnet. Verglichen wird erst, wenn ein Vorschlag gewählt ist. ' +
+                          (data.heads.every(h => h.weak) ? 'Keiner passt sicher: Die schwachen Vorschläge teilen nur einzelne Artikel mit ihr, Blau heißt dort nicht „fehlt in APplus“.'
+                                                         : 'Schwache Vorschläge teilen nur einzelne Artikel mit ihr.')));
                 return;
             }
             vbShowDiff(lines, diffBox);
@@ -2422,7 +2425,7 @@ function vbShowOrderBom(data, lines, linked) {
     } else {
         $('<div></div>').appendTo(body).addClass('vb-cmp-heading').text('Gegenüberstellung mit APplus-Stückliste');
         $('<div></div>').appendTo(body).addClass('vb-cmp-source')
-            .text('Keine passende APplus-Stückliste: Die Baugruppe hat keine eigene, und keine der ' + data.exports + ' Stücklisten teilt genug Artikel mit ihr. Vergleichen lassen sich die Unterbaugruppen.');
+            .text('Keine passende APplus-Stückliste: Die Baugruppe hat keine eigene, und keine der ' + data.exports + ' Stücklisten teilt einen Artikel mit ihr. Vergleichen lassen sich die Unterbaugruppen.');
     }
 
     // Excel is an export now, not the result: secondary, next to Close.

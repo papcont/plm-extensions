@@ -95,10 +95,14 @@ test('rankHeads: own article first, then the share of known articles', () => {
     assert.deepStrictEqual(applus.rankHeads(b, index, fm, []).map(h => h.head), ['9000200', '9000100']);
     assert.deepStrictEqual(applus.rankHeads(b, index, fm, ['9000100']).map(h => h.head), ['9000100', '9000200']);
     assert.strictEqual(applus.rankHeads(b, index, [{ article: '1' }], []).length, 0);
-    // one shared part on a large level is no proposal (Erdungszange in the Schwenk-Palettenfüllstation), own BOMs stay
+    assert.ok(applus.rankHeads(b, index, fm, []).every(h => !h.weak));
+    // one shared part on a large level is only a weak proposal (Erdungszange in the Schwenk-Palettenfüllstation), own BOMs are never weak
     const big = [{ article: '9000001' }].concat(['8000001', '8000002', '8000003', '8000004', '8000005'].map(article => ({ article })));
-    assert.strictEqual(applus.rankHeads(b, index, big, []).length, 0);
-    assert.deepStrictEqual(applus.rankHeads(b, index, big, ['9000100']).map(h => h.head), ['9000100']);
+    const weak = applus.rankHeads(b, index, big, []);
+    assert.ok(weak.length > 0 && weak.every(h => h.weak));
+    const ownFirst = applus.rankHeads(b, index, big, ['9000100']);
+    assert.deepStrictEqual([ownFirst[0].head, ownFirst[0].weak], ['9000100', false]);
+    assert.ok(ownFirst.slice(1).every(h => h.weak));
 });
 
 test('diffTree: descends where both sides have a BOM, APplus rows below a Fusion part are UNDER_PART', () => {
