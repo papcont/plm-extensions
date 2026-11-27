@@ -119,7 +119,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     } 
 
     let settings = require('./settings.js');
-    let custom   = require('./settings/' + environment.settings);
+    let custom   = require('./settings/' + app.locals.settings);   // SETTINGS aus der Umgebung gilt (Google-Hosting); upstream las nur die Datei
 
     mergeSettings(settings, custom);
 
