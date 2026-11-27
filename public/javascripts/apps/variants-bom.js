@@ -1466,6 +1466,7 @@ function variantsBomSelfTest() {
     console.assert(sharedPlan.filter(l => l === 'W').length === 1, 'FAIL: shared sub-assembly planned more than once: ' + sharedPlan.join());
     console.assert(vbArticleOf('x', '3006294') === '3006294' && vbArticleOf('x', '2500184') === '' && vbArticleOf('x', 'FEOD-00580423') === '', 'FAIL: article from NUMBER (connector items)');
     console.assert(vbShown('2047130', 'FEOD-00392794') === '2047130 (FEOD-00392794)' && vbShown('3006294', '3006294') === '3006294' && vbShown('', 'FEOD-1') === 'FEOD-1', 'FAIL: article first, NUMBER in brackets');
+    console.assert(vbEsc('<img src=x onerror="a">&\'') === '&lt;img src=x onerror=&quot;a&quot;&gt;&amp;&#39;' && vbEsc(null) === '', 'FAIL: values are escaped for .html()');
     vb.swaps = savedSwaps; vb.flagged = savedFlagged; vb.articles = savedArticles;
     console.assert(vbPresetChoice(stVa, '2000001', { ex : 'ATEX' }, feats).status === 'SKIP', 'FAIL: unmentioned characteristic must leave the position alone');
     let elnEx = vbExecutions([ { title : '3000001', material : 'Eln' }, { title : '3000002', material : 'EExde' } ]);
@@ -1517,18 +1518,19 @@ function vbGetItemIdentity(link) {
     });
 }
 
-// Find an existing item carrying this exact BOM fingerprint. Returns { link, number } or null.
+// Find an existing item carrying this exact BOM fingerprint. Returns { link, number, article } or null.
 function vbFindByFingerprint(fp) {
     return $.post('/plm/search', {
         wsId   : vb.ws.id,
-        fields : [ vb.fieldIds.number, vb.fieldIds.bomFingerprint ],
+        fields : [ vb.fieldIds.number, vb.fieldIds.bomFingerprint, vb.fieldIds.artikelNummer ],
         filter : [{ field : vb.fieldIds.bomFingerprint, type : 0, comparator : 15, value : fp }]
     }).then(function(r) {
         let rows = (r.data && r.data.row) ? r.data.row : [];
         if(rows.length === 0) return null;
         return {
             link   : '/api/v3/workspaces/' + vb.ws.id + '/items/' + rows[0].dmsId,
-            number : getSearchResultFieldValue(rows[0], vb.fieldIds.number, '')
+            number  : getSearchResultFieldValue(rows[0], vb.fieldIds.number, ''),
+            article : getSearchResultFieldValue(rows[0], vb.fieldIds.artikelNummer, '')
         };
     });
 }
@@ -1848,6 +1850,11 @@ function vbShown(article, number) {
     return (article && article !== number) ? article + ' (' + number + ')' : (number || article || '');
 }
 
+// Escapes a value from Fusion / APplus before it goes into an .html() string.
+function vbEsc(value) {
+    return String(value === undefined || value === null ? '' : value).replace(/[&<>"']/g, c => ({ '&' : '&amp;', '<' : '&lt;', '>' : '&gt;', '"' : '&quot;', "'" : '&#39;' })[c]);
+}
+
 // The part a swap starts from, as vbShown.
 function vbSwapFrom(s) {
     return vbShown(s.row ? vbArticleOf(s.row.attr('data-dmsid'), s.fromNumber) : '', s.fromNumber);
@@ -1867,8 +1874,8 @@ function vbShowPlan(tree, changed) {
         let s = vb.swaps[edgeId];
         if(s.mode !== 'material') continue;
         let line = $('<div></div>').appendTo(body).css({ margin : '6px 0' });
-        if(s._leafExisting) line.html('↻ <b>' + s._leafExisting.number + '</b> wiederverwenden als ' + s.material + '-Variante von „' + vbSwapFrom(s) + '“');
-        else                line.html('＋ ' + s.material + '-Variante von <b>' + vbSwapFrom(s) + '</b> anlegen');
+        if(s._leafExisting) line.html('↻ <b>' + vbEsc(vbShown(s._leafExisting.article, s._leafExisting.number)) + '</b> wiederverwenden als ' + vbEsc(s.material) + '-Variante von „' + vbEsc(vbSwapFrom(s)) + '“');
+        else                line.html('＋ ' + vbEsc(s.material) + '-Variante von <b>' + vbEsc(vbSwapFrom(s)) + '</b> anlegen');
     }
 
     // Ausführung choices: existing articles are reused, missing ones become one new variant item each.
@@ -1877,17 +1884,17 @@ function vbShowPlan(tree, changed) {
         let s = vb.swaps[edgeId];
         if(s.mode !== 'execution') continue;
         let line = $('<div></div>').appendTo(body).css({ margin : '6px 0' });
-        if(s.toLink) line.html('↻ <b>' + s.toNumber + '</b> (Ausführung ' + s.slot + ') für „' + vbSwapFrom(s) + '“ verwenden' +
-                               (s.ambiguous ? ' – ' + s.ambiguous + ' Items tragen diesen Artikel, verwendet wird ' + s.toTitle + '. Bitte prüfen.' : ''));
-        else { newArticles[s.toNumber] = true; line.html('＋ <b>' + s.toNumber + '</b> (Ausführung ' + s.slot + ') als Variante von „' + vbSwapFrom(s) + '“ anlegen'); }
+        if(s.toLink) line.html('↻ <b>' + vbEsc(s.toNumber) + '</b> (Ausführung ' + s.slot + ') für „' + vbEsc(vbSwapFrom(s)) + '“ verwenden' +
+                               (s.ambiguous ? ' – ' + s.ambiguous + ' Items tragen diesen Artikel, verwendet wird ' + vbEsc(s.toTitle) + '. Bitte prüfen.' : ''));
+        else { newArticles[s.toNumber] = true; line.html('＋ <b>' + vbEsc(s.toNumber) + '</b> (Ausführung ' + s.slot + ') als Variante von „' + vbEsc(vbSwapFrom(s)) + '“ anlegen'); }
     }
 
     for(let n of changed) {
         let line = $('<div></div>').appendTo(body).css({ margin : '6px 0' });
         if(n._existing) {
-            line.html('↻ Vorhandene <b>' + n._existing.number + '</b> für „' + vbShown(n.article, n.number) + '“ wiederverwenden (gleiche Stückliste)');
+            line.html('↻ Vorhandene <b>' + vbEsc(vbShown(n._existing.article, n._existing.number)) + '</b> für „' + vbEsc(vbShown(n.article, n.number)) + '“ wiederverwenden (gleiche Stückliste)');
         } else {
-            line.html('＋ Neue Variante von <b>' + vbShown(n.article, n.number) + '</b> anlegen');
+            line.html('＋ Neue Variante von <b>' + vbEsc(vbShown(n.article, n.number)) + '</b> anlegen');
         }
     }
 
@@ -2013,7 +2020,7 @@ async function vbExecutePlan(tree, changed, kunde) {
             await vbStampFingerprint(cloneLink, n._fp, extra);   // fp + IS_VARIANT + title + base refs
 
             resolved[n.link] = cloneLink;
-            vbSaveStep('asm', ++built, n.number);
+            vbSaveStep('asm', ++built, vbShown(n.article, n.number));
         }
         vbSaveStepDone('asm');
 
