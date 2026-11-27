@@ -15,6 +15,7 @@
 /public/images/custom/*
 /uploads/*
 /settings/*
+!/settings/contelosuxdemo.js
 /storage/cache/*
 /storage/images/*
 /storage/downloads/*
