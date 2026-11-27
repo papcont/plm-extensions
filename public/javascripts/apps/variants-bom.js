@@ -1552,6 +1552,8 @@ function variantsBomSelfTest() {
     let cv = vbMaterialCopyValues('1.4301 FOS31');
     console.assert(cv[vb.fieldIds.genWerk1] === '1.4301' && cv[vb.fieldIds.oberflBeh1] === 'FOS31' && cv[vb.fieldIds.genTitle1] === '' && cv[vb.fieldIds.genTitle2] === ''
         && cv[vb.fieldIds.sapNr1] === '' && cv[vb.fieldIds.genWerk2] === '' && !cv.hasOwnProperty(vb.fieldIds.ausfuehrung1), 'FAIL: material copy values');
+    let nn = vbNoOriginalNumbers();
+    console.assert(Object.keys(nn).length === 8 && nn[vb.fieldIds.genTitle1] === '' && nn[vb.fieldIds.sapNr4] === '' && !nn.hasOwnProperty(vb.fieldIds.genWerk1), 'FAIL: assembly variant without original numbers');
     console.assert(vbMaterialCopyValues('AlMgSi0,5')[vb.fieldIds.oberflBeh1] === '' && vbMaterialCopyValues('VA/FOS00')[vb.fieldIds.genWerk1] === 'VA', 'FAIL: material copy without / with FOS');
 
     console.log('variantsBomSelfTest: all assertions passed');
@@ -1684,15 +1686,21 @@ function vbSwapIdentity(swap) {
 // the new material, a FOS key in it goes to the surface. The other properties stay (Feige 20.11.: "Alle anderen
 // iProperties aber auch eintragen").
 function vbMaterialCopyValues(material) {
-    let ids    = vb.fieldIds, values = {};
+    let ids    = vb.fieldIds, values = vbNoOriginalNumbers();
     let blank  = id => { if(ids[id]) values[ids[id]] = ''; };
-    for(let n of [1, 2, 3, 4]) {
-        blank('genTitle' + n); blank('sapNr' + n);
-        if(n > 1) { blank('genWerk' + n); blank('oberflBeh' + n); blank('ausfuehrung' + n); }
-    }
+    for(let n of [2, 3, 4]) { blank('genWerk' + n); blank('oberflBeh' + n); blank('ausfuehrung' + n); }
     let fos = String(material).match(/FOS\s?(\d{2})/i);
     if(ids.genWerk1)   values[ids.genWerk1]   = String(material).replace(/[\s\/(,-]*FOS\s?\d{2}\)?/i, '').trim();
     if(ids.oberflBeh1) values[ids.oberflBeh1] = fos ? 'FOS' + fos[1] : '';
+    return values;
+}
+
+// GEN-TITLE1..4 and SAP-Nummer1..4 empty: a generated assembly or copy carries no article of its original (Feige 27.11.,
+// decision Philipp: also assembly variants). Kept, 2047106 in GEN-TITLE1 of a Füllventileinheit variant reads as its
+// article, and a variant with two Ausführungen would count as variant-bearing and be replaced by a preset.
+function vbNoOriginalNumbers() {
+    let values = {};
+    for(let n of [1, 2, 3, 4]) for(let id of ['genTitle' + n, 'sapNr' + n]) if(vb.fieldIds[id]) values[vb.fieldIds[id]] = '';
     return values;
 }
 
@@ -2081,7 +2089,7 @@ async function vbExecutePlan(tree, changed, kunde) {
 
             if(n._existing) { resolved[n.link] = n._existing.link; continue; }
 
-            let cloneLink = await vbCloneAssembly(n.link);
+            let cloneLink = await vbCloneAssembly(n.link, vbNoOriginalNumbers());
 
             let prev = [], next = [];
             for(let c of n.children) {
