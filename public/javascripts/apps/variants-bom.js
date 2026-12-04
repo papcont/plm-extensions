@@ -178,7 +178,7 @@ function vbRecentList(elem, kind, label, empty) {
     let tiles = $('<div></div>').appendTo(elem).addClass('tiles list xs');
     for(let r of list) {
         let when = new Date(r.at).toLocaleString('de-DE', { dateStyle : 'short', timeStyle : 'short' });
-        let tile = genSingleTile({ link : r.link, title : r.title, subtitle : when, tileIcon : 'icon-product' }).appendTo(tiles)
+        let tile = genSingleTile({ link : r.link, title : vbCleanTitle(r.title), subtitle : when, tileIcon : 'icon-product' }).appendTo(tiles)
             .click(function() { appendOverlay(false); openAssembly(r.link); });
         vbTileImage(tile, r.link);
     }
@@ -268,7 +268,7 @@ async function vbStartList(elem, refresh) {
     let show = function(row) {
         let s = shown[row.link];
         if(!s) {
-            let tile = genSingleTile({ link : row.link, title : row.title, tileIcon : 'icon-product' }).appendTo(tiles)
+            let tile = genSingleTile({ link : row.link, title : vbCleanTitle(row.title), tileIcon : 'icon-product' }).appendTo(tiles)
                 .click(function() { appendOverlay(false); openAssembly(row.link); });
             vbTileImage(tile, row.link);
             s = shown[row.link] = { tile : tile, count : 0 };
@@ -357,7 +357,7 @@ function vbItemSearch(elem, headerLabel, onClickItem) {
                 let desc = getSearchResultFieldValue(row, 'DESCRIPTOR', String(row.dmsId));
                 $('<div></div>').appendTo(results).addClass('button vb-wide').css({ marginTop : '4px' })
                     .attr('data-link', '/api/v3/workspaces/' + vb.ws.id + '/items/' + row.dmsId)
-                    .attr('data-descriptor', desc).html(desc)
+                    .attr('data-descriptor', desc).text(vbCleanTitle(desc))
                     .click(function() { onClickItem($(this)); });
             }
         });
@@ -783,6 +783,7 @@ function selectNodeForSwap(elemClicked) {
         $('<div></div>').appendTo(box).text('„' + vb.selected.label + '“ hat keine zweite Ausführung (GEN-TITLE2 leer) und bleibt in jeder Variante gleich.');
         $('<div></div>').appendTo(elem).attr('id', 'vb-details').css({ position : 'relative', height : '420px', marginTop : '8px' });
         insertDetails(link, { id : 'vb-details', headerLabel : 'Details', openInPLM : true, toggles : true, useCache : true });
+        $('#vb-details-open').attr('title', 'Öffnet das Teil in Fusion Manage in einem neuen Tab');
         return;
     }
 
@@ -806,7 +807,7 @@ function selectNodeForSwap(elemClicked) {
         $('<div></div>').appendTo(box).css({ marginBottom : '2px', fontWeight : 'bold' })
             .text('Kopie von „' + vb.selected.label + '“ mit anderem Werkstoff anlegen');
         $('<div></div>').appendTo(box).css({ marginBottom : '6px', opacity : 0.75 })
-            .text('„' + vb.selected.label + '“ bleibt unverändert. Die Kopie hat noch keine Artikelnummer und erscheint im APplus-Check unter „Neu anlegen“.');
+            .text('„' + vb.selected.label + '“ bleibt unverändert. Die Kopie hat noch keine Artikelnummer und steht im APplus-Abgleich unter „In APplus anlegen“.');
         let select = $('<select></select>').appendTo(box).attr('id', 'vb-material').css({ width : '100%' });
         $('<option></option>').appendTo(select).val('').text('- Werkstoff wählen -');
         loadMaterials(function() {   // retries a failed load, says so instead of an empty list
@@ -866,6 +867,7 @@ function selectNodeForSwap(elemClicked) {
     // Its content is absolutely positioned, so the container needs a definite height to fill/scroll.
     $('<div></div>').appendTo(elem).attr('id', 'vb-details').css({ position : 'relative', height : '420px', marginTop : '8px' });
     insertDetails(link, { id : 'vb-details', headerLabel : 'Details', openInPLM : true, toggles : true, useCache : true });
+    $('#vb-details-open').attr('title', 'Öffnet das Teil in Fusion Manage in einem neuen Tab');
 
 }
 
@@ -875,11 +877,15 @@ function vbOpenInNewTab(link) {
     window.open(location.pathname + '?wsId=' + vb.ws.id + '&dmsId=' + link.split('/').pop(), '_blank');
 }
 
+// The descriptor of an item without article starts with "- " and may end with "[REV:x]" - both say nothing in a list.
+function vbCleanTitle(text) {
+    return String(text || '').replace(/^\s*-\s*/, '').replace(/\s*\[REV:[^\]]*\]/, '');
+}
+
 // One line of a variant list: the readable name (wraps, never cut off) and room for small buttons on the right.
-// The descriptor of an item without article starts with "- " and may end with "[REV:x]" - both say nothing here.
 function vbVariantLine(parent, text) {
     let line = $('<div></div>').appendTo(parent).addClass('vb-variant-line');
-    $('<div></div>').appendTo(line).addClass('vb-variant-name').text(String(text || '').replace(/^\s*-\s*/, '').replace(/\s*\[REV:[^\]]*\]/, ''));
+    $('<div></div>').appendTo(line).addClass('vb-variant-name').text(vbCleanTitle(text));
     return line;
 }
 
@@ -968,7 +974,7 @@ function vbShowExecutions(executions, elem) {
     // with a number list the slot's GEN-WERK fits one article at most.
     // Feige 27.11. (Nr. 18): several numbers in one Ausführung are pointed out, never one picked silently.
     if(executions.some(e => e.articles.length > 1)) $('<div></div>').appendTo(box).addClass('vb-material-hint')
-        .text('Mehrere Nummern in einer Ausführung: bitte die passende Nummer wählen. Für die Nachpflege im CAD steht die Liste im Excel-Export des APplus-Checks.');
+        .text('Mehrere Nummern in einer Ausführung: bitte die passende Nummer wählen. Für die Nachpflege im CAD steht die Liste im Excel-Export des APplus-Abgleichs.');
     for(let e of executions) {
         $('<div></div>').appendTo(box).css({ marginTop : '8px', opacity : 0.75 })
             .text(['Ausführung ' + e.slot, e.label, e.surface, e.sap ? 'SAP ' + e.sap : ''].filter(Boolean).join(' · '));
@@ -1931,13 +1937,14 @@ async function vbWriteDeviations(link) {
     }
 }
 
-// The original of the opened assembly lists its variants in its own Variante tab: one row per new variant,
-// Originalteil = the original itself. Only the top assembly, not every changed part, so the tab stays readable.
+// An original lists its variants in its own Variante tab: one row per new variant, Originalteil = the original itself.
+// The opened assembly gets its new top variant, a part its new copy or Ausführung (Feige 27.11.: "welche Kopien gibt es
+// von diesem Teil"). Assemblies in between are not listed, so the tabs stay readable.
 // A locked or read-only original must not break the save: the caller gets false and says so.
-async function vbListOnOriginal(original, variant) {
+async function vbListOnOriginal(original, variant, change) {
     let g = config.gridFieldIds;
     if(!g || !original || !variant) return true;
-    let change = Object.values(vb.swaps).map(vbChangeText).filter((v, i, a) => a.indexOf(v) === i).join('; ').slice(0, 200);
+    if(change === undefined) change = Object.values(vb.swaps).map(vbChangeText).filter((v, i, a) => a.indexOf(v) === i).join('; ').slice(0, 200);
     try {
         let r = await $.post('/plm/add-grid-row', { link : original, data : [
             { fieldId : g.original, value : original, type : 'single-select' },
@@ -2186,6 +2193,7 @@ async function vbExecutePlan(tree, changed, kunde) {
     let created  = {};   // article -> link of its new variant item
     let leaves   = [];   // links of new material variants
     let reusedLeaves = [];   // links of material variants that existed already
+    let newParts = [];   // swaps that created a part (copy or Ausführung): listed on their original part
 
     let swaps = Object.values(vb.swaps);
     vbSaveDialog([
@@ -2217,6 +2225,7 @@ async function vbExecutePlan(tree, changed, kunde) {
             await vbStampFingerprint(leaf, s._leafFp, extra);   // fp + IS_VARIANT + material + title + base refs
             s.toLink = leaf;
             leaves.push(leaf);
+            newParts.push(s);
             vbSaveStep('leaf', leaves.length);
         }
         vbSaveStepDone('leaf');
@@ -2244,6 +2253,7 @@ async function vbExecutePlan(tree, changed, kunde) {
                     { id : 'TITLE',                   value : vbVariantTitle(s.fromTitle, s.fromNumber, [s.toNumber, s.material], vbSwapArticle(s)) }
                 ].concat(vbBaseRefFields(s.fromNumber, s.fromLink)));
                 created[s.toNumber] = item;
+                newParts.push(s);
                 vbSaveStep('exec', Object.keys(created).length);
             }
             s.toLink = created[s.toNumber];
@@ -2308,6 +2318,7 @@ async function vbExecutePlan(tree, changed, kunde) {
             let link = resolved[n.link];
             if(link && !reusedTops.has(link) && !(await vbListOnOriginal(n.link, link))) notListed++;
         }
+        for(let s of newParts) if(!(await vbListOnOriginal(s.fromLink, s.toLink, vbChangeText(s)))) notListed++;
 
         vb.articles = null;   // the new variant items carry articles too
         vb.variants = null;
@@ -3120,7 +3131,7 @@ async function vbDownloadOrderBom(lines, genTitle) {
 
     let link = document.createElement('a');
     link.href     = URL.createObjectURL(await response.blob());
-    link.download = (genTitle ? 'APplus-Check ' : 'Stammstueckliste ') + (vbArticleOf(vb.root.link.split('/').pop(), vb.root.number) || vb.root.number) + '.xlsx';
+    link.download = (genTitle ? 'APplus-Abgleich ' : 'Stammstueckliste ') + (vbArticleOf(vb.root.link.split('/').pop(), vb.root.number) || vb.root.number) + '.xlsx';
     link.click();
     URL.revokeObjectURL(link.href);
 
