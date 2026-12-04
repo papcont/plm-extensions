@@ -2614,15 +2614,29 @@ async function vbShowApplus(data, lines, linked) {
     $('<div></div>').appendTo(elem).addClass('panel-header').text('APplus-Abgleich · ' + String(vb.root.title).replace(/^\s*-\s*/, ''));
     let body = $('<div></div>').appendTo(elem).addClass('panel-content vb-sum').css({ padding : '16px', overflow : 'auto' });
 
-    // Which APplus BOM: the assigned one; without one, nothing is compared until a proposal is chosen.
-    let info   = {}; for(let h of data.heads) info[h.head] = h;
-    let heads  = linked.map(l => l.head).concat(data.heads.map(h => h.head).filter(h => !linked.some(l => l.head === h)));
+    // Which APplus BOM (Philipp 04.12.: the long proposal list said nothing). Only: the assigned one, for a variant the BOM of its
+    // original (preselected, it shows what the variant changes), and similar assemblies of the same name. No sub-BOMs (Dichtsatz),
+    // no weak hits (shared screws). Foreign BOMs are never preselected.
+    let info     = {}; for(let h of data.heads) info[h.head] = h;
+    let word     = t => String(t || '').replace(/^[\s\d-]+/, '').split(/[\s,]+/)[0].toLowerCase();
+    let original = vb.root.baseNumber ? vbArticleOf(vb.root.baseDmsId, vb.root.baseNumber) : '';
+    let options  = linked.map(l => ({ head : l.head, kind : 'zugeordnet' }));
+    if(original && info[original] && !options.some(o => o.head === original)) options.push({ head : original, kind : 'Original' });
+    for(let h of data.heads) if(!h.weak && !options.some(o => o.head === h.head) && word(h.name) && word(h.name) === word(vb.root.title))
+        options.push({ head : h.head, kind : 'ähnlich' });
     let pick   = $('<div></div>').appendTo(body).addClass('vb-sum-source');
-    $('<span></span>').appendTo(pick).text('Verglichen mit APplus ');
-    let select = $('<select></select>').appendTo(pick).attr('id', 'vb-head');
-    if(linked.length === 0) $('<option></option>').appendTo(select).val('').text('– keine zugeordnet, bitte wählen –');
-    for(let h of heads) $('<option></option>').appendTo(select).val(h)
-        .text([h, info[h] && info[h].name, linked.some(l => l.head === h) ? '' : (info[h] && info[h].weak ? 'nur wenige gleiche Teile' : 'Vorschlag')].filter(Boolean).join(' · '));
+    let select = $('<select></select>').attr('id', 'vb-head');
+    if(options.length === 0) {
+        pick.text('Keine passende APplus-Stückliste zum Vergleichen. Gezeigt wird, was in APplus anzulegen ist.');
+    } else {
+        $('<span></span>').appendTo(pick).text('Verglichen mit APplus ');
+        select.appendTo(pick);
+        if(linked.length === 0 && !original) $('<option></option>').appendTo(select).val('').text('– bitte wählen –');
+        let own = String(vb.root.title || '').replace(/^[\s\d-]+/, '').split(' - ')[0];   // export heads carry no name of their own
+        for(let o of options) $('<option></option>').appendTo(select).val(o.head)
+            .text([o.head, (info[o.head] && info[o.head].name) || (o.kind === 'ähnlich' ? '' : own), o.kind].filter(Boolean).join(' · '));
+        select.val(linked.length ? linked[0].head : original || '');
+    }
     let out = $('<div></div>').appendTo(body);
     select.change(() => render());
     render();
@@ -2658,7 +2672,7 @@ async function vbShowApplus(data, lines, linked) {
         tile('warn', 'Zu klären', head ? points.length : '–');
         tile('',     'In APplus anlegen', create.length);
 
-        if(!head) $('<div></div>').appendTo(out).addClass('vb-cmp-source').text('Dieser Baugruppe ist keine APplus-Stückliste zugeordnet. Oben eine wählen, dann wird verglichen.');
+        if(!head && options.length) $('<div></div>').appendTo(out).addClass('vb-cmp-source').text('Dieser Baugruppe ist keine APplus-Stückliste zugeordnet. Oben eine wählen, dann wird verglichen.');
 
         if(head) {
             $('<div></div>').appendTo(out).addClass('vb-sum-heading').text('Zu klären');
