@@ -93,8 +93,7 @@ function setUIEvents() {
     $('#button-open').click(function() { vbOpenSearch(); });
     $('#button-back').click(function() { vbBack(); });
 
-    $('#button-order-bom').click(function() { vbOrderBom(); });
-    $('#button-applus-check').click(function() { vbOrderBom(vbShowApplusCheck); });
+    $('#button-order-bom').click(function() { vbOrderBom(vbShowApplus); });
 
 }
 
@@ -2406,7 +2405,7 @@ async function vbOrderBom(show) {
 
         let lines  = vbOrderLines(buildTreeFromDOM(), vb.variants, vb.executions);
         let r      = await $.ajax({ url : '/applus/order-bom', method : 'POST', contentType : 'application/json',
-                                    data : JSON.stringify({ lines : lines, genTitle : show === vbShowApplusCheck }) });
+                                    data : JSON.stringify({ lines : lines, genTitle : show !== vbShowOrderBom }) });
         let linked = await vbLinkedApplusBoms();
 
         $('#overlay').hide();
@@ -2605,6 +2604,119 @@ async function vbShowApplusCheck(data, lines, linked) {
     $('<div></div>').appendTo(footer).addClass('button').text('Schließen').click(() => { vbClearDiffMarks(); vbShowItemPlaceholder(); });
 }
 
+// Philipp 04.12.: one view instead of "Stammstückliste" and "APplus-Check", in Feige's words. Three numbers (matches, to clarify,
+// to create in APplus), every point to clarify as one sentence, everything that matches or is expected folded away.
+// The detailed comparison (vbShowOrderBom) stays one click away for the data upkeep.
+async function vbShowApplus(data, lines, linked) {
+
+    vbSetView('button-order-bom');
+    let elem = $('#item').removeClass().addClass('surface-level-3').html('');
+    $('<div></div>').appendTo(elem).addClass('panel-header').text('APplus-Abgleich · ' + String(vb.root.title).replace(/^\s*-\s*/, ''));
+    let body = $('<div></div>').appendTo(elem).addClass('panel-content vb-sum').css({ padding : '16px', overflow : 'auto' });
+
+    // Which APplus BOM: the assigned one; without one, nothing is compared until a proposal is chosen.
+    let info   = {}; for(let h of data.heads) info[h.head] = h;
+    let heads  = linked.map(l => l.head).concat(data.heads.map(h => h.head).filter(h => !linked.some(l => l.head === h)));
+    let pick   = $('<div></div>').appendTo(body).addClass('vb-sum-source');
+    $('<span></span>').appendTo(pick).text('Verglichen mit APplus ');
+    let select = $('<select></select>').appendTo(pick).attr('id', 'vb-head');
+    if(linked.length === 0) $('<option></option>').appendTo(select).val('').text('– keine zugeordnet, bitte wählen –');
+    for(let h of heads) $('<option></option>').appendTo(select).val(h)
+        .text([h, info[h] && info[h].name, linked.some(l => l.head === h) ? '' : (info[h] && info[h].weak ? 'nur wenige gleiche Teile' : 'Vorschlag')].filter(Boolean).join(' · '));
+    let out = $('<div></div>').appendTo(body);
+    select.change(() => render());
+    render();
+
+    async function render() {
+        let head   = select.val();
+        out.html('').text('…');
+        let levels = [];
+        if(head) {
+            let r = await $.ajax({ url : '/applus/order-bom', method : 'POST', contentType : 'application/json', data : JSON.stringify({ lines : lines, head : head, genTitle : true }) });
+            if(head !== select.val()) return;
+            levels = r.data.levels;
+            vb.lastDiff = { head : head, levels : levels };
+        }
+        out.html('');
+
+        let container = d => /^(SET_|SELECTION_)/.test(d.status);   // the set or selection itself, its parts count
+        let all     = levels.flatMap(level => level.diff.map(d => Object.assign({ level : level }, d)));
+        let match   = all.filter(d => d.tone === 'green' && !container(d));
+        let gray    = all.filter(d => d.tone === 'gray');
+        let points  = all.filter(d => d.tone !== 'green' && d.tone !== 'gray' && !container(d)).map(d => ({ d : d, text : vbApplusSentence(d) }));
+        for(let l of data.lines.filter(l => l.status === 'MULTI_NUMBER'))
+            points.push({ d : { fmIds : [ l.id ] }, text : vbName(l.title, l.number, '') + ': mehrere Nummern in einer Ausführung (' + Object.keys(l.executions || {}).join(', ') + '). Die passende Nummer im Editor wählen.' });
+        for(let l of data.lines.filter(l => l.status === 'CHECK_MASTER'))
+            points.push({ d : { fmIds : [ l.id ] }, text : l.article + ' ' + vbName(l.title, l.number, l.article) + ': gewählte Ausführung, nicht in den APplus-Exporten. Im Artikelstamm prüfen.' });
+        let create  = vbCheckGroups(data.lines).create;
+
+        // three numbers
+        let tiles = $('<div></div>').appendTo(out).addClass('vb-sum-tiles');
+        let tile  = (cls, label, value) => { let t = $('<div></div>').appendTo(tiles).addClass('vb-sum-tile ' + cls);
+                                              $('<div></div>').appendTo(t).text(label); $('<div></div>').appendTo(t).addClass('vb-sum-num').text(value); };
+        tile('ok',   'Stimmt überein', head ? match.length + ' von ' + (match.length + points.filter(p => p.d.article).length) : '–');
+        tile('warn', 'Zu klären', head ? points.length : '–');
+        tile('',     'In APplus anlegen', create.length);
+
+        if(!head) $('<div></div>').appendTo(out).addClass('vb-cmp-source').text('Dieser Baugruppe ist keine APplus-Stückliste zugeordnet. Oben eine wählen, dann wird verglichen.');
+
+        if(head) {
+            $('<div></div>').appendTo(out).addClass('vb-sum-heading').text('Zu klären');
+            if(points.length === 0) $('<div></div>').appendTo(out).addClass('vb-sum-empty').text('Nichts. Die Stückliste stimmt mit APplus überein.');
+            for(let p of points) {
+                let row = $('<div></div>').appendTo(out).addClass('vb-sum-point').text(p.text);
+                if(p.d.fmIds && p.d.fmIds.length) row.addClass('vb-cmp-link').click(() => vbFocusBomRow(p.d.fmIds[0]));
+            }
+        }
+
+        $('<div></div>').appendTo(out).addClass('vb-sum-heading').text('In APplus anlegen');
+        if(create.length === 0) $('<div></div>').appendTo(out).addClass('vb-sum-empty').text('Nichts. Alle Artikel dieser Baugruppe gibt es in APplus schon.');
+        for(let i of create) $('<div></div>').appendTo(out).addClass('vb-sum-point vb-cmp-link')
+            .text([vbName(i.title, i.number, i.article), vbName(i.title, i.number, i.article).includes(i.material) ? '' : i.material, i.qty + ' Stück'].filter(Boolean).join(' · ') + (i.assembly ? ' (neue Baugruppe)' : ' (neues Teil)'))
+            .click(() => vbFocusBomRow(i.ids[0]));
+
+        // the rest, folded: what matches and what is expected
+        let fold = $('<div></div>').appendTo(out).addClass('vb-sum-fold');
+        $('<span></span>').appendTo(fold).text([head ? match.length + ' passende Positionen' : '', gray.length ? gray.length + ' Halbzeuge und Schweißteil-Profile (wie erwartet)' : ''].filter(Boolean).join(' · '));
+        $('<div></div>').appendTo(fold).addClass('button vb-btn-small').text('Alle Details').click(() => vbShowOrderBom(data, lines, linked));
+
+        let footer = $('<div></div>').appendTo(out).addClass('vb-cmp-footer');
+        $('<div></div>').appendTo(footer).addClass('button with-icon icon-download').text('Excel exportieren').click(() => vbDownloadOrderBom(lines, true));
+        $('<div></div>').appendTo(footer).addClass('button').text('Schließen').click(() => { vbClearDiffMarks(); vbShowItemPlaceholder(); });
+
+        // Two colours in the BOM and the model: green matches, orange to clarify (missing ones as orange rows on top).
+        let marks = all.filter(d => !container(d) && d.tone !== 'gray').map(d => Object.assign({}, d, { tone : d.tone === 'green' ? 'green' : d.tone === 'red' ? 'red' : 'yellow', badge : d.tone === 'green' ? '' : 'zu klären' }));
+        for(let i of create) marks.push({ fmIds : i.ids, tone : 'yellow', badge : 'in APplus anlegen' });
+        vbMarkDiff(marks);
+        $('#bom tr.vb-diff-missing').addClass('vb-diff-missing-warn').find('td').each(function() { $(this).html($(this).html().replace('Fehlt in Fusion:', 'Nur in APplus:')); });
+    }
+}
+
+// One point to clarify as a sentence in Feige's words (APplus name up to the first comma).
+function vbApplusSentence(d) {
+    let short = s => String(s || '').split(',')[0].trim();
+    let unit  = u => (!u || u === 'Stk') ? 'Stück' : u;
+    // "00000105 - - Ventilkörper FVD/Z-50 - 1.4404 FOS01 - 00000105" -> "Ventilkörper FVD/Z-50 1.4404 FOS01 (00000105)"
+    let parts = String(d.fmLabel || '').split(/\s-\s/).map(x => x.replace(/^[-\s]+|[-\s]+$/g, '')).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i);
+    let ids   = parts.filter(x => /^\d{7,8}$/.test(x)), words = parts.filter(x => !/^\d{7,8}$/.test(x));
+    let fm    = d.fmArticle ? d.fmArticle + (words.length ? ' ' + words.join(' ') : ' (ohne Benennung)')
+                            : words.join(' ') + (ids.length ? ' (' + ids.join(', ') + ')' : '');
+    let name  = [ short(d.name), d.article ].filter(Boolean).join(' ');
+    let where = d.level && d.level.depth > 0 ? ' (in ' + (short(d.level.name) || d.level.head) + ')' : '';
+    switch(d.status) {
+        case 'NO_MODEL'        : return name + ' steht nur in APplus, nicht im 3D-Modell' + (d.set ? ' (in APplus Teil von ' + d.set + ')' : '') + where + '.';
+        case 'ONLY_FM'         : return fm + ' steht nur im 3D-Modell, nicht in APplus' + where + '.';
+        case 'QTY_DIFF'        :
+        case 'VIA_SET_QTY'     : return name + ': im 3D-Modell ' + d.fmQty + ' ' + unit(d.unit) + ', in APplus ' + d.applusQty + ' ' + unit(d.unit) + where + '.';
+        case 'UNIT_DIFF'       : return name + ': in APplus in ' + unit(d.unit) + ' geführt' + where + '.';
+        case 'OTHER_EXECUTION' :
+        case 'VIA_SET_OTHER'   :
+        case 'ARTICLE_DIFF'    : return short(d.name) + ': im 3D-Modell ' + (d.fmArticle || fm) + ', in APplus ' + d.article + where + '.';
+        case 'CANDIDATE'       : return name + ' steht nur in APplus. Im 3D-Modell steht an dieser Stelle ' + fm + ', noch ohne Artikelnummer' + where + '.';
+        default                : return name + ': ' + d.text + where + '.';
+    }
+}
+
 function vbShowOrderBom(data, lines, linked) {
 
     vbSetView('button-order-bom');
@@ -2612,7 +2724,9 @@ function vbShowOrderBom(data, lines, linked) {
     // Every other view resets #item's classes, so leaving the comparison needs no extra step.
     let elem = $('#item').removeClass().addClass('surface-level-3').addClass('vb-compare').html('');
 
-    $('<div></div>').appendTo(elem).addClass('panel-header').html('Abgleich mit APplus · ' + vb.root.title);
+    $('<div></div>').appendTo(elem).addClass('panel-header').text('APplus-Abgleich: alle Details · ' + vb.root.title);
+    $('<div></div>').appendTo(elem).addClass('vb-cmp-link').css({ padding : '8px 16px 0' }).text('← Zurück zur Übersicht')
+        .click(() => vbShowApplus(data, lines, linked));
 
     let body = $('<div></div>').appendTo(elem).addClass('panel-content').css({ padding : '16px', overflow : 'auto' });
     let rows = [

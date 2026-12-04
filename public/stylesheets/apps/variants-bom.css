@@ -235,3 +235,17 @@ body.vb-no-assembly #header-toolbar > .button { display : none; }
 .vb-start-side .tiles.list.xs .tile-details   { justify-content : center; }
 .vb-start-side .tiles.list.xs .tile-title     { line-height : 18px; }
 .vb-start-side .tiles.list.xs .tile-subtitle  { display : block; font-size : 12px; line-height : 16px; opacity : 0.7; }
+
+/* APplus-Abgleich (Philipp 04.12.): three numbers, points as sentences, the rest folded */
+.vb-sum-source { font-size : 13px; color : var(--color-font-secondary, #666); margin-bottom : 12px; }
+.vb-sum-source select { max-width : 70%; }
+.vb-sum-tiles { display : flex; gap : 10px; margin-bottom : 6px; }
+.vb-sum-tile { flex : 1; padding : 8px 10px; background : var(--color-surface-level-4); font-size : 13px; }
+.vb-sum-tile.ok { background : var(--color-status-green-brighter); }
+.vb-sum-tile.warn { background : var(--color-status-yellow-brighter); }
+.vb-sum-num { font-size : 22px; font-weight : 600; margin-top : 2px; }
+.vb-sum-heading { font-weight : 600; margin : 18px 0 6px; }
+.vb-sum-point { padding : 7px 0 7px 10px; border-left : 3px solid var(--color-status-yellow); border-bottom : 1px solid var(--color-surface-level-4); line-height : 1.4; }
+.vb-sum-empty { color : var(--color-font-secondary, #666); }
+.vb-sum-fold { display : flex; gap : 10px; align-items : center; justify-content : space-between; margin-top : 18px; padding-top : 10px; border-top : 1px solid var(--color-surface-level-4); font-size : 13px; }
+#bom tr.vb-diff-missing.vb-diff-missing-warn > td { background : var(--color-status-yellow-brighter); color : #3a2a08; }
