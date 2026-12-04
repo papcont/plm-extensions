@@ -157,14 +157,9 @@ function vbSaveDialogDone(text, entries) {
     dialog.find('#vb-save-close').removeClass('disabled').addClass('default');
     for(let e of entries || []) {
         vbRecentAdd('saved', e.link, e.title);
-        let row = $('<div></div>').appendTo(result).css({ display : 'flex', gap : '8px', alignItems : 'center', marginTop : '8px' });
-        $('<div></div>').appendTo(row).css({ flex : 1, minWidth : 0, overflow : 'hidden', textOverflow : 'ellipsis', whiteSpace : 'nowrap' }).text(e.title);
-        $('<div></div>').appendTo(row).addClass('button').text('In Fusion Manage öffnen').click(() => openItemByLink(e.link));
-        $('<div></div>').appendTo(row).addClass('button').text('Im Editor öffnen').click(function() {
-            dialog.find('#vb-save-close').click();
-            appendOverlay(false);
-            openAssembly(e.link);
-        });
+        let row = vbVariantLine(result, e.title);
+        $('<div></div>').appendTo(row).addClass('button vb-btn-small').text('In Fusion Manage').click(() => openItemByLink(e.link));
+        $('<div></div>').appendTo(row).addClass('button vb-btn-small').text('Im Editor').click(() => vbOpenInNewTab(e.link));
     }
 }
 
@@ -707,12 +702,11 @@ function vbListRootVariants(elem) {
                             getSearchResultFieldValue(row, vb.fieldIds.number, String(row.dmsId));
             let isCurrent = (link === vb.root.link);
             let kunde     = vb.fieldIds.kundeAuftrag ? getSearchResultFieldValue(row, vb.fieldIds.kundeAuftrag, '') : '';
-            let line = $('<div></div>').appendTo(box).addClass('button')
-                .css({ marginTop : '4px', width : '100%', boxSizing : 'border-box', height : 'auto', whiteSpace : 'normal', textAlign : 'left' })
-                .text((isCurrent ? '● ' : '→ ') + desc + (kunde ? '  · ' + kunde : '') + (isCurrent ? '  (aktuell)' : ''));
-            // The open one stays readable (its customers matter), it is only not clickable.
-            if(isCurrent) line.css({ fontWeight : 'bold', cursor : 'default' });
-            else          line.click(function() { appendOverlay(false); openAssembly(link); });
+            // Philipp 04.12.: readable text that wraps, a small button instead of a full-width one. The open one has no button.
+            let line = vbVariantLine(box, desc + (kunde ? ' · ' + kunde : '') + (isCurrent ? ' (aktuell)' : ''));
+            if(isCurrent) line.css({ fontWeight : 'bold' });
+            else $('<div></div>').appendTo(line).addClass('button vb-btn-small').text('Öffnen').attr('title', 'Diese Variante im Editor in einem neuen Tab öffnen')
+                .click(() => vbOpenInNewTab(link));
         }
 
     });
@@ -877,6 +871,19 @@ function selectNodeForSwap(elemClicked) {
 }
 
 
+// Philipp 04.12.: opening a variant (or an item in Fusion Manage) always goes to a new tab, the work here stays as it is.
+function vbOpenInNewTab(link) {
+    window.open(location.pathname + '?wsId=' + vb.ws.id + '&dmsId=' + link.split('/').pop(), '_blank');
+}
+
+// One line of a variant list: the readable name (wraps, never cut off) and room for small buttons on the right.
+// The descriptor of an item without article starts with "- " and may end with "[REV:x]" - both say nothing here.
+function vbVariantLine(parent, text) {
+    let line = $('<div></div>').appendTo(parent).addClass('vb-variant-line');
+    $('<div></div>').appendTo(line).addClass('vb-variant-name').text(String(text || '').replace(/^\s*-\s*/, '').replace(/\s*\[REV:[^\]]*\]/, ''));
+    return line;
+}
+
 // List variants already derived from this part and let the user swap to one directly.
 // Every tool-created variant carries BASE_ITEM_NUMBER = its base part's number, so one
 // text-equals search (comparator 15) returns the existing variant catalogue for this node.
@@ -907,15 +914,10 @@ function vbListExistingVariants(partNumber, elem, label) {
             let link = '/api/v3/workspaces/' + vb.ws.id + '/items/' + row.dmsId;
             let desc = getSearchResultFieldValue(row, 'DESCRIPTOR', '') ||
                        getSearchResultFieldValue(row, vb.fieldIds.number, String(row.dmsId));
-            let line = $('<div></div>').appendTo(box).css({ marginTop : '6px', display : 'flex', gap : '6px', alignItems : 'center' });
-            $('<div></div>').appendTo(line).css({ flex : 1, minWidth : 0, overflow : 'hidden', textOverflow : 'ellipsis', whiteSpace : 'nowrap' }).attr('title', desc).text(desc);
-            $('<div></div>').appendTo(line).addClass('button').text('Öffnen').attr('title', 'Diese Variante im Editor öffnen')
-                .click(function() {
-                    if(Object.keys(vb.swaps).length && !confirm('Nicht gespeicherte Auswahlen verwerfen und die Variante öffnen?')) return;
-                    appendOverlay(false);
-                    openAssembly(link);
-                });
-            $('<div></div>').appendTo(line).addClass('button').text('Hier verwenden').attr('title', 'An dieser Position statt „' + (label || partNumber) + '“ einbauen')
+            let line = vbVariantLine(box, desc);
+            $('<div></div>').appendTo(line).addClass('button vb-btn-small').text('Öffnen').attr('title', 'Diese Variante im Editor in einem neuen Tab öffnen')
+                .click(() => vbOpenInNewTab(link));
+            $('<div></div>').appendTo(line).addClass('button vb-btn-small').text('Verwenden').attr('title', 'An dieser Position statt „' + (label || partNumber) + '“ einbauen')
                 .click(function() {
                     if(vb.selected !== sel) return;
                     recordSwap($('<div></div>').attr('data-link', link).attr('data-descriptor', desc));
