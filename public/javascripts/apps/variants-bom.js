@@ -557,7 +557,7 @@ function vbHighlightVariantParts(on) {
         let n = $(this).attr('data-part-number');
         if(!isBlank(n) && numbers.indexOf(n) < 0) numbers.push(n);
     });
-    if(numbers.length) vbViewer(() => viewerSetColors(numbers, { color : [0.55, 0.80, 0.95, 0.9], isolate : true, ghosting : true, fitToView : false }));
+    if(numbers.length) vbViewer(() => vbViewerColor(numbers, { color : [0.55, 0.80, 0.95, 0.9], isolate : true, ghosting : true }));
 }
 
 
@@ -618,6 +618,7 @@ function openAssembly(link, back) {
             path             : true,
             hideDetails      : false,
             collapseContents : true,
+            textNoData       : 'Keine Positionen – Einzelteil',
             onClickItem      : function(elemClicked) { selectNodeForSwap(elemClicked); },
             afterCompletion  : function(id, data) { onBOMLoaded(id, data); }
         });
@@ -627,7 +628,10 @@ function openAssembly(link, back) {
         // model IS translated - geometry is identical for material variants, close enough for swaps.
         let baseDmsId  = getSectionFieldValue(response.data.sections, config.fieldIds.dmsIdBaseItem || 'DMS_ID_BASE_ITEM');
         let viewerLink = isBlank(baseDmsId) ? link : '/api/v3/workspaces/' + vb.ws.id + '/items/' + baseDmsId;
-        insertViewer(viewerLink, { features : config.viewerFeatures, afterCompletion : vbPaintDiff });
+        insertViewer(viewerLink, { features : config.viewerFeatures, afterCompletion : function() {
+            vbPaintDiff();
+            if($('body').hasClass('variant-filter')) vbHighlightVariantParts(true);   // filter switched on while the model was loading
+        }});
 
         vbShowItemPlaceholder();
 
@@ -654,11 +658,12 @@ function vbShowItemPlaceholder() {
         return;
     }
     vbShowAssemblyChoice($('<div></div>').appendTo(elem).css({ padding : '0 0 12px' }));
+    // Philipp 04.12.: the existing variants right below the preset, not at the bottom. Own container, the list comes async.
+    vbListRootVariants($('<div></div>').appendTo(elem));
     let box  = $('<div></div>').appendTo(elem).addClass('vb-placeholder');
-    $('<div></div>').appendTo(box).addClass('vb-placeholder-title').html('Kein Teil ausgewählt');
+    $('<div></div>').appendTo(box).addClass('vb-placeholder-title').text('Kein Teil ausgewählt');
     $('<div></div>').appendTo(box).addClass('vb-placeholder-text')
-        .html('Teil in der Stückliste wählen, um es gegen ein vorhandenes Modul zu tauschen oder eine Kopie mit anderem Werkstoff anzulegen (variantenfähige Teile).');
-    vbListRootVariants(elem);
+        .text('Teil in der Stückliste wählen, um es gegen ein vorhandenes Modul zu tauschen oder eine Kopie mit anderem Werkstoff anzulegen (variantenfähige Teile).');
     if($('#bom').hasClass('vb-flags-resolved')) vbNoVariantsHint();
 }
 
@@ -772,7 +777,7 @@ function selectNodeForSwap(elemClicked) {
 
     // Highlight the clicked component in the viewer (colour + zoom, keep the rest for context).
     // Same partNumber->component mapping the stock service portal uses; safe no-op if no model.
-    vbViewer(() => viewerSelectModel(vb.selected.partNumber, { highlight : true, isolate : false, fitToView : true }));
+    vbViewer(() => vbViewerColor([ vb.selected.partNumber ], { fitToView : true }));
 
     // Rebuild #item: material selector (flagged parts only), catalogue + replace picker (any node),
     // then the item details panel with an open-in-FM link. Scrollable so the details fit below.
@@ -1019,7 +1024,7 @@ function vbSurfaceHint(material, key) {
 function vbMarkPartVaried(partNumber) {
     if(isBlank(partNumber)) return;
     vbClearDiffMarks();   // the difference shows the saved BOM, a new choice makes its colours stale
-    vbViewer(() => viewerSetColors([partNumber], { color : [0.30, 0.69, 0.31, 1], resetColors : false, isolate : false, fitToView : false }));
+    vbViewer(() => vbViewerColor([ partNumber ], { color : [0.30, 0.69, 0.31, 1], resetColors : false }));
 }
 
 
@@ -1315,7 +1320,7 @@ function recordExecutionSwap(slot, article, material, sel) {
         row.addClass('swapped');
         row.find('.swap-badge').remove();
         vbLabelRow(row, article);   // in front: the article of the chosen Ausführung
-        let hint = !found ? ' (neu)' : pick.ambiguous ? ' (' + pick.ambiguous + ' Items)' : '';
+        let hint = !found ? ' (neu in Fusion)' : pick.ambiguous ? ' (' + pick.ambiguous + ' Items)' : '';
         $('<span></span>').addClass('swap-badge').html('→ Ausführung ' + slot + ': ' + article + hint)
             .appendTo(row.find('.tree-descriptor').closest('td'));
 
@@ -2480,10 +2485,11 @@ async function vbShowApplusCheck(data, lines, linked) {
     };
 
     // 1 - what to create in APplus
-    $('<div></div>').appendTo(body).css({ fontWeight : 600, fontSize : '15px' }).text('1 · In APplus anzulegen');
+    // Feige 27.11. (video): the green "already there" count read as part of what to create. Its own heading now, first.
+    $('<div></div>').appendTo(body).css({ fontWeight : 600, fontSize : '15px' }).text('1 · Artikel in APplus');
     let okLine = $('<div></div>').appendTo(body).css({ margin : '6px 0' });
     $('<span></span>').appendTo(okLine).addClass('vb-diff-chip vb-diff-chip-green').text(g.ok.length);
-    $('<span></span>').appendTo(okLine).text(' Artikel gibt es in den APplus-Exporten' + (g.create.length + g.check.length === 0 ? ', nichts anzulegen.' : '.'));
+    $('<span></span>').appendTo(okLine).text(' gibt es schon in den APplus-Exporten' + (g.create.length + g.check.length + g.noArticle.length + g.multi.length === 0 ? ', nichts anzulegen oder zu prüfen.' : '. Anzulegen oder zu prüfen:'));
     if(g.create.length) list('Neu anlegen', g.create, 'Neue Baugruppen und Teile dieser Variante, noch ohne APplus-Artikel.', 'blue');
     if(g.check.length)  list('Im Artikelstamm prüfen', g.check, 'Nicht in den ' + data.exports + ' Stücklisten-Exporten. Ob der Artikel in APplus existiert, zeigt erst der Artikelstamm.', 'yellow');
     if(g.noArticle.length) list('Ohne eindeutige Artikelnummer', g.noArticle, 'Feld Artikelnummer leer, daher nicht prüfbar. Wo vorhanden, stehen die Nummern aus GEN-TITLE dabei.', 'yellow');
@@ -2693,6 +2699,26 @@ function vbClearDiffMarks() {
 // Model parts of the given Fusion numbers. The shared viewerSetColors() matches the Inventor "Bauteilnummer",
 // which at Feige is the file name (FEOD-…) or "Standard (mm)"; the Fusion NUMBER sits in the model's
 // GEN-TITLE1-POSI. So match that first, the Bauteilnummer only as fallback.
+// Colour (and optionally isolate) the model parts of the given Fusion numbers, found like vbViewerDbIds. Feige 27.11. (video):
+// the shared viewerSelectModel()/viewerSetColors() match the model part number - at Feige the file name or "Standard (mm)",
+// which many parts share - so the filter showed an empty model and a clicked part was not highlighted.
+// params: color [r,g,b,a] (default: the viewer's selection colour), isolate, ghosting, fitToView, resetColors (default true).
+function vbViewerColor(numbers, params) {
+    let [ viewerInstance, viewer, proceed ] = getViewerInstanceRunning(null, true);
+    if(!proceed) return;
+    let c     = params.color;
+    let color = c ? new THREE.Vector4(c[0], c[1], c[2], c[3]) : colorModelSelected;
+    let dbIds = vbViewerDbIds(numbers);
+    viewerInstance.disableSelectEvent = true;
+    if(params.isolate) viewer.hideAll();
+    if(params.resetColors !== false) viewer.clearThemingColors();
+    for(let id of dbIds) { viewer.show(id); viewer.setThemingColor(id, color, null, true); }
+    for(let hidden of viewerInstance.hiddenInstances || []) viewer.hide(hidden.dbId);
+    viewerSetGhosting(viewerInstance, !!params.ghosting);
+    if(params.fitToView && dbIds.length) viewer.fitToView(dbIds);
+    viewerInstance.disableSelectEvent = false;
+}
+
 function vbViewerDbIds(numbers) {
     let vi   = (typeof viewers === 'undefined') ? null : viewers.find(v => v.startupCompleted);
     let want = new Set(numbers);
