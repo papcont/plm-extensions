@@ -301,3 +301,34 @@ test('checkOrderBom genTitle: several numbers in one Ausführung are listed, nev
     assert.strictEqual(of('m').article, '');
     assert.strictEqual(of('s').status, 'IN_APPLUS');
 });
+
+test('diffLevel1: a selection (sub-positions with VARIANTE) keeps only the alternative in Fusion (2048371)', () => {
+    const b = applus.parseExport(xml([
+        ['(1) *',  '9000400', '10', '1.000', 'Stück', '9000080', 'Screw unit selection', '',           '', '', '', '*'],
+        ['(2) **', '9000080', '10', '1.000', 'Stück', '9000081', 'Screw unit mech',      'mechanisch', '', '', '', '*'],
+        ['(2) **', '9000080', '20', '1.000', 'Stück', '9000082', 'Screw unit pneu',      'pneumatisch', '', '', '', '*'],
+        ['(2) **', '9000080', '30', '1.000', 'Stück', '9000083', 'Screw unit servo',     'Servo',      '', '', '', '*']
+    ]), '9000400.xls');
+    const d = applus.diffLevel1({ [b.head]: { file: '9000400.xls', rows: b.rows } }, '9000400', [{ id: 'm', article: '9000081', qty: 1, label: 'mech' }]);
+    assert.strictEqual(d.find(x => x.article === '9000080').status, 'SELECTION_MATCH');
+    assert.strictEqual(d.find(x => x.article === '9000081').status, 'VIA_SET');
+    assert.strictEqual(d.find(x => x.article === '9000081').text, 'Über Auswahl 9000080');
+    assert.strictEqual(d.some(x => x.article === '9000082' || x.article === '9000083'), false);
+    assert.strictEqual(d.filter(x => x.tone === 'red').length, 0);
+});
+
+test('diffTree: descends into the chosen alternative of a selection', () => {
+    const b = applus.parseExport(xml([
+        ['(1) *',   '9000400', '10', '1.000', 'Stück', '9000080', 'Screw unit selection', '',            '', '', '', '*'],
+        ['(2) **',  '9000080', '10', '1.000', 'Stück', '9000081', 'Screw unit mech',      'mechanisch',  '', '', '', '*'],
+        ['(3) ***', '9000081', '10', '2.000', 'Stück', '9000091', 'Spindle',              '',            '', '', '', ''],
+        ['(2) **',  '9000080', '20', '1.000', 'Stück', '9000082', 'Screw unit pneu',      'pneumatisch', '', '', '', '*']
+    ]), '9000400.xls');
+    const levels = applus.diffTree({ [b.head]: { file: '9000400.xls', rows: b.rows } }, '9000400', [
+        { id: 'r', parent: null, article: '9000400', number: 'R', title: 'root', qty: 1 },
+        { id: 'm', parent: 'r', article: '9000081', number: 'M', title: 'mech', qty: 1 },
+        { id: 's', parent: 'm', article: '9000091', number: 'S', title: 'spindle', qty: 2 }
+    ]);
+    assert.deepStrictEqual(levels.map(l => l.head), ['9000400', '9000081']);
+    assert.strictEqual(levels[1].diff[0].status, 'MATCH');
+});

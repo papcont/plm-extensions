@@ -2663,7 +2663,7 @@ function vbDiffBadge(d) {
         case 'CANDIDATE'       : return 'Kandidat für ' + d.article;
         case 'ARTICLE_DIFF'    : return 'APplus: ' + d.article;
         case 'ONLY_FM'         : return 'Nicht in APplus-Stückliste';
-        case 'VIA_SET'         : return 'über Satz ' + d.set;
+        case 'VIA_SET'         : return (d.selection ? 'über Auswahl ' : 'über Satz ') + d.set;
         case 'VIA_SET_QTY'     : return 'über Satz ' + d.set + ', Menge APplus ' + d.applusQty + ', Fusion ' + d.fmQty;
         case 'VIA_SET_OTHER'   : return 'über Satz ' + d.set + ', APplus: ' + d.article + (d.slot ? ' (Ausführung ' + d.slot + ')' : '');
         default                : return d.slot ? 'Ausführung ' + d.slot : '';
@@ -2832,7 +2832,7 @@ async function vbShowDiff(lines, elem) {
             $('<div></div>').appendTo(row).addClass('icon').addClass(icons[d.tone]).addClass('vb-cmp-icon');
             cell(row, [d.article, d.name].filter(Boolean).join(' '),
                  [d.pos ? 'Pos. ' + d.pos : '', d.applusQty !== undefined ? d.applusQty + ' ' + (d.unit || 'Stk') : ''].filter(Boolean).join(' · '));
-            $('<div></div>').appendTo(row).addClass('vb-cmp-note').text(d.tone === 'green' && !/SET/.test(d.status) ? '' : d.text);
+            $('<div></div>').appendTo(row).addClass('vb-cmp-note').text(d.tone === 'green' && !/SET|SELECTION/.test(d.status) ? '' : d.text);
             if(d.fmIds && d.fmIds.length) row.addClass('vb-cmp-link').click(() => vbFocusBomRow(d.fmIds[0]))
                 .toggleClass('vb-fixed-part', d.fmIds.every(id => fixed.has(id)));
             if(d.tone === 'gray' && fixed.has(level.id)) row.addClass('vb-fixed-part');   // raw material below a common part

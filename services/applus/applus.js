@@ -138,7 +138,7 @@ function bomLevel1(boms, head) {
         if (rows.length === 0) continue;
         const byArticle = {};
         for (const r of rows) {
-            const a = byArticle[r.article] || (byArticle[r.article] = { article: r.article, name: r.name, unit: r.unit, qty: 0, pos: [] });
+            const a = byArticle[r.article] || (byArticle[r.article] = { article: r.article, name: r.name, unit: r.unit, variant: r.variant, qty: 0, pos: [] });
             a.qty += r.qty;
             if (r.pos) a.pos.push(r.pos);
         }
@@ -161,7 +161,9 @@ const DIFF_TEXT = {
     SET_PARTIAL     : 'Satz: nur zum Teil in Fusion als Einzelteile',
     VIA_SET         : 'Über Satz %s',
     VIA_SET_QTY     : 'Über Satz %s, abweichende Menge',
-    VIA_SET_OTHER   : 'Über Satz %s, andere Ausführung als in APplus'
+    VIA_SET_OTHER   : 'Über Satz %s, andere Ausführung als in APplus',
+    SELECTION_MATCH : 'Auswahl: eine Alternative in Fusion',
+    SELECTION_MULTI : 'Auswahl: mehrere Alternativen in Fusion'
 };
 
 // Colour code: green = in both, yellow = deviation or hint on an existing position, blue = missing in APplus,
@@ -169,7 +171,8 @@ const DIFF_TEXT = {
 // Same meaning in the BOM, the 3D model, the panel and Excel.
 const DIFF_TONE = { MATCH: 'green', OTHER_EXECUTION: 'yellow', QTY_DIFF: 'yellow', UNIT_DIFF: 'yellow', CANDIDATE: 'yellow',
                     ARTICLE_DIFF: 'yellow', ONLY_FM: 'blue', NO_MODEL: 'red', UNDER_PART: 'gray',
-                    SET_MATCH: 'green', SET_PARTIAL: 'yellow', VIA_SET: 'green', VIA_SET_QTY: 'yellow', VIA_SET_OTHER: 'yellow' };
+                    SET_MATCH: 'green', SET_PARTIAL: 'yellow', VIA_SET: 'green', VIA_SET_QTY: 'yellow', VIA_SET_OTHER: 'yellow',
+                    SELECTION_MATCH: 'green', SELECTION_MULTI: 'yellow' };
 
 // Level-1 difference between an APplus BOM and a Fusion BOM level.
 // fmLines: [{ id, article, executions, qty, unit, label }] - article may be '' (CAD item without article number),
@@ -200,13 +203,16 @@ function diffLevel1(boms, head, fmLines) {
     // Sets (Feige 27.11.: Dichtsatz 2048436): APplus holds the set, the CAD its parts one by one. An unpaired APplus article
     // with a sub-BOM is matched by its sub-positions against the free Fusion lines (article first, then Ausführung). Covered
     // lines are "über Satz", the sub-positions not covered go on like level-1 rows (candidate, other article or missing).
+    // A selection (sub-positions carry a VARIANTE, e.g. "Schraubeinheit Auswahl" 2048371: mechanisch / pneumatisch / Servo) holds
+    // alternatives: the one in Fusion counts, the others are no missing parts.
     // ponytail: a sub-position with the article of a level-1 row shares its row key; no such case in the Feige exports.
     for (const r of ap.filter(a => !rows[a.article])) {
         const subs = bomLevel1(boms, r.article);
         if (subs.length === 0) continue;
+        const selection = subs.some(s => s.variant);
         let covered = 0;
         for (const s of subs) {
-            const sub = { article: s.article, name: s.name, unit: s.unit, qty: r.qty * s.qty, pos: [], set: r.article };
+            const sub = { article: s.article, name: s.name, unit: s.unit, qty: r.qty * s.qty, pos: [], set: r.article, selection };
             ap.push(sub);
             let i = fmLines.findIndex((l, x) => !used.has(x) && l.article === s.article);
             if (i < 0) i = fmLines.findIndex((l, x) => !used.has(x) && slotOf(l, s.article));
@@ -219,8 +225,10 @@ function diffLevel1(boms, head, fmLines) {
             rows[s.article] = { status,
                                 fmQty: toNumber(l.qty), fmArticle: l.article || '', fmLabel: l.label || '', slot: slotOf(l, s.article), fmIds: [l.id] };
         }
-        if (covered === 0) ap.splice(ap.length - subs.length, subs.length);   // nothing of it in Fusion: the set stays one missing row
-        else rows[r.article] = { status: covered === subs.length ? 'SET_MATCH' : 'SET_PARTIAL' };
+        const added = ap.splice(ap.length - subs.length, subs.length);
+        if (covered === 0) continue;   // nothing of it in Fusion: the set stays one missing row
+        ap.push(...added.filter(a => !selection || rows[a.article]));   // a selection keeps only the chosen alternative
+        rows[r.article] = { status: selection ? (covered === 1 ? 'SELECTION_MATCH' : 'SELECTION_MULTI') : covered === subs.length ? 'SET_MATCH' : 'SET_PARTIAL' };
     }
     // ponytail: both hints are for data cleansing in CAD and never count as a match. Same quantity for a line without
     // number, same quantity and first word of the name for a line with another article. Names are not normalised.
@@ -239,11 +247,11 @@ function diffLevel1(boms, head, fmLines) {
     }
 
     const result = ap.map(r => Object.assign({ article: r.article, name: r.name, pos: r.pos.join(', '), applusQty: r.qty, unit: r.unit },
-                                             r.set ? { set: r.set } : {}, rows[r.article]));
+                                             r.set ? { set: r.set, selection: r.selection } : {}, rows[r.article]));
     fmLines.forEach((l, i) => {
         if (!used.has(i)) result.push({ status: 'ONLY_FM', article: '', name: '', fmArticle: l.article || '', fmLabel: l.label || '', fmQty: toNumber(l.qty), fmIds: [l.id] });
     });
-    return result.map(r => Object.assign(r, { text: DIFF_TEXT[r.status].replace('%s', r.set || '') + (r.set && !/VIA_SET/.test(r.status) ? ' (aus Satz ' + r.set + ')' : ''),
+    return result.map(r => Object.assign(r, { text: DIFF_TEXT[r.status].replace('Satz %s', (r.selection ? 'Auswahl ' : 'Satz ') + (r.set || '')) + (r.set && !/VIA_SET/.test(r.status) ? ' (aus Satz ' + r.set + ')' : ''),
                                               tone: DIFF_TONE[r.status] }));
 }
 
@@ -305,7 +313,8 @@ function diffTree(boms, head, lines) {
         }
         level.diff = diffLevel1(boms, head, orderLevel(lines, line.id));
         for (const d of level.diff) {
-            if (!PAIRED.has(d.status) || !byId[d.fmIds[0]]) continue;   // candidates are guesses, not the same article
+            const paired = PAIRED.has(d.status) || d.status === 'VIA_SET' || d.status === 'VIA_SET_QTY';   // also a part of a set or the chosen alternative
+            if (!paired || !byId[d.fmIds[0]]) continue;   // candidates are guesses, not the same article
             if (bomLevel1(boms, d.article).length) walk(byId[d.fmIds[0]], d.article, line.id, depth + 1);
         }
     };
