@@ -332,3 +332,26 @@ test('diffTree: descends into the chosen alternative of a selection', () => {
     assert.deepStrictEqual(levels.map(l => l.head), ['9000400', '9000081']);
     assert.strictEqual(levels[1].diff[0].status, 'MATCH');
 });
+
+test('diffTree: a weldment (Vault profiles in Fusion, stock in mm in APplus) turns gray, a mixed level does not', () => {
+    const b = applus.parseExport(xml([
+        ['(1) *',  '9000500', '10', '1.000',   'Stück', '9000510', 'Piston rod',  '', '', '', '', '*'],
+        ['(2) **', '9000510', '10', '1194.000', 'mm',   '9000520', 'Round tube',  '', '', '', '', ''],
+        ['(2) **', '9000510', '20', '33.000',   'mm',   '9000521', 'Round bar',   '', '', '', '', '']
+    ]), '9000500.xls');
+    const boms = { [b.head]: { file: '9000500.xls', rows: b.rows } };
+    const lines = [
+        { id: 'r', parent: null, article: '9000500', number: 'R', title: 'root', qty: 1 },
+        { id: 'k', parent: 'r', article: '9000510', number: 'K', title: 'rod', qty: 1 },
+        { id: 'p1', parent: 'k', article: '2500192', number: '2500192', title: 'Stange', qty: 1 },
+        { id: 'p2', parent: 'k', article: '2500190', number: '2500190', title: 'Verdickung', qty: 1 }
+    ];
+    const rod = applus.diffTree(boms, '9000500', lines).find(l => l.head === '9000510');
+    assert.strictEqual(rod.weldment, true);
+    assert.deepStrictEqual(rod.diff.map(d => d.tone), ['gray', 'gray', 'gray', 'gray']);
+    assert.strictEqual(rod.diff.filter(d => d.status === 'WELD_STOCK').length, 2);
+    // a profile with a real article number (not 25xxxxx) is no weldment: stays blue / red
+    const mixed = applus.diffTree(boms, '9000500', lines.map(l => l.id === 'p1' ? Object.assign({}, l, { article: '3001234' }) : l)).find(l => l.head === '9000510');
+    assert.strictEqual(mixed.weldment, false);
+    assert.ok(mixed.diff.some(d => d.tone === 'red') && mixed.diff.some(d => d.tone === 'blue'));
+});

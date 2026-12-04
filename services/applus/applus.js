@@ -163,7 +163,9 @@ const DIFF_TEXT = {
     VIA_SET_QTY     : 'Über Satz %s, abweichende Menge',
     VIA_SET_OTHER   : 'Über Satz %s, andere Ausführung als in APplus',
     SELECTION_MATCH : 'Auswahl: eine Alternative in Fusion',
-    SELECTION_MULTI : 'Auswahl: mehrere Alternativen in Fusion'
+    SELECTION_MULTI : 'Auswahl: mehrere Alternativen in Fusion',
+    WELD_PROFILE    : 'Schweißteil: Profil im CAD, in APplus als Halbzeug',
+    WELD_STOCK      : 'Schweißteil: Halbzeug in APplus, im CAD als Profil'
 };
 
 // Colour code: green = in both, yellow = deviation or hint on an existing position, blue = missing in APplus,
@@ -172,7 +174,7 @@ const DIFF_TEXT = {
 const DIFF_TONE = { MATCH: 'green', OTHER_EXECUTION: 'yellow', QTY_DIFF: 'yellow', UNIT_DIFF: 'yellow', CANDIDATE: 'yellow',
                     ARTICLE_DIFF: 'yellow', ONLY_FM: 'blue', NO_MODEL: 'red', UNDER_PART: 'gray',
                     SET_MATCH: 'green', SET_PARTIAL: 'yellow', VIA_SET: 'green', VIA_SET_QTY: 'yellow', VIA_SET_OTHER: 'yellow',
-                    SELECTION_MATCH: 'green', SELECTION_MULTI: 'yellow' };
+                    SELECTION_MATCH: 'green', SELECTION_MULTI: 'yellow', WELD_PROFILE: 'gray', WELD_STOCK: 'gray' };
 
 // Level-1 difference between an APplus BOM and a Fusion BOM level.
 // fmLines: [{ id, article, executions, qty, unit, label }] - article may be '' (CAD item without article number),
@@ -297,6 +299,18 @@ function orderLevel1(lines) {
 // Returns [{ id, parent, depth, head, name, fmLabel, underPart, diff }], parent = id of the level above.
 const PAIRED = new Set(['MATCH', 'OTHER_EXECUTION', 'QTY_DIFF', 'UNIT_DIFF']);   // Fusion position stands for this APplus article
 
+// A weldment (Feige 27.11., Kolbenstange 2015851): the CAD models its profiles as parts with Vault numbers (25xxxxx), APplus
+// lists the stock they are cut from in mm/m/kg. Nothing pairs up, but nothing is missing either: when a level holds only such
+// profiles on the Fusion side and only stock on the APplus side, both turn gray like raw material below a part.
+const isVaultNumber = a => /^25\d{5}$/.test(a || '');
+function weldment(diff) {
+    const fm = diff.filter(d => d.status === 'ONLY_FM'), ap = diff.filter(d => d.status === 'NO_MODEL');
+    if (fm.length === 0 || ap.length === 0 || fm.length + ap.length !== diff.length) return diff;
+    if (!fm.every(d => isVaultNumber(d.fmArticle)) || !ap.every(d => d.unit && d.unit !== 'Stk')) return diff;
+    return diff.map(d => Object.assign(d, { status: d.status === 'ONLY_FM' ? 'WELD_PROFILE' : 'WELD_STOCK' },
+                                         { text: d.status === 'ONLY_FM' ? DIFF_TEXT.WELD_PROFILE : DIFF_TEXT.WELD_STOCK, tone: 'gray' }));
+}
+
 function diffTree(boms, head, lines) {
     const root = lines.find(l => l.parent === null);
     if (!root) return [];
@@ -311,7 +325,8 @@ function diffTree(boms, head, lines) {
                                                           applusQty: r.qty, unit: r.unit, text: DIFF_TEXT.UNDER_PART, tone: DIFF_TONE.UNDER_PART }));
             return;
         }
-        level.diff = diffLevel1(boms, head, orderLevel(lines, line.id));
+        level.diff = weldment(diffLevel1(boms, head, orderLevel(lines, line.id)));
+        level.weldment = level.diff.some(d => d.status === 'WELD_STOCK');
         for (const d of level.diff) {
             const paired = PAIRED.has(d.status) || d.status === 'VIA_SET' || d.status === 'VIA_SET_QTY';   // also a part of a set or the chosen alternative
             if (!paired || !byId[d.fmIds[0]]) continue;   // candidates are guesses, not the same article

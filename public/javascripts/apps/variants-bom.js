@@ -2561,7 +2561,15 @@ async function vbShowApplusCheck(data, lines, linked) {
         let select = $('<select></select>').appendTo(body).attr('id', 'vb-head').css({ margin : '6px 0', width : '100%' });
         if(linked.length === 0) $('<option></option>').appendTo(select).val('').text('– Vorschlag zum Vergleichen wählen –');
         let weak = new Set(data.heads.filter(h => h.weak).map(h => h.head));
-        for(let h of heads) $('<option></option>').appendTo(select).val(h).text(h + (linked.some(l => l.head === h) ? ' · zugeordnet' : weak.has(h) ? ' · schwacher Vorschlag' : ' · Vorschlag'));
+        let info = {}; for(let h of data.heads) info[h.head] = h;
+        let text = h => [h, info[h] && info[h].name, info[h] ? info[h].hits + ' von ' + info[h].size + ' Artikeln hier gefunden' : ''].filter(Boolean).join(' · ');
+        for(let [ name, list ] of [ [ 'Zugeordnet', heads.filter(h => linked.some(l => l.head === h)) ],
+                                    [ 'Vorschläge: viele gleiche Artikel', heads.filter(h => !linked.some(l => l.head === h) && !weak.has(h)) ],
+                                    [ 'Schwache Treffer: nur einzelne gleiche Artikel', heads.filter(h => !linked.some(l => l.head === h) && weak.has(h)) ] ]) {
+            if(list.length === 0) continue;
+            let group = $('<optgroup></optgroup>').appendTo(select).attr('label', name);
+            for(let h of list) $('<option></option>').appendTo(group).val(h).text(text(h));
+        }
         let out = $('<div></div>').appendTo(body);
         let show = async function() {
             let head = select.val();
@@ -2641,12 +2649,22 @@ function vbShowOrderBom(data, lines, linked) {
         let label   = head => {
             let h = ranked[head];
             let l = linked.find(l => l.head === head);
-            return [head, h ? h.hits + ' von ' + h.size : '', h && h.name ? h.name : '', l ? (l.auto ? 'automatisch zugeordnet' : 'zugeordnet') : (h && h.weak ? 'schwacher Vorschlag' : '')].filter(Boolean).join(' · ');
+            // Philipp 04.12.: "19 von 21" said nothing. In words, and the kind of entry comes from its group.
+            return [head, h && h.name ? h.name : '', h ? h.hits + ' von ' + h.size + ' Artikeln hier gefunden' : '', l ? (l.auto ? 'automatisch zugeordnet' : 'zugeordnet') : ''].filter(Boolean).join(' · ');
         };
         let heads   = linked.map(l => l.head).concat(data.heads.map(h => h.head).filter(head => !linked.some(l => l.head === head)));
         // A proposal is only a guess: without an assigned BOM nothing is compared until one is chosen.
         if(linked.length === 0) $('<option></option>').appendTo(select).val('').text('– Vorschlag zum Vergleichen wählen –');
-        for(let head of heads) $('<option></option>').appendTo(select).val(head).html(label(head));
+        let groups = [
+            [ 'Zugeordnet',                                       heads.filter(h => linked.some(l => l.head === h)) ],
+            [ 'Vorschläge: viele gleiche Artikel',                heads.filter(h => !linked.some(l => l.head === h) && !(ranked[h] && ranked[h].weak)) ],
+            [ 'Schwache Treffer: nur einzelne gleiche Artikel',   heads.filter(h => !linked.some(l => l.head === h) && ranked[h] && ranked[h].weak) ]
+        ];
+        for(let [ name, list ] of groups) {
+            if(list.length === 0) continue;
+            let group = $('<optgroup></optgroup>').appendTo(select).attr('label', name);
+            for(let head of list) $('<option></option>').appendTo(group).val(head).text(label(head));
+        }
 
         let assign  = $('<div></div>').appendTo(bar).addClass('button')
             .html('Zuordnen')
@@ -2655,13 +2673,17 @@ function vbShowOrderBom(data, lines, linked) {
                 let entry = await vbLinkApplusBom(select.val(), linked);
                 if(entry === null) return;
                 linked.push(entry);
-                select.find('option:selected').html(label(entry.head));
+                select.find('option:selected').text(label(entry.head));
                 assign.toggle(false);
             });
         let adopt   = $('<div></div>').appendTo(bar).addClass('button')
             .text('Als Standardvariante übernehmen')
             .attr('title', 'Jede Position auf die Ausführung dieser APplus-Stückliste setzen, dann mit „Variante speichern“ anlegen')
             .click(() => vbAdoptApplusBom(select.val()));
+        $('<div></div>').appendTo(body).addClass('vb-cmp-source')
+            .text('Verglichen wird mit der gewählten APplus-Stückliste. „19 von 21 Artikeln hier gefunden“ heißt: Von den 21 Artikeln dieser ' +
+                  'APplus-Stückliste stehen 19 in der ersten Ebene der geöffneten Baugruppe. Vorschläge sind andere APplus-Stücklisten mit vielen ' +
+                  'gleichen Artikeln, etwa eine andere Ausführung derselben Baugruppe. Schwache Treffer teilen nur einzelne Teile wie Schrauben.');
         let diffBox = $('<div></div>').appendTo(body).attr('id', 'vb-diff');
 
         let update  = function() {
@@ -2719,6 +2741,7 @@ function vbDiffBadge(d) {
         case 'CANDIDATE'       : return 'Kandidat für ' + d.article;
         case 'ARTICLE_DIFF'    : return 'APplus: ' + d.article;
         case 'ONLY_FM'         : return 'Nicht in APplus-Stückliste';
+        case 'WELD_PROFILE'    : return 'Profil · in APplus Halbzeug';
         case 'VIA_SET'         : return (d.selection ? 'über Auswahl ' : 'über Satz ') + d.set;
         case 'VIA_SET_QTY'     : return 'über Satz ' + d.set + ', Menge APplus ' + d.applusQty + ', Fusion ' + d.fmQty;
         case 'VIA_SET_OTHER'   : return 'über Satz ' + d.set + ', APplus: ' + d.article + (d.slot ? ' (Ausführung ' + d.slot + ')' : '');
@@ -2863,6 +2886,10 @@ async function vbShowDiff(lines, elem) {
             .text(all.filter(d => d.tone === t).length + ' ' + vbDiffTones[t].label).click(() => filter(t));
     }
     $('<div></div>').appendTo(elem).addClass('vb-cmp-source').text(levels.length + ' Stücklisten verglichen · Abschnitt anklicken zum Auf- und Zuklappen');
+    // Philipp 04.12.: what the counts of a section mean was not clear.
+    $('<div></div>').appendTo(elem).addClass('vb-cmp-source')
+        .text('Zahlen je Abschnitt: grün = übereinstimmend / Positionen in APplus · gelb = Abweichung · blau = nur in Fusion · rot = nur in APplus · ' +
+              'grau = Halbzeug, unter einem Einzelteil oder einem Schweißteil (Profile im CAD, Halbzeug in APplus), erwartet');
     vbFilterNote(elem);
     let fixed = vbFixedPaths();
 
@@ -2885,11 +2912,11 @@ async function vbShowDiff(lines, elem) {
             .css('padding-left', (8 + level.depth * 18) + 'px');
         $('<span></span>').appendTo(header).addClass('vb-cmp-caret icon icon-chevron-right');
         $('<span></span>').appendTo(header).addClass('vb-cmp-level-title')
-            .text(level.fmLabel + '  ↔  APplus ' + level.head + (level.name ? ' ' + level.name : ''));
+            .text(level.fmLabel + '  ↔  APplus ' + level.head + (level.name ? ' ' + level.name : '') + (level.weldment ? '  · Schweißteil' : ''));
         header.toggleClass('vb-fixed-part', !!level.underPart && fixed.has(level.id));   // raw material section of a common part
         let counts = $('<span></span>').appendTo(header).addClass('vb-cmp-counts');
         let size   = level.diff.filter(d => d.article).length;
-        if(!level.underPart) $('<span></span>').appendTo(counts).addClass('vb-cmp-count vb-diff-chip-green').text((level.own.green || 0) + ' / ' + size);
+        if(!level.underPart && !level.weldment) $('<span></span>').appendTo(counts).addClass('vb-cmp-count vb-diff-chip-green').text((level.own.green || 0) + ' / ' + size);
         for(let t of [ 'yellow', 'blue', 'red', 'gray' ]) {
             if(level.sub[t]) $('<span></span>').appendTo(counts).addClass('vb-cmp-count vb-diff-chip-' + t).text(level.sub[t]);
         }
