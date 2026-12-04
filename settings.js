@@ -2140,7 +2140,16 @@ exports.applications = {
             '2006105' : 'PTFE/Kohle/1.4571',   '2033173' : 'PTFE/Glasfaser/1.4571', '2012094' : 'PVDF/PTFE/Kohle',
             '2034147' : 'PVDF/PTFE/Glas',      '2013094' : '2.4610/PTFE/Kohle',     '2034146' : '2.4610/PTFE/Glas',
             '2017967' : 'HDPE/PTFE/Kohle',     '2046974' : 'PTFE/Kohle/1.4571 Lack', '2046976' : 'PTFE/Glasfaser/1.4571 Lack',
-            '2046977' : '2.4610/PTFE/Kohle Lack', '2046978' : '2.4610/PTFE/Glas Lack'
+            '2046977' : '2.4610/PTFE/Kohle Lack', '2046978' : '2.4610/PTFE/Glas Lack',
+            // Aufnahmehals: derived from the Abstreiferring list (outer ring = first material; pairs 2006105/2006106 …), assumption A14
+            '2006106' : '1.4571', '2012095' : 'PVDF', '2013093' : '2.4610', '2017966' : 'HDPE', '2046972' : '1.4571 Lack', '2046973' : '2.4610 Lack'
+        },
+        // Status in APplus per article (status list Stefan Schüttkemper 27.11.2026; Aufnahmehals derived, A14). "# + freigegeben" =
+        // spare part only. Such articles stay visible and choosable, the preset skips them. Later from APplus itself (T1).
+        articleStatus : {
+            '2006105' : 'inaktiv', '2013094' : 'inaktiv', '2017967' : 'inaktiv', '2046974' : 'inaktiv', '2046977' : 'inaktiv',
+            '2012094' : 'nur Ersatzteil',
+            '2006106' : 'inaktiv', '2017966' : 'inaktiv'
         },
         materialVariantNumbering : 'new',   // 'new' = clone gets an auto-number (primary); 'keep' = reuse fromNumber (deferred, see code)
         maxBOMLevels : 10,

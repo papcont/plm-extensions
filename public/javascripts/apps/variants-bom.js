@@ -974,8 +974,10 @@ function vbShowExecutions(executions, elem) {
         for(let article of e.articles) {
             let mark     = (article === chosen) ? '✓ ' : (article === sel.article) ? '● ' : '→ ';
             let material = vbArticleMaterial(e, article);
-            $('<div></div>').appendTo(box).addClass('button vb-wide').css({ marginTop : '4px' })
-                .text(mark + article + ' · ' + (material || 'Werkstoff unbekannt') + (article === sel.article ? '  (aktuell)' : ''))
+            let status   = vbArticleStatus(article);
+            $('<div></div>').appendTo(box).addClass('button vb-wide').toggleClass('vb-article-inactive', status !== '').css({ marginTop : '4px' })
+                .attr('title', status ? 'In APplus ' + status + ': bleibt sichtbar, wird nicht vorbelegt' : '')
+                .text(mark + article + ' · ' + (material || 'Werkstoff unbekannt') + (status ? ' · ' + status : '') + (article === sel.article ? '  (aktuell)' : ''))
                 .click(function() { recordExecutionSwap(e.slot, article, material); });
         }
     }
@@ -1156,11 +1158,36 @@ function vbPresetChoice(slots, current, choice, features) {
         fit = fits(back);
     }
     let now  = slots.find(s => s.articles.includes(current) || s.articles.join(' ') === current) || slots[0];
-    if(fit.includes(now)) return { status : 'KEEP' };
+    // A number list (Feige 27.11., status list Abstreiferring): the one current article that fits the choice by its own material
+    // (vbArticleMaterial), inactive and spare-part-only articles left out. Only when the Ausführung fits the choice itself:
+    // found via a fallback (no statement, Säureschutz -> Edelstahl) it stays a pick by hand, no rule on suspicion (H9 open).
+    let direct = fits(choice).length > 0;
+    let pick   = slot => {
+        if(!direct) return null;
+        // the article's own material plus what the Ausführung says besides its (list-wide, unreliable) GEN-WERK: label, surface,
+        // a FOS key written into GEN-WERK (Aufnahmehals GT2 "FOS31")
+        let says = a => [ vbArticleMaterial(slot, a), (String(slot.material).match(/FOS\s?\d{2}/i) || [''])[0], slot.label, slot.surface ].join(' ');
+        let opt  = (f, a) => { for(let o of f.options) if(new RegExp(o.match, 'i').test(says(a))) return o.label; return f.default || ''; };
+        let hits = slot.articles.filter(a => !vbArticleStatus(a) && used.every(f => opt(f, a) === choice[f.id]));
+        return hits.length === 1 ? hits[0] : null;
+    };
+    if(fit.includes(now)) {
+        if(now.articles.length < 2) return { status : 'KEEP' };
+        let a = pick(now);
+        return !a ? { status : 'LIST', slot : now } : a === current ? { status : 'KEEP' } : { status : 'SET', slot : now, article : a };
+    }
     if(fit.length === 0 && used.every(f => option(f, now) === '')) return { status : 'KEEP' };
     if(fit.length === 0)  return { status : 'NONE' };
     if(fit.length > 1)    return { status : 'AMBIG' };
-    return { status : fit[0].articles.length === 1 ? 'SET' : 'LIST', slot : fit[0] };
+    if(fit[0].articles.length === 1) return { status : 'SET', slot : fit[0], article : fit[0].articles[0] };
+    let a = pick(fit[0]);
+    return a ? { status : 'SET', slot : fit[0], article : a } : { status : 'LIST', slot : fit[0] };
+}
+
+// Status of an article from the status list (config.articleStatus, Feige 27.11.): 'inaktiv', 'nur Ersatzteil' or '' (in use).
+// Such articles stay visible and choosable (spare parts documentation), they are only never preset (A3 new, A13).
+function vbArticleStatus(article) {
+    return (config.articleStatus || {})[article] || '';
 }
 
 // Assembly-level selection in the empty side panel: pick the characteristics, every variant-bearing position of the
@@ -1274,7 +1301,7 @@ function vbApplyAssemblyChoice(choice, features, result) {
         let sel = vbRowSel(row);
         let r   = vbPresetChoice(slots, sel.article, choice, features);
         counts[r.status]++;
-        if(r.status === 'SET') recordExecutionSwap(r.slot.slot, r.slot.articles[0], r.slot.material, sel);
+        if(r.status === 'SET') recordExecutionSwap(r.slot.slot, r.article, vbArticleMaterial(r.slot, r.article), sel);
         if(r.status === 'KEEP' && vb.swaps[sel.edgeId] && vb.swaps[sel.edgeId].mode === 'execution') clearSwap(sel.edgeId);
         if(r.status === 'LIST' || r.status === 'AMBIG' || r.status === 'NONE') open.push({ path : row.attr('data-number-path'), number : sel.article, status : r.status });   // APplus article, else NUMBER
     });
@@ -1595,7 +1622,9 @@ function variantsBomSelfTest() {
     let elnEx = vbExecutions([ { title : '3000001', material : 'Eln' }, { title : '3000002', material : 'EExde' } ]);
     console.assert(vbPresetChoice(elnEx, '3000001', { werkstoff : 'Edelstahl', ex : 'ATEX' }, feats).slot.slot === 2, 'FAIL: only the mentioned characteristic counts');
     let list = vbExecutions([ { title : '2006106 2012095', material : 'St' }, { title : '2046972 2046973', material : 'VA' } ]);
+    let keepAm0 = config.articleMaterials; config.articleMaterials = {};   // material per article unknown
     console.assert(vbPresetChoice(list, '2006106 2012095', { werkstoff : 'Edelstahl' }, feats).status === 'LIST', 'FAIL: number list needs a manual pick');
+    config.articleMaterials = keepAm0;
     let twoVa = vbExecutions([ { title : '1', material : 'St' }, { title : '2', material : '1.4301' }, { title : '3', material : '1.4571' } ]);
     console.assert(vbPresetChoice(twoVa, '1', { werkstoff : 'Edelstahl' }, feats).status === 'AMBIG', 'FAIL: two fitting slots are ambiguous');
 
@@ -1652,6 +1681,25 @@ function variantsBomSelfTest() {
     config.surfaces  = [{ key : 'FOS61', label : 'eloxiert', groups : [ 'Aluminium' ] }, { key : 'FOS00', label : '' }];
     console.assert(vbSurfaceHint('1.4301', 'FOS61') !== '' && vbSurfaceHint('AlMg3', 'FOS61') === '' && vbSurfaceHint('1.4301', 'FOS00') === '' && vbSurfaceHint('1.4301', '') === '', 'FAIL: FOS6x hint');
     [ config.materials, config.surfaces ] = keepMs;
+
+    // Package 4.2 (status list 27.11.): a number list is resolved by the articles' own material, inactive ones are never preset.
+    let keep42 = [ config.articleMaterials, config.articleStatus ];
+    config.articleMaterials = { '9000001' : 'PTFE/Kohle/1.4571', '9000002' : 'PTFE/Glas/1.4571', '9000003' : 'PVDF/PTFE/Glas', '9000004' : '2.4610/PTFE/Glas',
+                                '9000011' : '1.4571 Lack', '9000012' : '2.4610 Lack' };
+    config.articleStatus    = { '9000001' : 'inaktiv' };
+    let ring  = vbExecutions([{ title : '9000001 9000002 9000003 9000004', material : 'PTFE/Kohle/1.4571' }, { title : '9000011 9000012', material : '' }]);
+    let feats42 = config.features.filter(f => f.id === "werkstoff");
+    let pEd   = vbPresetChoice(ring, '9000001 9000002 9000003 9000004', { werkstoff : "Edelstahl" }, feats42);
+    console.assert(pEd.status === 'SET' && pEd.article === '9000002', 'FAIL: Edelstahl must pick the active 1.4571 article of the list, got ' + JSON.stringify(pEd));
+    let pSs   = vbPresetChoice(ring, '9000001 9000002 9000003 9000004', { werkstoff : "Säureschutz" }, feats42);
+    console.assert(pSs.status === 'LIST', 'FAIL: Säureschutz via fallback must stay a pick by hand, got ' + pSs.status);
+    // Aufnahmehals case: FOS31 in GEN-WERK of the list, both articles lacquered -> Säureschutz fits both, picked by hand
+    let neck = vbExecutions([{ title : '9000021', material : 'FOS00' }, { title : '9000011 9000012', material : 'FOS31' }]);
+    console.assert(vbPresetChoice(neck, '9000021', { werkstoff : 'Säureschutz' }, feats42).status === 'LIST', 'FAIL: two lacquered articles -> by hand');
+    config.articleStatus = { '9000001' : 'inaktiv', '9000002' : 'nur Ersatzteil' };
+    console.assert(vbPresetChoice(ring, '9000001 9000002 9000003 9000004', { werkstoff : "Edelstahl" }, feats42).status === 'LIST', 'FAIL: no active Edelstahl article -> by hand');
+    console.assert(vbArticleStatus('9000002') === 'nur Ersatzteil' && vbArticleStatus('X') === '', 'FAIL: article status');
+    [ config.articleMaterials, config.articleStatus ] = keep42;
 
     console.log('variantsBomSelfTest: all assertions passed');
     return true;
