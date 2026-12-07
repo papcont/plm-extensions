@@ -1074,7 +1074,7 @@ function recordSwap(picked) {
     let toLink = picked.attr('data-link');
     if(isBlank(toLink)) return;
 
-    let toTitle = picked.attr('data-descriptor') || picked.attr('data-title') || toLink;
+    let toTitle = vbCleanTitle(picked.attr('data-descriptor') || picked.attr('data-title') || toLink);
 
     // Same part picked -> nothing to swap; clear any prior swap on this node.
     if(toLink === vb.selected.link) { clearSwap(vb.selected.edgeId); return; }
@@ -1092,7 +1092,7 @@ function recordSwap(picked) {
     row.addClass('swapped');
     row.find('.swap-badge').remove();
     vbLabelRow(row);
-    $('<span></span>').addClass('swap-badge').html('→ ' + toTitle).appendTo(row.find('.tree-descriptor').closest('td'));
+    $('<span></span>').addClass('swap-badge').text('→ ' + toTitle).appendTo(row.find('.tree-descriptor').closest('td'));
 
     vbMarkPartVaried(vb.selected.partNumber);   // varied part turns green in the viewer
 
@@ -2695,7 +2695,7 @@ async function vbShowApplus(data, lines, linked) {
         }
 
         $('<div></div>').appendTo(out).addClass('vb-sum-heading').text('In APplus anlegen');
-        if(create.length === 0) $('<div></div>').appendTo(out).addClass('vb-sum-empty').text('Nichts. Alle Artikel dieser Baugruppe gibt es in APplus schon.');
+        if(create.length === 0) $('<div></div>').appendTo(out).addClass('vb-sum-empty').text('Nichts. Alle Positionen haben eine Artikelnummer. Ob ein Artikel in APplus fehlt, steht unter „Zu klären“.');
         for(let i of create) $('<div></div>').appendTo(out).addClass('vb-sum-point vb-cmp-link')
             .text([vbName(i.title, i.number, i.article), vbName(i.title, i.number, i.article).includes(i.material) ? '' : i.material, i.qty + ' Stück'].filter(Boolean).join(' · ') + (i.assembly ? ' (neue Baugruppe)' : ' (neues Teil)'))
             .click(() => vbFocusBomRow(i.ids[0]));
