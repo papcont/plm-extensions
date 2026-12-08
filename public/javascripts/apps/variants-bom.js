@@ -1015,13 +1015,17 @@ function vbMatKey(s) {
     return [s.material, s.surface].filter(Boolean).join(' ');
 }
 
-// Feige 27.11. (package 2.3): a surface meant for other material groups (FOS6x anodising: aluminium) gets a hint, never a block.
+// Feige 27.11. (package 2.3): a surface that does not suit the material gets a hint, never a block. Rules in settings (surfaces,
+// materials[].surfaces): FOS01-04 stainless only, FOS6x aluminium only, FOS61 not on Cu/Zn alloys, plastics FOS00 only.
 function vbSurfaceHint(material, key) {
     let s = (config.surfaces || []).find(x => x.key === key);
-    if(!material || !s || !s.groups) return '';
-    let g = (config.materials || []).find(x => x.items.includes(material));
-    if(g && s.groups.includes(g.group)) return '';
-    return 'Ungewöhnliche Kombination: ' + key + ' ist für ' + s.groups.join(', ') + ' gedacht. Bitte prüfen, vormerken geht trotzdem.';
+    if(!material || !s) return '';
+    let g    = (config.materials || []).find(x => x.items.includes(material)) || {};
+    let text = '';
+    if(g.surfaces && !g.surfaces.includes(key))                     text = g.group + ' ist nur mit ' + g.surfaces.join(', ') + ' vorgesehen.';
+    else if(s.groups && !s.groups.includes(g.group))                text = key + ' ist für ' + s.groups.join(', ') + ' gedacht.';
+    else if(s.exclude && new RegExp(s.exclude, 'i').test(material)) text = key + ' ist für ' + s.excludeText + ' gedacht.';
+    return text ? 'Ungewöhnliche Kombination: ' + text + ' Bitte prüfen, vormerken geht trotzdem.' : '';
 }
 
 
@@ -1682,11 +1686,14 @@ function variantsBomSelfTest() {
     console.assert(vbArticleMaterial({ articles : [ '2014541' ], material : '1.4581' }, '2014541') === '1.4581', 'FAIL: single article keeps its GEN-WERK');
     console.assert(vbArticleMaterial(listSlot, '2034146') === '2.4610/PTFE/Glas' && vbArticleMaterial(listSlot, '9999999') === '', 'FAIL: number list must not take the slot material');
     config.articleMaterials = keepAm;
-    // FOS6x hint (2.3): only beside a material outside its groups.
+    // Surface hint (2.3): material outside the surface's groups, an excluded alloy, or a surface outside the material group's list.
     let keepMs = [ config.materials, config.surfaces ];
-    config.materials = [{ group : 'Edelstahl', items : [ '1.4301' ] }, { group : 'Aluminium', items : [ 'AlMg3' ] }];
-    config.surfaces  = [{ key : 'FOS61', label : 'eloxiert', groups : [ 'Aluminium' ] }, { key : 'FOS00', label : '' }];
+    config.materials = [{ group : 'Edelstahl', items : [ '1.4301' ] }, { group : 'Aluminium', items : [ 'AlMg3', 'AlCuMgPb' ] }, { group : 'Kunststoff', surfaces : [ 'FOS00' ], items : [ 'PVC' ] }];
+    config.surfaces  = [{ key : 'FOS61', label : 'eloxiert', groups : [ 'Aluminium' ], exclude : 'cu|zn', excludeText : 'x' }, { key : 'FOS00', label : '' },
+                        { key : 'FOS01', label : '', groups : [ 'Edelstahl' ] }, { key : 'FOS13', label : 'verzinkt' }];
     console.assert(vbSurfaceHint('1.4301', 'FOS61') !== '' && vbSurfaceHint('AlMg3', 'FOS61') === '' && vbSurfaceHint('1.4301', 'FOS00') === '' && vbSurfaceHint('1.4301', '') === '', 'FAIL: FOS6x hint');
+    console.assert(vbSurfaceHint('AlCuMgPb', 'FOS61') !== '' && vbSurfaceHint('AlMg3', 'FOS01') !== '' && vbSurfaceHint('1.4301', 'FOS01') === '', 'FAIL: Cu/Zn or FOS01 hint');
+    console.assert(vbSurfaceHint('PVC', 'FOS13') !== '' && vbSurfaceHint('PVC', 'FOS00') === '' && vbSurfaceHint('PVC', '') === '' && vbSurfaceHint('1.4301', 'FOS13') === '', 'FAIL: plastics hint');
     [ config.materials, config.surfaces ] = keepMs;
 
     // Package 4.2 (status list 27.11.): a number list is resolved by the articles' own material, inactive ones are never preset.

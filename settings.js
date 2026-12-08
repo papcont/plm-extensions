@@ -2113,24 +2113,26 @@ exports.applications = {
             { group : 'Edelstahl',                  items : [ '1.4301', 'A2', '1.4571', '1.4305', 'A4', '1.4581', '1.4034', '1.4462', '1.4404', '1.4408', '1.4308', '1.4401', '1.4567', '1.4125', '1.4310' ] },
             { group : 'Stahl',                      items : [ 'Stahl', 'S235JR', '8.8', '1.0038', 'C45', 'Federstahl', 'S235JRH', '1.0037', 'St60', '1.2379', '1.0226' ] },
             { group : 'Aluminium',                  items : [ 'Aluminium', 'AlMgSi0,5', 'AlZnMgCu1,5', 'AlMg3', 'AlCuMgPb', 'AlMgSi1', 'AlMgCuPb', 'EN AW-5754', 'Aluminium-Knetlegierung' ] },
-            { group : 'Kunststoff',                 items : [ 'POM', 'PC (Makrolon)', 'PA', 'PE-HD', 'Kunststoff', 'PVC', 'LD-PE', 'Kunststoff EP43', 'Polyester', 'PVDF', 'PE', 'PP RAL 7035', 'PVC-Gewebe', 'igumid GC', 'PA 6.6' ] },
+            { group : 'Kunststoff',                 surfaces : [ 'FOS00' ],   // VK03 "unbehandelt, naturfarben" in all three executions, draft PVDF/PTFE/PVC FOS00
+                                                    items : [ 'POM', 'PC (Makrolon)', 'PA', 'PE-HD', 'Kunststoff', 'PVC', 'LD-PE', 'Kunststoff EP43', 'Polyester', 'PVDF', 'PE', 'PP RAL 7035', 'PVC-Gewebe', 'igumid GC', 'PA 6.6' ] },
             { group : 'Dichtung / Fluorkunststoff', items : [ 'FEP/FKM', 'PTFE Kohle', 'NBR', 'PTFE Glas', 'PTFE', 'FFKM', 'PTFE/Viton', 'FEP' ] },
             { group : 'Buntmetall / Zink',          items : [ 'Messing', 'GD Zn verchromt', 'CuSn5ZnPb', 'Zink-Druckguss', 'RG7' ] },
             { group : 'Nickellegierung',            items : [ '2.4610', '2.4686' ] }
         ],
-        // Surfaces found in the CAD data (FOS key). groups = the material groups it belongs to: any other material only gets a hint,
-        // saving stays possible (decision Philipp 27.11.: hint for FOS6x only).
+        // Surfaces found in the CAD data (FOS key). groups = the material groups it belongs to, exclude = materials of those groups
+        // it does not suit (regex); a material group's surfaces = the only ones it takes. Any mismatch only gets a hint, saving stays
+        // possible (decision Philipp 27.11.). Only rules stated in MGD-7.5-07, VK03 or the draft (checked 08.12.), none derived.
         surfaces : [
             { key : 'FOS00', label : 'ohne Behandlung' },
-            { key : 'FOS01', label : 'Edelstahloberfläche' },
-            { key : 'FOS02', label : 'Edelstahloberfläche' },
-            { key : 'FOS03', label : 'Edelstahloberfläche' },
-            { key : 'FOS04', label : 'Edelstahloberfläche' },
+            { key : 'FOS01', label : 'Edelstahloberfläche', groups : [ 'Edelstahl' ] },
+            { key : 'FOS02', label : 'Edelstahloberfläche', groups : [ 'Edelstahl' ] },
+            { key : 'FOS03', label : 'Edelstahloberfläche', groups : [ 'Edelstahl' ] },
+            { key : 'FOS04', label : 'Edelstahloberfläche', groups : [ 'Edelstahl' ] },
             { key : 'FOS13', label : 'verzinkt' },
             { key : 'FOS21', label : 'lackiert / pulverbeschichtet' },
             { key : 'FOS22', label : 'lackiert / pulverbeschichtet' },
             { key : 'FOS31', label : 'Säureschutzlack' },
-            { key : 'FOS61', label : 'eloxiert',       groups : [ 'Aluminium' ] },
+            { key : 'FOS61', label : 'eloxiert',       groups : [ 'Aluminium' ], exclude : 'cu|zn', excludeText : 'Al-Legierungen ohne Cu- oder Zn-Anteil' },
             { key : 'FOS62', label : 'hartanodisiert', groups : [ 'Aluminium' ] },
             { key : 'FOS99', label : '' }
         ],
