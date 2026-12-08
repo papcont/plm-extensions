@@ -88,6 +88,10 @@ body.variant-filter .vb-filter-note { display : block; }
     opacity         : 1;
 }
 
+/* Back to neutral from a selected position (Philipp 08.12.). */
+.vb-deselect       { float : right; cursor : pointer; padding : 10px 12px 0 8px; font-size : 13px; opacity : 0.7; }
+.vb-deselect:hover { opacity : 1; text-decoration : underline; }
+
 /* Empty state / hint for the #item panel when no node is selected. */
 .vb-placeholder {
     display         : flex;

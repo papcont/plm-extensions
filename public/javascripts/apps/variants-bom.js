@@ -75,8 +75,11 @@ function setUIEvents() {
         vbSessionExpired();
     });
 
-    // Back from the APplus views to the variant editing (the right panel's start view).
+    // Back from the APplus views to the variant editing (the right panel's start view), no position selected.
     $('#button-variants').click(function() { vbClearDiffMarks(); vbShowItemPlaceholder(); });
+
+    // Esc = Auswahl aufheben (Philipp 08.12.), not while a dialog is open.
+    $(document).keydown(function(e) { if(e.key === 'Escape' && vb.selected && !$('.dialog:visible').length) vbShowItemPlaceholder(); });
 
     // The viewer canvas keeps its old size when its column changes (comparison panel, toggles): redraw it.
     new ResizeObserver(() => viewerResize(0)).observe(document.getElementById('viewer'));
@@ -613,7 +616,7 @@ function openAssembly(link, back) {
             hideDetails      : false,
             collapseContents : true,
             textNoData       : 'Keine Positionen – Einzelteil',
-            onClickItem      : function(elemClicked) { selectNodeForSwap(elemClicked); },
+            onClickItem      : function(elemClicked) { vbClickRow(elemClicked); },
             afterCompletion  : function(id, data) { onBOMLoaded(id, data); }
         });
 
@@ -640,6 +643,7 @@ function openAssembly(link, back) {
 // is never a blank grey block. Replaced by the material/replace picker once a node is selected.
 function vbShowItemPlaceholder() {
     vbSetView('button-variants');
+    vbDeselect();
     let elem = $('#item').removeClass().addClass('surface-level-3').html('').css({ overflowY : 'auto' });
     // A single part opened on its own has no BOM: nothing to preset or select here (Feige 27.11.).
     if(vb.root && vb.root.leaf) {
@@ -729,6 +733,23 @@ function loadMaterials(callback) {
 }
 
 
+// A second click on the selected row deselects it (Philipp 08.12.), unless an APplus view is open: there it opens the position again.
+function vbClickRow(elemClicked) {
+    if(vb.selected && vb.selected.row[0] === elemClicked[0] && $('#button-variants').hasClass('filled')) vbShowItemPlaceholder();
+    else selectNodeForSwap(elemClicked);
+}
+
+// No position selected any more: its row mark and viewer colour go too, not only the panel (Philipp 08.12.).
+function vbDeselect() {
+    if(!vb.selected) return;
+    vb.selected = null;
+    $('#bom tr.swap-selected').removeClass('swap-selected selected');
+    if($('body').hasClass('variant-filter')) vbHighlightVariantParts(true);
+    else if(vb.diffParts) vbPaintDiff();
+    else vbViewer(() => viewerResetSelection());
+}
+
+
 // A BOM node was clicked: remember it, then offer BOTH ways to vary it -
 //   (a) change its MATERIAL -> a material-variant leaf (Phase 8), or
 //   (b) replace it with an existing part (the original swap picker).
@@ -775,6 +796,7 @@ function selectNodeForSwap(elemClicked) {
     // Rebuild #item: material selector (flagged parts only), catalogue + replace picker (any node),
     // then the item details panel with an open-in-FM link. Scrollable so the details fit below.
     let elem = $('#item').removeClass().addClass('surface-level-3').html('').css({ overflowY : 'auto' });
+    $('<div></div>').appendTo(elem).addClass('vb-deselect').attr('title', 'Auswahl aufheben (Esc)').text('✕ Auswahl aufheben').click(vbShowItemPlaceholder);
 
     // Locked common part: details only, no Ausführung, material or replace.
     if(config.lockCommonParts && !eligible) {
