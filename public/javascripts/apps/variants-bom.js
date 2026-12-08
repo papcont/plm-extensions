@@ -843,7 +843,7 @@ function selectNodeForSwap(elemClicked) {
         // Surface apart from the material (Feige 27.11.: not five times "1.4301 / FOS…" in one list).
         let surface = $('<select></select>').appendTo(box).attr('id', 'vb-surface').css({ width : '100%', marginTop : '6px' });
         $('<option></option>').appendTo(surface).val('').text('- Oberfläche: keine Angabe -');
-        for(let s of (config.surfaces || [])) $('<option></option>').appendTo(surface).val(s.key).text(s.label ? s.key + ' · ' + s.label : s.key);
+        for(let s of (config.surfaces || [])) $('<option></option>').appendTo(surface).val(s.key).text(vbSurfaceLabel(s));
         let hint = $('<div></div>').appendTo(box).addClass('vb-material-hint').hide();
         select.add(surface).on('change', function() { let h = vbSurfaceHint(select.val(), surface.val()); hint.text(h).toggle(h !== ''); });
         $('<div></div>').appendTo(box).addClass('button').addClass('default').css({ marginTop : '8px' })
@@ -1039,6 +1039,13 @@ function vbMatKey(s) {
 
 // Feige 27.11. (package 2.3): a surface that does not suit the material gets a hint, never a block. Rules in settings (surfaces,
 // materials[].surfaces): FOS01-04 stainless only, FOS6x aluminium only, FOS61 not on Cu/Zn alloys, plastics FOS00 only.
+// Feige 08.12.: the option names the material group it is meant for ("FOS61 · eloxiert (für Aluminium)"), unless the label says it already.
+function vbSurfaceLabel(s) {
+    let text = s.label ? s.key + ' · ' + s.label : s.key;
+    let only = (s.groups || []).filter(g => !text.toLowerCase().includes(g.toLowerCase()));
+    return only.length ? text + ' (für ' + only.join(', ') + ')' : text;
+}
+
 function vbSurfaceHint(material, key) {
     let s = (config.surfaces || []).find(x => x.key === key);
     if(!material || !s) return '';
@@ -1714,6 +1721,9 @@ function variantsBomSelfTest() {
     config.surfaces  = [{ key : 'FOS61', label : 'eloxiert', groups : [ 'Aluminium' ], exclude : 'cu|zn', excludeText : 'x' }, { key : 'FOS00', label : '' },
                         { key : 'FOS01', label : '', groups : [ 'Edelstahl' ] }, { key : 'FOS13', label : 'verzinkt' }];
     console.assert(vbSurfaceHint('1.4301', 'FOS61') !== '' && vbSurfaceHint('AlMg3', 'FOS61') === '' && vbSurfaceHint('1.4301', 'FOS00') === '' && vbSurfaceHint('1.4301', '') === '', 'FAIL: FOS6x hint');
+    console.assert(vbSurfaceLabel({ key : 'FOS61', label : 'eloxiert', groups : [ 'Aluminium' ] }) === 'FOS61 · eloxiert (für Aluminium)'
+        && vbSurfaceLabel({ key : 'FOS01', label : 'Edelstahloberfläche', groups : [ 'Edelstahl' ] }) === 'FOS01 · Edelstahloberfläche'
+        && vbSurfaceLabel({ key : 'FOS99', label : '' }) === 'FOS99', 'FAIL: surface label');
     console.assert(vbSurfaceHint('AlCuMgPb', 'FOS61') !== '' && vbSurfaceHint('AlMg3', 'FOS01') !== '' && vbSurfaceHint('1.4301', 'FOS01') === '', 'FAIL: Cu/Zn or FOS01 hint');
     console.assert(vbSurfaceHint('PVC', 'FOS13') !== '' && vbSurfaceHint('PVC', 'FOS00') === '' && vbSurfaceHint('PVC', '') === '' && vbSurfaceHint('1.4301', 'FOS13') === '', 'FAIL: plastics hint');
     [ config.materials, config.surfaces ] = keepMs;
